@@ -1,7 +1,7 @@
 import { createColumnHelper } from '@tanstack/react-table'
 import { useRadarStore } from '../../store/useRadarStore'
 import PoolTable from './PoolTable'
-import { pctColor } from '../../utils/formatters'
+import { pctColor, reasonMatches } from '../../utils/formatters'
 import type { BreakPoolItem } from '../../types/market'
 
 const col = createColumnHelper<BreakPoolItem>()
@@ -14,5 +14,7 @@ const columns = [
 
 export default function BreakPoolTable() {
   const pool = useRadarStore((s) => s.snapshot?.break_pool) ?? []
-  return <PoolTable columns={columns} data={pool} />
+  const selectedSector = useRadarStore((s) => s.selectedSector)
+  const data = selectedSector ? pool.filter((it) => reasonMatches(it.limit_up_reason, selectedSector)) : pool
+  return <PoolTable columns={columns} data={data} />
 }

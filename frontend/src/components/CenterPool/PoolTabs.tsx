@@ -4,6 +4,7 @@ import FirstBoardTable from './FirstBoardTable'
 import OneToTwoTable from './OneToTwoTable'
 import BreakPoolTable from './BreakPoolTable'
 import BacktestPanel from '../BacktestPanel'
+import { useRadarStore } from '../../store/useRadarStore'
 
 const tabs = [
   { key: 'auction', label: '09:25 竞价抢筹', C: AuctionTable },
@@ -15,6 +16,8 @@ const tabs = [
 
 export default function PoolTabs() {
   const [active, setActive] = useState('first')
+  const selectedSector = useRadarStore((s) => s.selectedSector)
+  const setSelectedSector = useRadarStore((s) => s.setSelectedSector)
   const C = tabs.find((t) => t.key === active)!.C
   return (
     <div className="bg-panel rounded p-3 h-full flex flex-col">
@@ -26,6 +29,12 @@ export default function PoolTabs() {
           </button>
         ))}
       </div>
+      {selectedSector && (
+        <div className="flex items-center gap-2 mb-2 px-3 py-1 rounded bg-amber/20 border border-amber text-amber text-sm">
+          <span>题材：{selectedSector}</span>
+          <button onClick={() => setSelectedSector(null)} className="ml-auto text-amber hover:text-white">×</button>
+        </div>
+      )}
       <div className="flex-1 overflow-auto"><C /></div>
     </div>
   )

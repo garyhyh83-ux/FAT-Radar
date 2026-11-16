@@ -23,6 +23,11 @@ export default function SectorPanel() {
     chartRef.current = chart
     const onResize = () => chart.resize()
     window.addEventListener('resize', onResize)
+    chart.on('click', (p: any) => {
+      const { selectedSector, setSelectedSector } = useRadarStore.getState()
+      if (p?.name && p.name === selectedSector) setSelectedSector(null)
+      else if (p?.name) setSelectedSector(p.name)
+    })
     return () => {
       window.removeEventListener('resize', onResize)
       chart.dispose()
@@ -69,6 +74,7 @@ export default function SectorPanel() {
   return (
     <div className="bg-panel rounded p-3">
       <h2 className="text-sm font-bold mb-2 text-amber">主线题材</h2>
+      <p className="text-xs text-gray mb-2">点击题材下钻，再点取消</p>
       <div className="relative h-72">
         <div ref={ref} className="h-72 w-full" />
         {sectors.length === 0 && (

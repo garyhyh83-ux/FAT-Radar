@@ -1,12 +1,17 @@
 import { create } from 'zustand'
-import type { RadarSnapshot, FlashEvent } from '../types/market'
+import type { RadarSnapshot, FlashEvent, Stats } from '../types/market'
 
 interface RadarState {
   snapshot: RadarSnapshot | null
   flashMap: Record<string, string>
+  selectedSector: string | null
+  lensTarget: string | null
   setSnapshot: (s: RadarSnapshot) => void
   applyEvents: (events: FlashEvent[]) => void
+  applyStats: (stats: Stats) => void
   clearFlash: (code: string) => void
+  setSelectedSector: (s: string | null) => void
+  setLensTarget: (c: string | null) => void
 }
 
 const eventToFlash: Record<string, string> = {
@@ -19,6 +24,8 @@ const eventToFlash: Record<string, string> = {
 export const useRadarStore = create<RadarState>((set) => ({
   snapshot: null,
   flashMap: {},
+  selectedSector: null,
+  lensTarget: null,
   setSnapshot: (s) => set({ snapshot: s }),
   applyEvents: (events) =>
     set((st) => {
@@ -26,10 +33,14 @@ export const useRadarStore = create<RadarState>((set) => ({
       for (const e of events) flashMap[e.code] = eventToFlash[e.event] ?? 'red'
       return { flashMap }
     }),
+  applyStats: (stats) =>
+    set((s) => ({ snapshot: s.snapshot ? { ...s.snapshot, stats } : s.snapshot })),
   clearFlash: (code) =>
     set((st) => {
       const flashMap = { ...st.flashMap }
       delete flashMap[code]
       return { flashMap }
     }),
+  setSelectedSector: (sector) => set({ selectedSector: sector }),
+  setLensTarget: (code) => set({ lensTarget: code }),
 }))

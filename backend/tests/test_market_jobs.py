@@ -212,6 +212,26 @@ async def test_build_full_float_cap_populates_and_guards():
     assert len(client.calls) == calls_before  # 日期守卫生效，不重复请求
 
 
+async def test_poll_mid_freq_broadcasts_stats_update():
+    cache = RedisCache(fakeredis.FakeRedis())
+    ws = FakeWS()
+    client = StrategyFakeClient({
+        "limit-down-pool": {"pagination": {"total": 0}},
+        "limit-up-statistics": {
+            "seal_rate": 0.5, "open_stock_count": 1, "limit_up_stock_count": 2,
+            "page_boards": [],
+        },
+        "skyrocket-list": {"item": []},
+        "limit-up-ladder": {"item": []},
+    })
+    jobs = MarketJobs(client=client, cache=cache, ws=ws, cfg=None)
+    await jobs.poll_mid_freq()
+
+    stats_updates = [m for m in ws.sent if m.get("type") == "STATS_UPDATE"]
+    assert stats_updates, "应广播 STATS_UPDATE"
+    assert "seal_rate" in stats_updates[-1]["stats"]
+
+
 async def test_poll_mid_freq_broadcasts_rank_change():
     cache = RedisCache(fakeredis.FakeRedis())
     ws = FakeWS()

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { createColumnHelper } from '@tanstack/react-table'
 import { useRadarStore } from '../../store/useRadarStore'
 import PoolTable from './PoolTable'
-import { formatAmount, pctColor } from '../../utils/formatters'
+import { formatAmount, pctColor, reasonMatches } from '../../utils/formatters'
 import type { LimitUpPoolItem } from '../../types/market'
 
 const col = createColumnHelper<LimitUpPoolItem>()
@@ -16,13 +16,18 @@ const columns = [
 export default function OneToTwoTable() {
   const pool = useRadarStore((s) => s.snapshot?.limit_up_pool) ?? []
   const oneToTwo = useRadarStore((s) => s.snapshot?.one_to_two)
+  const selectedSector = useRadarStore((s) => s.selectedSector)
   const laggards = oneToTwo?.laggards ?? []
   const rate = oneToTwo?.promotion_rate
   const [showLaggards, setShowLaggards] = useState(false)
 
+  const filtered = selectedSector
+    ? pool.filter((it) => it.continue_day_cnt === 2 && reasonMatches(it.limit_up_reason, selectedSector))
+    : pool.filter((it) => it.continue_day_cnt === 2)
+
   return (
     <div>
-      <PoolTable columns={columns} data={pool.filter((it) => it.continue_day_cnt === 2)} />
+      <PoolTable columns={columns} data={filtered} />
       <div className="mt-3 border-t border-panel pt-2">
         <button onClick={() => setShowLaggards(!showLaggards)} className="text-xs text-amber">
           {showLaggards ? '▾' : '▸'} 昨日首板掉队 ({laggards.length})

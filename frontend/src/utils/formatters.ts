@@ -13,3 +13,8 @@ export function pctColor(pct: number): string {
 export function formatPct(pct: number): string {
   return (pct * 100).toFixed(1) + '%'
 }
+
+export function reasonMatches(reason: string | null | undefined, sector: string): boolean {
+  if (!reason) return false
+  return reason.split(/[+＋/、,，;；|&]+/).some((k) => k.trim() === sector)
+}

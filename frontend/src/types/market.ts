@@ -12,6 +12,7 @@ export interface BreakPoolItem {
   price_change_ratio_pct: number; open_times: number;
   first_seal_time: string | null; last_seal_time: string | null;
   turnover_ratio_pct: number; turnover: number;
+  limit_up_reason?: string | null;
 }
 
 export interface AuctionItem {
@@ -37,7 +38,7 @@ export interface FirstBoardSignal {
 }
 
 export interface FlashEvent { code: string; event: string; seal_money?: number; rank_change?: number }
-export interface WsFrame { type: string; events: FlashEvent[] }
+export interface WsFrame { type: string; events?: FlashEvent[]; stats?: Stats }
 
 export interface DragonTigerItem {
   thscode: string | null; name: string | null;

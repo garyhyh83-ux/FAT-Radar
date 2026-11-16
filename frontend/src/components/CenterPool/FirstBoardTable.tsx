@@ -1,7 +1,7 @@
 import { createColumnHelper } from '@tanstack/react-table'
 import { useRadarStore } from '../../store/useRadarStore'
 import PoolTable from './PoolTable'
-import { formatAmount } from '../../utils/formatters'
+import { formatAmount, reasonMatches } from '../../utils/formatters'
 import type { FirstBoardSignal } from '../../types/market'
 
 const col = createColumnHelper<FirstBoardSignal>()
@@ -17,5 +17,7 @@ const columns = [
 
 export default function FirstBoardTable() {
   const signals = useRadarStore((s) => s.snapshot?.first_board_signals) ?? []
-  return <PoolTable columns={columns} data={signals} />
+  const selectedSector = useRadarStore((s) => s.selectedSector)
+  const data = selectedSector ? signals.filter((sig) => reasonMatches(sig.reason, selectedSector)) : signals
+  return <PoolTable columns={columns} data={data} />
 }

@@ -119,7 +119,9 @@ class MarketJobs:
             self._cache.set_json("limit_down_count", (down.get("pagination") or {}).get("total", 0))
         stats = await self._fetch("/api/a-share/special-data/limit-up-statistics")
         if isinstance(stats, dict):
-            self._cache.set_json("stats", self._to_stats(stats))
+            new_stats = self._to_stats(stats)
+            self._cache.set_json("stats", new_stats)
+            await self._ws.broadcast({"type": "STATS_UPDATE", "stats": new_stats})
         sky = await self._fetch("/api/a-share/special-data/skyrocket-list",
                                 params={"period": "hour", "limit": 30})
         if isinstance(sky, dict):

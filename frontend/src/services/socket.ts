@@ -1,6 +1,9 @@
-import type { FlashEvent, WsFrame } from '../types/market'
+import type { FlashEvent, Stats, WsFrame } from '../types/market'
 
-export function connectRadarSocket(onEvent: (events: FlashEvent[]) => void): () => void {
+export function connectRadarSocket(
+  onEvent: (events: FlashEvent[]) => void,
+  onStats?: (stats: Stats) => void,
+): () => void {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws'
   let ws: WebSocket | null = null
   let closed = false
@@ -14,6 +17,7 @@ export function connectRadarSocket(onEvent: (events: FlashEvent[]) => void): () 
       try {
         const frame = JSON.parse(m.data) as WsFrame
         if (frame.type === 'FLASH_EVENT' && Array.isArray(frame.events)) onEvent(frame.events)
+        else if (frame.type === 'STATS_UPDATE' && frame.stats) onStats?.(frame.stats)
       } catch {
         /* 忽略非法帧 */
       }
