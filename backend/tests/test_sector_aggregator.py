@@ -1,0 +1,33 @@
+from app.models.schemas import LimitUpPoolItem
+from app.services.sector_aggregator import aggregate_sectors, fuzzy_match_index
+
+
+def _item(code, reason):
+    return LimitUpPoolItem(
+        thscode=code, ticker=code[:6], name="x", is_st=False, is_new=False,
+        last_price=10.0, price_change_ratio_pct=10.0, limit_up_time="09:40",
+        limit_up_reason=reason, continue_day_text="首板", continue_day_cnt=1,
+        seal_money=1e8, max_seal_money=1e8, open_times=0,
+    )
+
+
+def test_aggregate_sectors_counts_and_sorts():
+    pool = [
+        _item("000001.SZ", "机器人"),
+        _item("000002.SZ", "机器人"),
+        _item("000003.SZ", "AI应用"),
+        _item("000004.SZ", None),
+    ]
+    result = aggregate_sectors(pool)
+    assert result[0] == {"name": "机器人", "limit_up_count": 2}
+    assert result[1] == {"name": "AI应用", "limit_up_count": 1}
+
+
+def test_fuzzy_match_exact():
+    catalog = {"白酒概念": "886042.TI"}
+    assert fuzzy_match_index("白酒概念", catalog) == "886042.TI"
+
+
+def test_fuzzy_match_contains():
+    catalog = {"白酒概念": "886042.TI"}
+    assert fuzzy_match_index("白酒", catalog) == "886042.TI"
