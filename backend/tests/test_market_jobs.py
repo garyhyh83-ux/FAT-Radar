@@ -11,6 +11,13 @@ class FakeClient:
 
     async def get(self, path, **kw):
         self.calls.append(path)
+        if "news/flash/list" in path:
+            return {"items": [
+                {"id": "n1", "title": "央行开展逆回购", "summary": None,
+                 "encoded_url": "https://example.com/n1", "create_time_ms": 1700000000000},
+                {"id": "n2", "title": "某公司发布业绩预告", "summary": "预增",
+                 "encoded_url": "https://example.com/n2", "create_time_ms": 1700000060000},
+            ]}
         return {"pagination": {"total": len(self._pages)}, "item": self._pages}
 
 
@@ -344,6 +351,21 @@ class DragonTigerFakeClient:
                 ]},
             ]}
         return None
+
+
+async def test_poll_mid_freq_caches_news_flash():
+    cache = RedisCache(fakeredis.FakeRedis())
+    ws = FakeWS()
+    client = FakeClient([_item("000001.SZ", 1e8)])
+    jobs = MarketJobs(client=client, cache=cache, ws=ws, cfg=None)
+    await jobs.poll_mid_freq()
+
+    flash = cache.get_json("news_flash")
+    assert flash, "快讯缓存应为非空"
+    assert flash[0]["title"]
+    assert flash[0]["url"]
+    assert flash[0]["create_time_ms"]
+    assert flash[1]["title"] == "某公司发布业绩预告"
 
 
 async def test_poll_dragon_tiger_caches_merged_items():

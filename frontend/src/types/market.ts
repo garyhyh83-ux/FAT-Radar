@@ -48,6 +48,11 @@ export interface DragonTigerItem {
   board_type: 'org' | 'hot_money'
 }
 
+export interface NewsFlashItem {
+  id: string; title: string; summary: string | null;
+  url: string; create_time_ms: number | null;
+}
+
 export interface BacktestPoint {
   date: string
   seal_rate: number | null
@@ -95,4 +100,5 @@ export interface RadarSnapshot {
   one_to_two: { promoted: string[]; laggards: OneToTwoLaggard[]; promotion_rate: number };
   ladder: unknown[];
   dragon_tiger: DragonTigerItem[];
+  news_flash: NewsFlashItem[];
 }

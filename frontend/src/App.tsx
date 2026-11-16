@@ -9,6 +9,7 @@ import RetreatBanner from './components/RetreatBanner'
 import SectorPanel from './components/LeftPanel/SectorPanel'
 import SkyrocketList from './components/LeftPanel/SkyrocketList'
 import DragonTigerChart from './components/LeftPanel/DragonTigerChart'
+import NewsFlash from './components/LeftPanel/NewsFlash'
 import PoolTabs from './components/CenterPool/PoolTabs'
 import LadderTree from './components/RightInspector/LadderTree'
 import StockLens from './components/RightInspector/StockLens'
@@ -34,7 +35,7 @@ export default function App() {
     <div className="min-h-screen bg-bg grid grid-cols-12 gap-2 p-2 scanlines">
       <div className="col-span-12"><TopStatusBar /></div>
       <RetreatBanner />
-      <div className="col-span-3 flex flex-col gap-2"><SectorPanel /><SkyrocketList /><DragonTigerChart /></div>
+      <div className="col-span-3 flex flex-col gap-2"><SectorPanel /><SkyrocketList /><DragonTigerChart /><NewsFlash /></div>
       <div className="col-span-5"><PoolTabs /></div>
       <div className="col-span-4 flex flex-col gap-2"><LadderTree /><StockLens /></div>
       <button onClick={demoAnimate}

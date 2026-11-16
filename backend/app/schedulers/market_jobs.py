@@ -151,6 +151,7 @@ class MarketJobs:
             self._cache.set_json("ladder", ladder.get("item", []))
         await self._compute_strategy()
         await self.poll_dragon_tiger()
+        await self.poll_news_flash()
 
     async def poll_dragon_tiger(self) -> None:
         data1 = await self._fetch("/api/a-share/special-data/dragon-tiger-list",
@@ -180,6 +181,25 @@ class MarketJobs:
                     })
         if isinstance(data1, dict) or isinstance(data2, dict):
             self._cache.set_json("dragon_tiger", items)
+
+    async def poll_news_flash(self) -> None:
+        data = await self._fetch("/api/news/flash/list",
+                                 params={"tag_id": 21103, "seq": "0"})
+        if not isinstance(data, dict):
+            return
+        items = data.get("items", []) or []
+        flash = []
+        for it in items[:20]:
+            if not isinstance(it, dict):
+                continue
+            flash.append({
+                "id": it.get("id"),
+                "title": it.get("title"),
+                "summary": it.get("summary"),
+                "url": it.get("encoded_url"),
+                "create_time_ms": it.get("create_time_ms"),
+            })
+        self._cache.set_json("news_flash", flash)
 
     def _to_stats(self, stats: dict) -> dict:
         boards = {b.get("board_level"): b for b in stats.get("page_boards", [])}
