@@ -1,0 +1,42 @@
+from __future__ import annotations
+from datetime import datetime, time
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    ths_api_key: str = ""
+    ths_base_url: str = "https://fuyao.aicubes.cn"
+    redis_url: str = "redis://localhost:6379/0"
+    duckdb_path: str = "data/radar.duckdb"
+
+    auction_freq_seconds: float = 4.0
+    high_freq_seconds: float = 4.0
+    mid_freq_seconds: float = 45.0
+
+    max_float_market_cap: float = 5_000_000_000.0  # 50 亿
+    first_board_limit_time: str = "10:30"
+    auction_pct_min: float = 3.0
+    auction_pct_max: float = 7.0
+    one_to_two_auction_pct_min: float = 2.0
+    seal_drop_pct: float = 50.0
+    main_sector_top_n: int = 3
+
+
+def detect_phase(now: datetime) -> str:
+    """判定交易阶段。传入的 datetime 应为 Asia/Shanghai 时间。"""
+    if now.weekday() >= 5:  # 周六周日
+        return "closed"
+    t = now.time()
+    if time(9, 15) <= t <= time(9, 25):
+        return "auction"
+    if time(9, 30) <= t <= time(11, 30) or time(13, 0) <= t <= time(15, 0):
+        return "intraday"
+    if t < time(9, 15):
+        return "premarket"
+    return "afterhours"
+
+
+def get_settings() -> Settings:
+    return Settings()
