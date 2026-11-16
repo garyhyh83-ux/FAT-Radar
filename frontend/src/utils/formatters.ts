@@ -1,0 +1,15 @@
+export function formatAmount(v: number): string {
+  if (v >= 1e8) return (v / 1e8).toFixed(2) + '亿'
+  if (v >= 1e4) return (v / 1e4).toFixed(1) + '万'
+  return v.toFixed(0)
+}
+
+export function pctColor(pct: number): string {
+  if (pct > 0) return 'text-red'
+  if (pct < 0) return 'text-green'
+  return 'text-gray'
+}
+
+export function formatPct(pct: number): string {
+  return (pct * 100).toFixed(1) + '%'
+}

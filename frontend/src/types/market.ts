@@ -1,0 +1,42 @@
+export interface LimitUpPoolItem {
+  thscode: string; ticker: string; name: string;
+  is_st: boolean; is_new: boolean; last_price: number;
+  price_change_ratio_pct: number; limit_up_time: string;
+  limit_up_reason: string | null; continue_day_text: string;
+  continue_day_cnt: number; seal_money: number; max_seal_money: number;
+  open_times: number | null;
+}
+
+export interface BreakPoolItem {
+  thscode: string; ticker: string; name: string; last_price: number;
+  price_change_ratio_pct: number; open_times: number;
+  first_seal_time: string | null; last_seal_time: string | null;
+  turnover_ratio_pct: number; turnover: number;
+}
+
+export interface AuctionItem {
+  thscode: string; ticker: string; name: string;
+  auction_pct: number; auction_yesterday_ratio_pct: number;
+  auction_amount: number; auction_unmatched: number;
+  auction_volume_ratio: number; float_market_cap: number;
+}
+
+export interface Stats {
+  seal_rate: number; open_stock_count: number;
+  limit_up_stock_count: number; limit_down_stock_count: number;
+  promotion_rates: Record<string, number>;
+}
+
+export interface MainSector { name: string; limit_up_count: number; index_pct: number | null }
+export interface SkyrocketItem { thscode: string; name: string; rank: number; rank_change: number }
+
+export interface FlashEvent { code: string; event: string; seal_money?: number }
+export interface WsFrame { type: string; events: FlashEvent[] }
+
+export interface RadarSnapshot {
+  phase: string; stats: Stats; main_sectors: MainSector[];
+  skyrocket: SkyrocketItem[]; limit_up_pool: LimitUpPoolItem[];
+  break_pool: BreakPoolItem[]; auction: AuctionItem[];
+  one_to_two: { promoted: string[]; laggards: string[]; promotion_rate: number };
+  ladder: unknown[];
+}
