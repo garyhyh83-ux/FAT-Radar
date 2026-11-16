@@ -13,6 +13,7 @@ def classify_first_board(
     main_sectors: set[str],
     float_cap: dict[str, float],
     cfg: Settings,
+    is_mainline: bool | None = None,
 ) -> dict | None:
     """首板信号：主线 + 市值<50亿 + 封板时间早（三因子打分）。"""
     if not is_first_board(item):
@@ -20,7 +21,10 @@ def classify_first_board(
     cap = float_cap.get(item.thscode)
     cap_known = cap is not None
     cap_ok = cap_known and cap < cfg.max_float_market_cap
-    sector_ok = any(kw in main_sectors for kw in split_reason(item.limit_up_reason))
+    if is_mainline is None:
+        sector_ok = any(kw in main_sectors for kw in split_reason(item.limit_up_reason))
+    else:
+        sector_ok = is_mainline
     early_ok = item.limit_up_time <= cfg.first_board_limit_time
 
     tags = []

@@ -44,6 +44,20 @@ def test_classify_first_board_unknown_cap():
     assert sig["cap_known"] is False
 
 
+def test_classify_first_board_uses_is_mainline_override():
+    cfg = Settings()
+    sig = classify_first_board(
+        _item("000001.SZ", 1, "新能源", time="14:00"),
+        main_sectors=set(),  # 空集，且 reason 不在其中
+        float_cap={},        # 未知市值 -> 市值不达标
+        cfg=cfg,
+        is_mainline=True,    # 精确概念归属：主线命中
+    )
+    assert sig is not None
+    assert "主线" in sig["tags"]
+    assert sig["score"] == 1  # 只有主线分（无市值、非早盘），证明 is_mainline 驱动 sector_ok
+
+
 def test_one_to_two_summary():
     yesterday_first = {"000001.SZ", "000002.SZ", "000003.SZ"}
     today = [_item("000001.SZ", 2, "机器人"), _item("000002.SZ", 1, "机器人")]
