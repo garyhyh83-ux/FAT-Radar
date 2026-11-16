@@ -76,6 +76,42 @@ class MarketJobs:
         self._cache.set_snapshot("auction", auction)
         self._cache.set_json("float_cap", cap)
 
+    async def build_full_float_cap(self) -> None:
+        today = now_cn().strftime("%Y-%m-%d")
+        if self._cache.get_json("float_cap_date") == today:
+            return
+        codes: list[str] = []
+        offset = 0
+        while True:
+            data = await self._fetch(
+                "/api/meta/tickers/list",
+                params={"asset_type": "a-share", "limit": 1000, "offset": offset},
+            )
+            if not isinstance(data, dict):
+                break
+            items = data.get("item", []) or []
+            codes.extend(it["thscode"] for it in items if it.get("thscode"))
+            if len(items) < 1000:
+                break
+            offset += 1000
+        if not codes:
+            return  # 代码表拿不到则不设日期守卫，允许下次重试
+        cap = self._cache.get_json("float_cap") or {}
+        for i in range(0, len(codes), 100):
+            batch = codes[i:i + 100]
+            data = await self._fetch(
+                "/api/a-share/auction/snapshot",
+                params={"thscodes": ",".join(batch), "stage": "final"},
+            )
+            if not isinstance(data, dict):
+                continue
+            for it in (data.get("item", []) or []):
+                mc = it.get("float_market_cap")
+                if mc is not None:
+                    cap[it["thscode"]] = mc
+        self._cache.set_json("float_cap", cap)
+        self._cache.set_json("float_cap_date", today)
+
     async def poll_mid_freq(self) -> None:
         down = await self._fetch("/api/a-share/special-data/limit-down-pool",
                                  params={"page": 1, "size": 1})
@@ -210,6 +246,8 @@ class MarketJobs:
         if phase == "auction":
             await self.poll_auction()
         elif phase == "intraday":
+            if self._cache.get_json("float_cap_date") != now_cn().strftime("%Y-%m-%d"):
+                await self.build_full_float_cap()
             await self.poll_limit_up_pool()
             await self.poll_break_pool()
 

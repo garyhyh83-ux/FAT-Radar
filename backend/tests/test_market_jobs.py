@@ -103,6 +103,18 @@ def test_to_stats_promotion_rates():
     assert out["promotion_rates"]["5plus"] == 0.75
 
 
+class PathFakeClient:
+    """按精确 path 分发响应的客户端，供 build_full_float_cap 测试使用。"""
+
+    def __init__(self, responses):
+        self._responses = responses
+        self.calls = []
+
+    async def get(self, path, **kw):
+        self.calls.append(path)
+        return self._responses.get(path)
+
+
 class StrategyFakeClient:
     """按 path 子串分发响应的客户端，供 poll_mid_freq 集成测试使用。"""
 
@@ -171,3 +183,30 @@ async def test_poll_mid_freq_computes_strategy_outputs():
     lag = next(l for l in laggards if l["thscode"] == "000003.SZ")
     assert lag["name"] == "C机器人"
     assert lag["price_change_ratio_pct"] == -2.5
+
+
+async def test_build_full_float_cap_populates_and_guards():
+    cache = RedisCache(fakeredis.FakeRedis())
+    client = PathFakeClient({
+        "/api/meta/tickers/list": {
+            "item": [{"thscode": "000001.SZ"}, {"thscode": "000002.SZ"}],
+        },
+        "/api/a-share/auction/snapshot": {
+            "item": [
+                {"thscode": "000001.SZ", "float_market_cap": 3e9},
+                {"thscode": "000002.SZ", "float_market_cap": None},
+            ],
+        },
+    })
+    jobs = MarketJobs(client=client, cache=cache, ws=FakeWS(), cfg=None)
+
+    await jobs.build_full_float_cap()
+
+    cap = cache.get_json("float_cap")
+    assert cap["000001.SZ"] == 3e9
+    assert "000002.SZ" not in cap  # null 市值被跳过
+    assert cache.get_json("float_cap_date") is not None
+
+    calls_before = len(client.calls)
+    await jobs.build_full_float_cap()
+    assert len(client.calls) == calls_before  # 日期守卫生效，不重复请求

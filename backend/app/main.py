@@ -26,6 +26,7 @@ def create_app(cache: RedisCache | None = None, start_scheduler: bool = False) -
                 scheduler.add_job(jobs.tick_high, "interval", seconds=settings.high_freq_seconds)
                 scheduler.add_job(jobs.tick_mid, "interval", seconds=settings.mid_freq_seconds)
                 scheduler.add_job(jobs.daily_dict_load, "cron", hour=9, minute=0)
+                scheduler.add_job(jobs.build_full_float_cap, "cron", hour=9, minute=25)
                 scheduler.start()
                 app.state.scheduler = scheduler
             yield
