@@ -35,8 +35,21 @@ class ThsClient:
             resp = await self._client.get(
                 f"{self._base}{path}", headers={"X-api-key": self._key}, **kwargs
             )
-        payload = resp.json()
+        if resp.status_code >= 400:
+            if resp.status_code == 429:
+                raise ThsApiError(4001, "HTTP 429 rate limited")
+            resp.raise_for_status()
+        try:
+            payload = resp.json()
+        except Exception:
+            raise ThsApiError(-1, f"invalid JSON response status={resp.status_code}")
         code = payload.get("code")
         if code != 0:
             raise ThsApiError(code, payload.get("message", ""))
         return payload.get("data")
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        await self.close()

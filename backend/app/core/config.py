@@ -33,7 +33,9 @@ def detect_phase(now: datetime) -> str:
         return "auction"
     if time(9, 30) <= t <= time(11, 30) or time(13, 0) <= t <= time(15, 0):
         return "intraday"
-    if t < time(9, 15):
+    if time(11, 30) < t < time(13, 0):
+        return "lunch"
+    if t < time(9, 30):
         return "premarket"
     return "afterhours"
 

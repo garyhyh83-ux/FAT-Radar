@@ -35,3 +35,28 @@ async def test_auth_header_present():
         assert route.called
         assert route.calls[0].request.headers["X-api-key"] == "secret"
         assert route.calls[0].request.url.params["a"] == "1"
+
+@pytest.mark.asyncio
+async def test_get_retries_on_http_429_then_recovers():
+    with respx.mock:
+        respx.get("https://fuyao.aicubes.cn/api/test").mock(
+            side_effect=[
+                httpx.Response(429),
+                httpx.Response(200, json={"code": 0, "data": {"ok": 1}}),
+            ]
+        )
+        client = ThsClient(api_key="k")
+        data = await client.get("/api/test")
+        assert data == {"ok": 1}
+
+
+@pytest.mark.asyncio
+async def test_get_raises_on_non_json_response():
+    with respx.mock:
+        respx.get("https://fuyao.aicubes.cn/api/test").mock(
+            return_value=httpx.Response(200, text="<html>gateway error</html>")
+        )
+        client = ThsClient(api_key="k")
+        with pytest.raises(ThsApiError) as ei:
+            await client.get("/api/test")
+        assert ei.value.code == -1
