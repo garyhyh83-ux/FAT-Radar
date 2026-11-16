@@ -1,0 +1,29 @@
+from __future__ import annotations
+from fastapi import APIRouter, Depends, Request
+from app.storage.redis_cache import RedisCache
+
+router = APIRouter()
+
+
+def get_cache(request: Request) -> RedisCache:
+    return request.app.state.cache
+
+
+@router.get("/api/health")
+async def health():
+    return {"ok": True}
+
+
+@router.get("/api/radar/snapshot")
+async def snapshot(cache: RedisCache = Depends(get_cache)):
+    return {
+        "phase": "intraday",
+        "stats": cache.get_json("stats") or {},
+        "main_sectors": cache.get_json("main_sectors") or [],
+        "skyrocket": cache.get_json("skyrocket") or [],
+        "limit_up_pool": list((cache.get_snapshot("limit_up_pool") or {}).values()),
+        "break_pool": list((cache.get_snapshot("break_pool") or {}).values()),
+        "auction": list((cache.get_snapshot("auction") or {}).values()),
+        "one_to_two": cache.get_json("one_to_two") or {},
+        "ladder": cache.get_json("ladder") or [],
+    }
