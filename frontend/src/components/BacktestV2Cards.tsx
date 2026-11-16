@@ -46,6 +46,19 @@ function Card({ title, color, group }: { title: string; color: string; group: Ba
   )
 }
 
+function Cell({ group }: { group: BacktestV2Group | null | undefined }) {
+  if (!group) {
+    return <span className="text-gray">—</span>
+  }
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span style={{ color: TEXT }}>{group.sample_count} 样本</span>
+      <span style={{ color: TEXT }}>收盘 {sign(group.avg_close_return)}</span>
+      <span style={{ color: TEXT }}>收阴 {pct(group.down_ratio)}</span>
+    </div>
+  )
+}
+
 export default function BacktestV2Cards() {
   const [data, setData] = useState<BacktestV2Response | null>(null)
 
@@ -57,10 +70,39 @@ export default function BacktestV2Cards() {
     return () => { cancelled = true }
   }, [])
 
+  const segments = data?.by_seal
+
   return (
-    <div className="flex gap-2 mt-2">
-      <Card title="主线前排连板" color={RED} group={data?.mainline ?? null} />
-      <Card title="杂毛首板" color={GREEN} group={data?.noise ?? null} />
+    <div>
+      <div className="flex gap-2 mt-2">
+        <Card title="主线前排连板" color={RED} group={data?.mainline ?? null} />
+        <Card title="杂毛首板" color={GREEN} group={data?.noise ?? null} />
+      </div>
+      <div className="mt-2 rounded border border-[#2A2F3A] bg-panel p-3">
+        <div className="text-sm mb-2" style={{ color: TEXT }}>按次日封板率分段</div>
+        {!segments ? (
+          <div className="text-gray text-sm">计算中…</div>
+        ) : (
+          <table className="w-full text-xs">
+            <thead>
+              <tr>
+                <th className="text-left text-gray font-normal py-1">分段</th>
+                <th className="text-left text-gray font-normal py-1">主线前排</th>
+                <th className="text-left text-gray font-normal py-1">杂毛首板</th>
+              </tr>
+            </thead>
+            <tbody>
+              {segments.map((seg) => (
+                <tr key={seg.label} className="border-t border-[#2A2F3A]">
+                  <td className="py-2 pr-2 align-top" style={{ color: TEXT }}>{seg.label}</td>
+                  <td className="py-2 pr-2 align-top"><Cell group={seg.mainline} /></td>
+                  <td className="py-2 align-top"><Cell group={seg.noise} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
     </div>
   )
 }

@@ -47,9 +47,11 @@ def _bars(code, start):
 
 
 class BacktestV2FakeClient:
-    def __init__(self, date_list, sample_date):
+    def __init__(self, date_list, sample_date, seal_rates=None, sample_dates=None):
         self._date_list = date_list
         self._sample_date = sample_date
+        self._seal_rates = seal_rates or {}
+        self._sample_dates = sample_dates or [sample_date]
         self.calls = []
 
     async def get(self, path, **kw):
@@ -57,8 +59,13 @@ class BacktestV2FakeClient:
         self.calls.append((path, params))
         if "limit-up-ladder" in path:
             return {"window": {"date_list": self._date_list}, "item": []}
+        if "limit-up-statistics" in path:
+            seal = self._seal_rates.get(params.get("date"))
+            if seal is None:
+                return None
+            return {"seal_rate": seal}
         if "limit-up-pool" in path:
-            if params.get("date_ms") == _day_ms(self._sample_date):
+            if params.get("date_ms") in {_day_ms(d) for d in self._sample_dates}:
                 return {"pagination": {"total": len(POOL_ITEMS)}, "item": POOL_ITEMS}
             return {"pagination": {"total": 0}, "item": []}
         if "historical-batch" in path:
@@ -104,6 +111,49 @@ async def test_compute_backtest_v2_skips_last_day_without_next():
     result = await compute_backtest_v2(client, FLOAT_CAP, days=2)
     assert result["mainline"]["sample_count"] == 1
     assert result["noise"]["sample_count"] == 1
+
+
+async def test_compute_backtest_v2_by_seal():
+    # 4 个交易日 -> 3 个 (D, D+1) 对：
+    #   11-11 -> 11-12 封板率 0.75（强市），池有样本
+    #   11-12 -> 11-13 封板率 0.50（弱市），池有样本
+    #   11-13 -> 11-14 封板率 0.50（弱市），池空
+    client = BacktestV2FakeClient(
+        date_list=["2026-11-14", "2026-11-13", "2026-11-12", "2026-11-11"],
+        sample_date="2026-11-11",
+        seal_rates={
+            "2026-11-11": 0.8,
+            "2026-11-12": 0.75,
+            "2026-11-13": 0.5,
+            "2026-11-14": 0.5,
+        },
+        sample_dates=["2026-11-11", "2026-11-12"],
+    )
+    result = await compute_backtest_v2(client, FLOAT_CAP, days=4)
+
+    by_seal = result["by_seal"]
+    assert len(by_seal) == 2
+    strong, weak = by_seal
+
+    assert strong["label"] == "强市"
+    assert strong["seal_ge"] == 0.7
+    assert strong["days"] == 1
+    assert strong["mainline"]["sample_count"] == 1
+    assert abs(strong["mainline"]["avg_close_return"] - 0.05) < 1e-9
+    assert strong["noise"]["sample_count"] == 1
+    assert abs(strong["noise"]["avg_close_return"] - (-0.05)) < 1e-9
+    assert strong["noise"]["down_ratio"] == 1.0
+
+    assert weak["label"] == "弱市"
+    assert weak["seal_lt"] == 0.7
+    assert weak["days"] == 2
+    assert weak["mainline"]["sample_count"] == 1
+    assert weak["noise"]["sample_count"] == 1
+    assert abs(weak["noise"]["avg_close_return"] - (-0.05)) < 1e-9
+
+    # 整体仍统计全部样本，不受分段影响
+    assert result["mainline"]["sample_count"] == 2
+    assert result["noise"]["sample_count"] == 2
 
 
 def test_backtest_v2_route_caches():

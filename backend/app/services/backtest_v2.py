@@ -9,6 +9,7 @@ CN = ZoneInfo("Asia/Shanghai")
 MAX_CAP = 5_000_000_000.0   # 50 亿
 MIN_NOISE_CAP = 10_000_000_000.0  # 100 亿
 DAY_MS = 86_400_000
+SEAL_STRONG = 0.7
 
 
 def _day_ms(d: str) -> int:
@@ -51,7 +52,7 @@ async def _fetch_pool(client, date_ms: int) -> list[dict]:
 
 
 async def _collect_returns(client, codes: list[str], d_ms: int, d1_ms: int,
-                           end_ms: int, acc: dict) -> None:
+                           end_ms: int, *accs: dict) -> None:
     for i in range(0, len(codes), 10):
         batch = codes[i:i + 10]
         try:
@@ -83,13 +84,33 @@ async def _collect_returns(client, codes: list[str], d_ms: int, d1_ms: int,
                 continue
             open_ret = (open_d1 - close_d) / close_d
             close_ret = (close_d1 - close_d) / close_d
-            acc["sample_count"] += 1
-            acc["sum_open"] += open_ret
-            acc["sum_close"] += close_ret
-            if open_ret < 0:
-                acc["gap_down"] += 1
-            if close_ret < 0:
-                acc["down"] += 1
+            for acc in accs:
+                acc["sample_count"] += 1
+                acc["sum_open"] += open_ret
+                acc["sum_close"] += close_ret
+                if open_ret < 0:
+                    acc["gap_down"] += 1
+                if close_ret < 0:
+                    acc["down"] += 1
+
+
+async def _fetch_seal_map(client, trading: list[str]) -> dict:
+    """逐日拉取封板率；拉取失败或返回 None 时跳过该天。"""
+    seal_map: dict[str, float] = {}
+    for d in trading:
+        try:
+            stats = await client.get(
+                "/api/a-share/special-data/limit-up-statistics",
+                params={"date": d},
+            )
+        except Exception:
+            continue
+        if not isinstance(stats, dict):
+            continue
+        seal = stats.get("seal_rate")
+        if isinstance(seal, (int, float)):
+            seal_map[d] = float(seal)
+    return seal_map
 
 
 async def compute_backtest_v2(client, float_cap: dict, days: int) -> dict:
@@ -105,8 +126,16 @@ async def compute_backtest_v2(client, float_cap: dict, days: int) -> dict:
         date_list = [d for d in (window.get("date_list") or []) if d]
     trading = sorted(date_list[:days])
 
+    seal_map = await _fetch_seal_map(client, trading)
+
     mainline = _new_acc()
     noise = _new_acc()
+    strong_mainline = _new_acc()
+    strong_noise = _new_acc()
+    weak_mainline = _new_acc()
+    weak_noise = _new_acc()
+    strong_days: set[str] = set()
+    weak_days: set[str] = set()
 
     for idx in range(len(trading) - 1):
         d = trading[idx]
@@ -117,6 +146,17 @@ async def compute_backtest_v2(client, float_cap: dict, days: int) -> dict:
         # 因此取 D1 次日零点，才能同时拿到 D 与 D1 两根日线。
         end_ms = d1_ms + DAY_MS
 
+        # 按卖出日（D+1）的封板率分段；封板率缺失则只计入整体、不进任何分段。
+        seal = seal_map.get(d1)
+        if seal is not None and seal >= SEAL_STRONG:
+            seg = "strong"
+            strong_days.add(d1)
+        elif seal is not None and seal >= 0:
+            seg = "weak"
+            weak_days.add(d1)
+        else:
+            seg = None
+
         try:
             raw_items = await _fetch_pool(client, d_ms)
         except Exception:
@@ -124,7 +164,8 @@ async def compute_backtest_v2(client, float_cap: dict, days: int) -> dict:
         if not raw_items:
             continue
 
-        items = [LimitUpPoolItem(**it) for it in raw_items if isinstance(it, dict)]
+        items = [LimitUpPoolItem(**it) for it in raw_items
+                 if isinstance(it, dict) and it.get("thscode")]
         sectors = aggregate_sectors(items)
         top3 = {s["name"] for s in sectors[:3]}
 
@@ -141,7 +182,26 @@ async def compute_backtest_v2(client, float_cap: dict, days: int) -> dict:
             elif it.continue_day_cnt == 1 and cap > MIN_NOISE_CAP and not in_mainline:
                 noise_codes.append(it.thscode)
 
-        await _collect_returns(client, main_codes, d_ms, d1_ms, end_ms, mainline)
-        await _collect_returns(client, noise_codes, d_ms, d1_ms, end_ms, noise)
+        main_accs = [mainline]
+        noise_accs = [noise]
+        if seg == "strong":
+            main_accs.append(strong_mainline)
+            noise_accs.append(strong_noise)
+        elif seg == "weak":
+            main_accs.append(weak_mainline)
+            noise_accs.append(weak_noise)
 
-    return {"days": days, "mainline": _agg(mainline), "noise": _agg(noise)}
+        await _collect_returns(client, main_codes, d_ms, d1_ms, end_ms, *main_accs)
+        await _collect_returns(client, noise_codes, d_ms, d1_ms, end_ms, *noise_accs)
+
+    return {
+        "days": days,
+        "mainline": _agg(mainline),
+        "noise": _agg(noise),
+        "by_seal": [
+            {"label": "强市", "seal_ge": SEAL_STRONG, "days": len(strong_days),
+             "mainline": _agg(strong_mainline), "noise": _agg(strong_noise)},
+            {"label": "弱市", "seal_lt": SEAL_STRONG, "days": len(weak_days),
+             "mainline": _agg(weak_mainline), "noise": _agg(weak_noise)},
+        ],
+    }

@@ -65,7 +65,20 @@ export interface BacktestV2Group {
   gap_down_ratio: number
   down_ratio: number
 }
-export interface BacktestV2Response { days: number; mainline: BacktestV2Group; noise: BacktestV2Group }
+export interface BacktestV2BySeal {
+  label: string
+  seal_ge?: number
+  seal_lt?: number
+  days: number
+  mainline: BacktestV2Group
+  noise: BacktestV2Group
+}
+export interface BacktestV2Response {
+  days: number
+  mainline: BacktestV2Group
+  noise: BacktestV2Group
+  by_seal?: BacktestV2BySeal[]
+}
 
 export interface OneToTwoLaggard {
   thscode: string; name: string; price_change_ratio_pct: number | null;
