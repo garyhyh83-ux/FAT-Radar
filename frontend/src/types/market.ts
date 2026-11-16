@@ -58,6 +58,15 @@ export interface BacktestPoint {
 }
 export interface BacktestResponse { days: number; series: BacktestPoint[] }
 
+export interface BacktestV2Group {
+  sample_count: number
+  avg_open_return: number
+  avg_close_return: number
+  gap_down_ratio: number
+  down_ratio: number
+}
+export interface BacktestV2Response { days: number; mainline: BacktestV2Group; noise: BacktestV2Group }
+
 export interface OneToTwoLaggard {
   thscode: string; name: string; price_change_ratio_pct: number | null;
 }

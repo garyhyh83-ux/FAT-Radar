@@ -1,0 +1,147 @@
+from __future__ import annotations
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from app.models.schemas import LimitUpPoolItem
+from app.services.sector_aggregator import aggregate_sectors, split_reason
+
+CN = ZoneInfo("Asia/Shanghai")
+MAX_CAP = 5_000_000_000.0   # 50 亿
+MIN_NOISE_CAP = 10_000_000_000.0  # 100 亿
+DAY_MS = 86_400_000
+
+
+def _day_ms(d: str) -> int:
+    return int(datetime.strptime(d, "%Y-%m-%d").replace(tzinfo=CN).timestamp() * 1000)
+
+
+def _new_acc() -> dict:
+    return {"sample_count": 0, "sum_open": 0.0, "sum_close": 0.0,
+            "gap_down": 0, "down": 0}
+
+
+def _agg(a: dict) -> dict:
+    n = a["sample_count"]
+    return {
+        "sample_count": n,
+        "avg_open_return": (a["sum_open"] / n) if n else 0.0,
+        "avg_close_return": (a["sum_close"] / n) if n else 0.0,
+        "gap_down_ratio": (a["gap_down"] / n) if n else 0.0,
+        "down_ratio": (a["down"] / n) if n else 0.0,
+    }
+
+
+async def _fetch_pool(client, date_ms: int) -> list[dict]:
+    all_items: list[dict] = []
+    page = 1
+    while True:
+        data = await client.get(
+            "/api/a-share/special-data/limit-up-pool",
+            params={"date_ms": date_ms, "page": page, "size": 200},
+        )
+        if not isinstance(data, dict):
+            break
+        items = data.get("item") or []
+        all_items.extend(items)
+        total = (data.get("pagination") or {}).get("total", 0)
+        if page * 200 >= total:
+            break
+        page += 1
+    return all_items
+
+
+async def _collect_returns(client, codes: list[str], d_ms: int, d1_ms: int,
+                           end_ms: int, acc: dict) -> None:
+    for i in range(0, len(codes), 10):
+        batch = codes[i:i + 10]
+        try:
+            data = await client.get(
+                "/api/a-share/prices/historical-batch",
+                params={"thscodes": ",".join(batch), "interval": "1d",
+                        "start": d_ms, "end": end_ms, "adjust": "none"},
+            )
+        except Exception:
+            continue
+        if not isinstance(data, dict):
+            continue
+        for stock in (data.get("item") or []):
+            if not isinstance(stock, dict):
+                continue
+            close_d = open_d1 = close_d1 = None
+            for b in (stock.get("item") or []):
+                if not isinstance(b, dict):
+                    continue
+                ms = b.get("date_ms")
+                if ms == d_ms:
+                    close_d = b.get("close_price")
+                elif ms == d1_ms:
+                    open_d1 = b.get("open_price")
+                    close_d1 = b.get("close_price")
+            if close_d is None or open_d1 is None or close_d1 is None:
+                continue
+            if close_d == 0:
+                continue
+            open_ret = (open_d1 - close_d) / close_d
+            close_ret = (close_d1 - close_d) / close_d
+            acc["sample_count"] += 1
+            acc["sum_open"] += open_ret
+            acc["sum_close"] += close_ret
+            if open_ret < 0:
+                acc["gap_down"] += 1
+            if close_ret < 0:
+                acc["down"] += 1
+
+
+async def compute_backtest_v2(client, float_cap: dict, days: int) -> dict:
+    """按最近 N 个交易日分组统计「主线前排连板」与「杂毛首板」的次日收益。"""
+    try:
+        ladder = await client.get("/api/a-share/special-data/limit-up-ladder")
+    except Exception:
+        ladder = None
+
+    date_list: list[str] = []
+    if isinstance(ladder, dict):
+        window = ladder.get("window") or {}
+        date_list = [d for d in (window.get("date_list") or []) if d]
+    trading = sorted(date_list[:days])
+
+    mainline = _new_acc()
+    noise = _new_acc()
+
+    for idx in range(len(trading) - 1):
+        d = trading[idx]
+        d1 = trading[idx + 1]
+        d_ms = _day_ms(d)
+        d1_ms = _day_ms(d1)
+        # prices/historical-batch 的 end 是排他上界（含 start 日、不含 end 时刻），
+        # 因此取 D1 次日零点，才能同时拿到 D 与 D1 两根日线。
+        end_ms = d1_ms + DAY_MS
+
+        try:
+            raw_items = await _fetch_pool(client, d_ms)
+        except Exception:
+            continue
+        if not raw_items:
+            continue
+
+        items = [LimitUpPoolItem(**it) for it in raw_items if isinstance(it, dict)]
+        sectors = aggregate_sectors(items)
+        top3 = {s["name"] for s in sectors[:3]}
+
+        main_codes: list[str] = []
+        noise_codes: list[str] = []
+        for it in items:
+            cap = float_cap.get(it.thscode)
+            if cap is None:
+                continue
+            kws = split_reason(it.limit_up_reason)
+            in_mainline = bool(set(kws) & top3)
+            if it.continue_day_cnt >= 3 and cap < MAX_CAP and in_mainline:
+                main_codes.append(it.thscode)
+            elif it.continue_day_cnt == 1 and cap > MIN_NOISE_CAP and not in_mainline:
+                noise_codes.append(it.thscode)
+
+        await _collect_returns(client, main_codes, d_ms, d1_ms, end_ms, mainline)
+        await _collect_returns(client, noise_codes, d_ms, d1_ms, end_ms, noise)
+
+    return {"days": days, "mainline": _agg(mainline), "noise": _agg(noise)}

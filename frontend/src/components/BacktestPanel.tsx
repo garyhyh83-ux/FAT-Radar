@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import * as echarts from 'echarts'
 import axios from 'axios'
 import type { BacktestResponse } from '../types/market'
+import BacktestV2Cards from './BacktestV2Cards'
 
 const RED = '#FF3B5C'
 const GREEN = '#00D084'
@@ -117,6 +118,7 @@ export default function BacktestPanel() {
       {empty && (
         <div className="absolute inset-0 flex items-center justify-center text-gray text-sm">暂无数据</div>
       )}
+      <BacktestV2Cards />
     </div>
   )
 }
