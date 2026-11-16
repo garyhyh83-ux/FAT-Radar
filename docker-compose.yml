@@ -1,1 +1,24 @@
-# 占位：Phase 4 补全
+services:
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
+  backend:
+    build: ./backend
+    environment:
+      - THS_API_KEY=${THS_API_KEY}
+      - REDIS_URL=redis://redis:6379/0
+      - DUCKDB_PATH=/data/radar.duckdb
+      - TZ=Asia/Shanghai
+    volumes:
+      - radar-data:/data
+    depends_on: [redis]
+    ports: ["8000:8000"]
+
+  frontend:
+    build: ./frontend
+    depends_on: [backend]
+    ports: ["5173:80"]
+
+volumes:
+  radar-data:
