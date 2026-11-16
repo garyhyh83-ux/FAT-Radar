@@ -1,7 +1,7 @@
 import { useRadarStore } from '../../store/useRadarStore'
 
 export default function SectorPanel() {
-  const sectors = useRadarStore((s) => s.snapshot?.main_sectors ?? [])
+  const sectors = useRadarStore((s) => s.snapshot?.main_sectors) ?? []
   const top = sectors.slice(0, 10)
   return (
     <div className="bg-panel rounded p-3">

@@ -14,6 +14,6 @@ const columns = [
 ]
 
 export default function AuctionTable() {
-  const pool = useRadarStore((s) => s.snapshot?.auction ?? [])
+  const pool = useRadarStore((s) => s.snapshot?.auction) ?? []
   return <PoolTable columns={columns} data={pool} />
 }

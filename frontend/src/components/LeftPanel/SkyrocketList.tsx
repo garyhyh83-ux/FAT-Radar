@@ -1,7 +1,7 @@
 import { useRadarStore } from '../../store/useRadarStore'
 
 export default function SkyrocketList() {
-  const list = useRadarStore((s) => s.snapshot?.skyrocket ?? []).slice(0, 15)
+  const list = (useRadarStore((s) => s.snapshot?.skyrocket) ?? []).slice(0, 15)
   return (
     <div className="bg-panel rounded p-3">
       <h2 className="text-sm font-bold mb-2 text-red">人气飙升榜</h2>

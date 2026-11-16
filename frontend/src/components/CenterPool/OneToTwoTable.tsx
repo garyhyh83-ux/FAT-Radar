@@ -14,7 +14,7 @@ const columns = [
 ]
 
 export default function OneToTwoTable() {
-  const pool = useRadarStore((s) => s.snapshot?.limit_up_pool ?? [])
+  const pool = useRadarStore((s) => s.snapshot?.limit_up_pool) ?? []
   const oneToTwo = useRadarStore((s) => s.snapshot?.one_to_two)
   const laggards = oneToTwo?.laggards ?? []
   const rate = oneToTwo?.promotion_rate

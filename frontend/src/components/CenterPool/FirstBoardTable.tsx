@@ -16,6 +16,6 @@ const columns = [
 ]
 
 export default function FirstBoardTable() {
-  const signals = useRadarStore((s) => s.snapshot?.first_board_signals ?? [])
+  const signals = useRadarStore((s) => s.snapshot?.first_board_signals) ?? []
   return <PoolTable columns={columns} data={signals} />
 }

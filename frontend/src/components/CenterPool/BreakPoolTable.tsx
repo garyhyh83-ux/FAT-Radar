@@ -13,6 +13,6 @@ const columns = [
 ]
 
 export default function BreakPoolTable() {
-  const pool = useRadarStore((s) => s.snapshot?.break_pool ?? [])
+  const pool = useRadarStore((s) => s.snapshot?.break_pool) ?? []
   return <PoolTable columns={columns} data={pool} />
 }

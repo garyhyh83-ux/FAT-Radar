@@ -2,7 +2,7 @@ import { useRadarStore } from '../../store/useRadarStore'
 import type { LimitUpPoolItem } from '../../types/market'
 
 export default function LadderTree() {
-  const pool = useRadarStore((s) => s.snapshot?.limit_up_pool ?? [])
+  const pool = useRadarStore((s) => s.snapshot?.limit_up_pool) ?? []
   const byBoard: Record<number, LimitUpPoolItem[]> = {}
   for (const it of pool) {
     if (it.continue_day_cnt >= 2) (byBoard[it.continue_day_cnt] ??= []).push(it)
