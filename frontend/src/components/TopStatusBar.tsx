@@ -4,7 +4,9 @@ import { formatPct } from '../utils/formatters'
 export default function TopStatusBar() {
   const stats = useRadarStore((s) => s.snapshot?.stats)
   const phase = useRadarStore((s) => s.snapshot?.phase)
-  if (!stats) return <div className="h-12" />
+  const now = new Date()
+  const dateText = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 星期${'日一二三四五六'[now.getDay()]}`
+  if (!stats) return <div className="h-12 flex items-center px-4 text-sm text-gray">{dateText}</div>
 
   const sealPct = stats.seal_rate * 100
   const promos = [
@@ -32,6 +34,7 @@ export default function TopStatusBar() {
           return <span key={p.label} className={`px-2 py-0.5 rounded-full bg-panel text-xs ${cls}`}>{p.label} {formatPct(v)}</span>
         })}
       </div>
+      <div className="text-xs text-gray">{dateText}</div>
       <div className="text-xs text-gray">阶段：{phase}</div>
     </div>
   )
