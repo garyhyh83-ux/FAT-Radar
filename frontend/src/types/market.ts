@@ -39,11 +39,15 @@ export interface FirstBoardSignal {
 export interface FlashEvent { code: string; event: string; seal_money?: number }
 export interface WsFrame { type: string; events: FlashEvent[] }
 
+export interface OneToTwoLaggard {
+  thscode: string; name: string; price_change_ratio_pct: number | null;
+}
+
 export interface RadarSnapshot {
   phase: string; stats: Stats; main_sectors: MainSector[];
   skyrocket: SkyrocketItem[]; limit_up_pool: LimitUpPoolItem[];
   first_board_signals: FirstBoardSignal[];
   break_pool: BreakPoolItem[]; auction: AuctionItem[];
-  one_to_two: { promoted: string[]; laggards: string[]; promotion_rate: number };
+  one_to_two: { promoted: string[]; laggards: OneToTwoLaggard[]; promotion_rate: number };
   ladder: unknown[];
 }

@@ -136,7 +136,8 @@ async def test_poll_mid_freq_computes_strategy_outputs():
         "000002.SZ": _signal_item("000002.SZ", "B新能源", "新能源", "14:00"),
     })
     cache.set_json("float_cap", {"000001.SZ": 3e9, "000002.SZ": 8e9})
-    cache.set_json("candidates", ["000001.SZ"])
+    cache.set_json("candidates", ["000001.SZ", "000003.SZ"])
+    cache.set_json("candidate_names", {"000001.SZ": "A机器人", "000003.SZ": "C机器人"})
     cache.set_json("concept_catalog", {"机器人": "885123.TI"})
 
     client = StrategyFakeClient({
@@ -147,7 +148,10 @@ async def test_poll_mid_freq_computes_strategy_outputs():
         "limit-down-pool": {"pagination": {"total": 3}},
         "skyrocket-list": {"item": []},
         "limit-up-ladder": {"item": []},
-        "prices/snapshot": {"item": [{"thscode": "885123.TI", "price_change_ratio_pct": 3.21}]},
+        "prices/snapshot": {"item": [
+            {"thscode": "885123.TI", "price_change_ratio_pct": 3.21},
+            {"thscode": "000003.SZ", "price_change_ratio_pct": -2.5},
+        ]},
     })
     jobs = MarketJobs(client=client, cache=cache, ws=ws, cfg=None)
     await jobs.poll_mid_freq()
@@ -163,3 +167,7 @@ async def test_poll_mid_freq_computes_strategy_outputs():
 
     one_to_two = cache.get_json("one_to_two")
     assert "promotion_rate" in one_to_two
+    laggards = one_to_two["laggards"]
+    lag = next(l for l in laggards if l["thscode"] == "000003.SZ")
+    assert lag["name"] == "C机器人"
+    assert lag["price_change_ratio_pct"] == -2.5

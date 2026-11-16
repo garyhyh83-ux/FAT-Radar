@@ -148,7 +148,33 @@ class MarketJobs:
 
         # 一进二汇总（晋级 + 掉队 + 晋级率）
         yesterday_first = set(self._cache.get_json("candidates") or [])
-        self._cache.set_json("one_to_two", one_to_two_summary(items, yesterday_first))
+        summary = one_to_two_summary(items, yesterday_first)
+        names = self._cache.get_json("candidate_names") or {}
+        laggards = []
+        lag_codes = summary["laggards"]
+        for i in range(0, len(lag_codes), 100):
+            batch = lag_codes[i:i + 100]
+            snap = await self._fetch(
+                "/api/a-share/prices/snapshot",
+                params={"thscodes": ",".join(batch)},
+            )
+            pct_by_code = {}
+            if isinstance(snap, dict):
+                pct_by_code = {
+                    it["thscode"]: it.get("price_change_ratio_pct")
+                    for it in (snap.get("item", []) or [])
+                }
+            for c in batch:
+                laggards.append({
+                    "thscode": c,
+                    "name": names.get(c, c),
+                    "price_change_ratio_pct": pct_by_code.get(c),
+                })
+        self._cache.set_json("one_to_two", {
+            "promoted": summary["promoted"],
+            "laggards": laggards,
+            "promotion_rate": summary["promotion_rate"],
+        })
 
     async def daily_dict_load(self) -> None:
         catalog = await self._fetch("/api/a-share-index/catalog/ths-index-list",
@@ -170,8 +196,14 @@ class MarketJobs:
             if page * 200 >= total:
                 break
             page += 1
-        first = [it["thscode"] for it in all_items if it.get("continue_day_cnt") == 1]
-        self._cache.set_json("candidates", first)
+        first_codes = []
+        first_names = {}
+        for it in all_items:
+            if it.get("continue_day_cnt") == 1:
+                first_codes.append(it["thscode"])
+                first_names[it["thscode"]] = it.get("name", it["thscode"])
+        self._cache.set_json("candidates", first_codes)
+        self._cache.set_json("candidate_names", first_names)
 
     async def tick_high(self) -> None:
         phase = detect_phase(now_cn())

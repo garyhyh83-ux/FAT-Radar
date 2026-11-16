@@ -1,7 +1,8 @@
+import { useState } from 'react'
 import { createColumnHelper } from '@tanstack/react-table'
 import { useRadarStore } from '../../store/useRadarStore'
 import PoolTable from './PoolTable'
-import { formatAmount } from '../../utils/formatters'
+import { formatAmount, pctColor } from '../../utils/formatters'
 import type { LimitUpPoolItem } from '../../types/market'
 
 const col = createColumnHelper<LimitUpPoolItem>()
@@ -14,5 +15,33 @@ const columns = [
 
 export default function OneToTwoTable() {
   const pool = useRadarStore((s) => s.snapshot?.limit_up_pool ?? [])
-  return <PoolTable columns={columns} data={pool.filter((it) => it.continue_day_cnt === 2)} />
+  const oneToTwo = useRadarStore((s) => s.snapshot?.one_to_two)
+  const laggards = oneToTwo?.laggards ?? []
+  const rate = oneToTwo?.promotion_rate
+  const [showLaggards, setShowLaggards] = useState(false)
+
+  return (
+    <div>
+      <PoolTable columns={columns} data={pool.filter((it) => it.continue_day_cnt === 2)} />
+      <div className="mt-3 border-t border-panel pt-2">
+        <button onClick={() => setShowLaggards(!showLaggards)} className="text-xs text-amber">
+          {showLaggards ? '▾' : '▸'} 昨日首板掉队 ({laggards.length})
+          {rate != null && <span className="ml-2 text-gray">晋级率 {(rate * 100).toFixed(1)}%</span>}
+        </button>
+        {showLaggards && (
+          <div className="mt-2 space-y-1 max-h-48 overflow-auto">
+            {laggards.map((l) => (
+              <div key={l.thscode} className="flex justify-between text-xs">
+                <span>{l.name}</span>
+                <span className={l.price_change_ratio_pct != null ? pctColor(l.price_change_ratio_pct) : 'text-gray'}>
+                  {l.price_change_ratio_pct != null ? `${l.price_change_ratio_pct.toFixed(2)}%` : '-'}
+                </span>
+              </div>
+            ))}
+            {laggards.length === 0 && <div className="text-gray text-xs">无掉队</div>}
+          </div>
+        )}
+      </div>
+    </div>
+  )
 }
