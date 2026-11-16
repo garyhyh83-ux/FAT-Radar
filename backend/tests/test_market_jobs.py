@@ -42,3 +42,20 @@ async def test_poll_limit_up_stores_and_broadcasts_new():
     assert "000001.SZ" in snap
     # 第一帧：全部视为新涨停
     assert any(e["event"] == "NEW_LIMIT_UP" for e in ws.sent[-1]["events"])
+
+
+def test_to_stats_promotion_rates():
+    jobs = MarketJobs(client=None, cache=RedisCache(fakeredis.FakeRedis()), ws=None, cfg=None)
+    stats = {
+        "seal_rate": 0.65, "open_stock_count": 25, "limit_up_stock_count": 46,
+        "page_boards": [
+            {"board_level": "one", "stock_count": 28, "promotion_rate": None},
+            {"board_level": "two", "stock_count": 14, "promotion_rate": 0.25},
+            {"board_level": "three", "stock_count": 1, "promotion_rate": 0.13},
+            {"board_level": "four", "stock_count": 0, "promotion_rate": 0.0},
+            {"board_level": "five_plus", "stock_count": 3, "promotion_rate": 0.75},
+        ],
+    }
+    out = jobs._to_stats(stats)
+    assert out["promotion_rates"]["1to2"] == 0.25
+    assert out["promotion_rates"]["5plus"] == 0.75
