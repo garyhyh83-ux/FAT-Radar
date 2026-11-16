@@ -31,7 +31,7 @@ export default function App() {
   }, [setSnapshot, applyEvents, applyStats])
 
   return (
-    <div className="min-h-screen bg-bg grid grid-cols-12 gap-2 p-2">
+    <div className="min-h-screen bg-bg grid grid-cols-12 gap-2 p-2 scanlines">
       <div className="col-span-12"><TopStatusBar /></div>
       <RetreatBanner />
       <div className="col-span-3 flex flex-col gap-2"><SectorPanel /><SkyrocketList /><DragonTigerChart /></div>

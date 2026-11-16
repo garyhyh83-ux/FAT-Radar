@@ -18,11 +18,11 @@ export default function TopStatusBar() {
 
   return (
     <div className={`h-12 flex items-center gap-6 px-4 bg-panel rounded border border-panel ${stats.seal_rate > 0.7 ? 'animate-flow-glow' : ''}`}>
-      <div className="font-bold text-red">涨停 {stats.limit_up_stock_count}</div>
-      <div className="text-amber">炸板 {stats.open_stock_count}</div>
-      <div className="text-green">跌停 {stats.limit_down_stock_count}</div>
+      <div className="font-bold text-red glow-red">涨停 <span className="tabular">{stats.limit_up_stock_count}</span></div>
+      <div className="text-amber glow-amber">炸板 <span className="tabular">{stats.open_stock_count}</span></div>
+      <div className="text-green glow-green">跌停 <span className="tabular">{stats.limit_down_stock_count}</span></div>
       <div className="flex-1">
-        <div className="text-xs text-gray mb-0.5">封板率 {formatPct(stats.seal_rate)}</div>
+        <div className="text-xs text-gray mb-0.5">封板率 <span className="tabular glow-red text-red">{formatPct(stats.seal_rate)}</span></div>
         <div className="h-1.5 bg-panel rounded overflow-hidden">
           <div className="h-full bg-red" style={{ width: `${sealPct}%` }} />
         </div>
@@ -31,7 +31,7 @@ export default function TopStatusBar() {
         {promos.map((p) => {
           const v = p.v ?? 0
           const cls = v >= 0.4 ? 'text-red animate-breath' : v < 0.2 ? 'text-gray' : 'text-amber'
-          return <span key={p.label} className={`px-2 py-0.5 rounded-full bg-panel text-xs ${cls}`}>{p.label} {formatPct(v)}</span>
+          return <span key={p.label} className={`px-2 py-0.5 rounded-full bg-panel text-xs ${cls}`}>{p.label} <span className="tabular">{formatPct(v)}</span></span>
         })}
       </div>
       <div className="text-xs text-gray">{dateText}</div>
