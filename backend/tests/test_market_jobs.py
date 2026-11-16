@@ -101,3 +101,65 @@ def test_to_stats_promotion_rates():
     out = jobs._to_stats(stats)
     assert out["promotion_rates"]["1to2"] == 0.25
     assert out["promotion_rates"]["5plus"] == 0.75
+
+
+class StrategyFakeClient:
+    """按 path 子串分发响应的客户端，供 poll_mid_freq 集成测试使用。"""
+
+    def __init__(self, responses):
+        self._responses = responses
+        self.calls = []
+
+    async def get(self, path, **kw):
+        self.calls.append(path)
+        for key, resp in self._responses.items():
+            if key in path:
+                return resp
+        return None
+
+
+def _signal_item(code, name, reason, limit_up_time, cnt=1):
+    return {
+        "thscode": code, "ticker": code[:6], "name": name, "is_st": False, "is_new": False,
+        "last_price": 10.0, "price_change_ratio_pct": 10.0, "limit_up_time": limit_up_time,
+        "limit_up_reason": reason, "continue_day_text": "首板", "continue_day_cnt": cnt,
+        "seal_money": 1e8, "max_seal_money": 1e8, "open_times": 0,
+    }
+
+
+async def test_poll_mid_freq_computes_strategy_outputs():
+    cache = RedisCache(fakeredis.FakeRedis())
+    ws = FakeWS()
+    # A=主线「机器人」+小市值+早盘09:35；B=非主线+大市值+晚盘
+    cache.set_snapshot("limit_up_pool", {
+        "000001.SZ": _signal_item("000001.SZ", "A机器人", "机器人", "09:35"),
+        "000002.SZ": _signal_item("000002.SZ", "B新能源", "新能源", "14:00"),
+    })
+    cache.set_json("float_cap", {"000001.SZ": 3e9, "000002.SZ": 8e9})
+    cache.set_json("candidates", ["000001.SZ"])
+    cache.set_json("concept_catalog", {"机器人": "885123.TI"})
+
+    client = StrategyFakeClient({
+        "limit-up-statistics": {
+            "seal_rate": 0.65, "open_stock_count": 25, "limit_up_stock_count": 46,
+            "page_boards": [],
+        },
+        "limit-down-pool": {"pagination": {"total": 3}},
+        "skyrocket-list": {"item": []},
+        "limit-up-ladder": {"item": []},
+        "prices/snapshot": {"item": [{"thscode": "885123.TI", "price_change_ratio_pct": 3.21}]},
+    })
+    jobs = MarketJobs(client=client, cache=cache, ws=ws, cfg=None)
+    await jobs.poll_mid_freq()
+
+    main_sectors = cache.get_json("main_sectors")
+    assert main_sectors[0]["name"] == "机器人"
+    assert main_sectors[0]["index_pct"] is not None
+
+    signals = cache.get_json("first_board_signals")
+    by_code = {s["thscode"]: s for s in signals}
+    assert by_code["000001.SZ"]["score"] > by_code["000002.SZ"]["score"]
+    assert "主线" in by_code["000001.SZ"]["tags"]
+
+    one_to_two = cache.get_json("one_to_two")
+    assert "promotion_rate" in one_to_two

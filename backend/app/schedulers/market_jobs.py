@@ -3,7 +3,9 @@ import logging
 from datetime import timedelta
 from app.core.config import Settings, detect_phase, now_cn
 from app.storage.redis_cache import RedisCache
-from app.services.snapshot_diff import diff_limit_up_pool
+from app.services.sector_aggregator import aggregate_sectors, fuzzy_match_index
+from app.services.strategy_filter import classify_first_board, one_to_two_summary
+from app.services.snapshot_diff import diff_limit_up_pool, diff_re_seal
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +43,9 @@ class MarketJobs:
         prev_models = {k: _as_model(v) for k, v in prev.items()}
         cur_models = {k: _as_model(v) for k, v in cur.items()}
 
-        events = diff_limit_up_pool(prev_models, cur_models, self._cfg.seal_drop_pct)
+        prev_break = set((self._cache.get_snapshot("break_pool") or {}).keys())
+        events = diff_limit_up_pool(prev_models, cur_models, self._cfg.seal_drop_pct) \
+            + diff_re_seal(prev_break, set(cur.keys()))
         self._cache.set_snapshot("limit_up_pool", cur)
         if events:
             await self._ws.broadcast({"type": "FLASH_EVENT", "events": events})
@@ -87,6 +91,7 @@ class MarketJobs:
         ladder = await self._fetch("/api/a-share/special-data/limit-up-ladder")
         if isinstance(ladder, dict):
             self._cache.set_json("ladder", ladder.get("item", []))
+        await self._compute_strategy()
 
     def _to_stats(self, stats: dict) -> dict:
         boards = {b.get("board_level"): b for b in stats.get("page_boards", [])}
@@ -103,6 +108,47 @@ class MarketJobs:
             "limit_down_stock_count": self._cache.get_json("limit_down_count") or 0,
             "promotion_rates": promo,
         }
+
+    async def _compute_strategy(self) -> None:
+        pool = self._cache.get_snapshot("limit_up_pool") or {}
+        items = [_as_model(it) for it in pool.values()]
+
+        # 主线题材：词频聚合 + 概念指数涨跌幅
+        sectors = aggregate_sectors(items)[: self._cfg.main_sector_top_n]
+        catalog = self._cache.get_json("concept_catalog") or {}
+        matched_codes = []
+        for s in sectors:
+            code = fuzzy_match_index(s["name"], catalog)
+            s["index_pct"] = None
+            if code:
+                s["index_code"] = code
+                matched_codes.append(code)
+        if matched_codes:
+            idx = await self._fetch(
+                "/api/a-share-index/prices/snapshot",
+                params={"thscodes": ",".join(matched_codes)},
+            )
+            if isinstance(idx, dict):
+                pct_by_code = {
+                    it["thscode"]: it.get("price_change_ratio_pct")
+                    for it in (idx.get("item", []) or [])
+                }
+                for s in sectors:
+                    if s.get("index_code") in pct_by_code:
+                        s["index_pct"] = pct_by_code[s["index_code"]]
+        self._cache.set_json("main_sectors", sectors)
+
+        # 首板信号（选股铁律三因子打分）
+        main_names = {s["name"] for s in sectors}
+        float_cap = self._cache.get_json("float_cap") or {}
+        signals = [classify_first_board(it, main_names, float_cap, self._cfg) for it in items]
+        signals = [s for s in signals if s is not None]
+        signals.sort(key=lambda s: -s["score"])
+        self._cache.set_json("first_board_signals", signals)
+
+        # 一进二汇总（晋级 + 掉队 + 晋级率）
+        yesterday_first = set(self._cache.get_json("candidates") or [])
+        self._cache.set_json("one_to_two", one_to_two_summary(items, yesterday_first))
 
     async def daily_dict_load(self) -> None:
         catalog = await self._fetch("/api/a-share-index/catalog/ths-index-list",

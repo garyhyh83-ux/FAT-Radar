@@ -19,6 +19,7 @@ def test_snapshot_endpoint():
     body = resp.json()
     assert body["stats"]["seal_rate"] == 0.65
     assert body["main_sectors"][0]["name"] == "机器人"
+    assert "first_board_signals" in body
 
 
 def test_health():

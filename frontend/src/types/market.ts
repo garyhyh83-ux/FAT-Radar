@@ -30,12 +30,19 @@ export interface Stats {
 export interface MainSector { name: string; limit_up_count: number; index_pct: number | null }
 export interface SkyrocketItem { thscode: string; name: string; rank: number; rank_change: number }
 
+export interface FirstBoardSignal {
+  thscode: string; name: string; reason: string | null;
+  limit_up_time: string; seal_money: number; open_times: number | null;
+  tags: string[]; score: number; cap_known: boolean;
+}
+
 export interface FlashEvent { code: string; event: string; seal_money?: number }
 export interface WsFrame { type: string; events: FlashEvent[] }
 
 export interface RadarSnapshot {
   phase: string; stats: Stats; main_sectors: MainSector[];
   skyrocket: SkyrocketItem[]; limit_up_pool: LimitUpPoolItem[];
+  first_board_signals: FirstBoardSignal[];
   break_pool: BreakPoolItem[]; auction: AuctionItem[];
   one_to_two: { promoted: string[]; laggards: string[]; promotion_rate: number };
   ladder: unknown[];
