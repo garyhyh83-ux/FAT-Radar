@@ -56,7 +56,14 @@ class MarketJobs:
         if not isinstance(data, dict):
             return
         items = data.get("item", []) or []
-        self._cache.set_snapshot("break_pool", {it["thscode"]: it for it in items})
+        up_pool = self._cache.get_snapshot("limit_up_pool") or {}
+        enriched: dict = {}
+        for it in items:
+            code = it.get("thscode")
+            if code and code in up_pool:
+                it["limit_up_reason"] = up_pool[code].get("limit_up_reason")
+            enriched[code] = it
+        self._cache.set_snapshot("break_pool", enriched)
 
     async def poll_auction(self) -> None:
         candidates = self._cache.get_json("candidates") or []
