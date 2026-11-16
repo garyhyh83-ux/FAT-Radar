@@ -18,3 +18,6 @@ class RedisCache:
 
     def get_snapshot(self, pool: str) -> dict | None:
         return self.get_json(f"snapshot:{pool}")
+
+    def close(self) -> None:
+        self._r.close()

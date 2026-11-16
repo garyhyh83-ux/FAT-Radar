@@ -17,18 +17,22 @@ def create_app(cache: RedisCache | None = None, start_scheduler: bool = False) -
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        if start_scheduler:
-            scheduler = AsyncIOScheduler(timezone="Asia/Shanghai")
-            jobs = MarketJobs(client=app.state.ths, cache=app.state.cache,
-                              ws=app.state.ws_manager, cfg=settings)
-            scheduler.add_job(jobs.tick_high, "interval", seconds=settings.high_freq_seconds)
-            scheduler.add_job(jobs.tick_mid, "interval", seconds=settings.mid_freq_seconds)
-            scheduler.add_job(jobs.daily_dict_load, "cron", hour=9, minute=0)
-            scheduler.start()
-            app.state.scheduler = scheduler
-        yield
-        if start_scheduler:
-            app.state.scheduler.shutdown(wait=False)
+        try:
+            if start_scheduler:
+                scheduler = AsyncIOScheduler(timezone="Asia/Shanghai")
+                jobs = MarketJobs(client=app.state.ths, cache=app.state.cache,
+                                  ws=app.state.ws_manager, cfg=settings)
+                scheduler.add_job(jobs.tick_high, "interval", seconds=settings.high_freq_seconds)
+                scheduler.add_job(jobs.tick_mid, "interval", seconds=settings.mid_freq_seconds)
+                scheduler.add_job(jobs.daily_dict_load, "cron", hour=9, minute=0)
+                scheduler.start()
+                app.state.scheduler = scheduler
+            yield
+        finally:
+            if start_scheduler:
+                app.state.scheduler.shutdown(wait=False)
+            await app.state.ths.close()
+            app.state.cache.close()
 
     app = FastAPI(lifespan=lifespan)
     app.state.settings = settings
@@ -42,4 +46,4 @@ def create_app(cache: RedisCache | None = None, start_scheduler: bool = False) -
     return app
 
 
-app = create_app()
+app = create_app(start_scheduler=True)

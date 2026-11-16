@@ -26,3 +26,12 @@ class DuckDBArchive:
 
     def query(self, sql: str):
         return self._conn.execute(sql).fetchall()
+
+    def close(self) -> None:
+        self._conn.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()

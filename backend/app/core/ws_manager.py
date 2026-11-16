@@ -15,4 +15,7 @@ class ConnectionManager:
 
     async def broadcast(self, message: dict) -> None:
         for ws in list(self._connections):
-            await ws.send_json(message)
+            try:
+                await ws.send_json(message)
+            except Exception:
+                self.disconnect(ws)

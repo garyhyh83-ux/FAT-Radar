@@ -1,5 +1,6 @@
 from __future__ import annotations
 from fastapi import APIRouter, Depends, Request
+from app.core.config import detect_phase, now_cn
 from app.storage.redis_cache import RedisCache
 
 router = APIRouter()
@@ -17,7 +18,7 @@ async def health():
 @router.get("/api/radar/snapshot")
 async def snapshot(cache: RedisCache = Depends(get_cache)):
     return {
-        "phase": "intraday",
+        "phase": detect_phase(now_cn()),
         "stats": cache.get_json("stats") or {},
         "main_sectors": cache.get_json("main_sectors") or [],
         "skyrocket": cache.get_json("skyrocket") or [],

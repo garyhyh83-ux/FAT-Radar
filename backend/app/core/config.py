@@ -1,6 +1,13 @@
 from __future__ import annotations
 from datetime import datetime, time
+from zoneinfo import ZoneInfo
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+CN_TZ = ZoneInfo("Asia/Shanghai")
+
+
+def now_cn() -> datetime:
+    return datetime.now(CN_TZ)
 
 
 class Settings(BaseSettings):

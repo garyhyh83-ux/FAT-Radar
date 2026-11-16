@@ -1,4 +1,4 @@
-from app.core.config import Settings, detect_phase
+from app.core.config import Settings, detect_phase, now_cn
 from datetime import datetime
 
 def test_detect_phase_intraday():
@@ -23,3 +23,8 @@ def test_detect_phase_preopen_gap():
 
 def test_detect_phase_lunch():
     assert detect_phase(datetime(2026, 11, 16, 12, 0)) == "lunch"
+
+
+def test_now_cn_is_asia_shanghai():
+    assert now_cn().tzinfo is not None
+    assert str(now_cn().tzinfo) == "Asia/Shanghai"

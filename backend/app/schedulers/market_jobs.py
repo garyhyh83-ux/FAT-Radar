@@ -1,8 +1,11 @@
 from __future__ import annotations
-from datetime import datetime, timedelta
-from app.core.config import Settings, detect_phase
+import logging
+from datetime import timedelta
+from app.core.config import Settings, detect_phase, now_cn
 from app.storage.redis_cache import RedisCache
 from app.services.snapshot_diff import diff_limit_up_pool
+
+logger = logging.getLogger(__name__)
 
 
 class MarketJobs:
@@ -12,11 +15,28 @@ class MarketJobs:
         self._ws = ws
         self._cfg = cfg or Settings()
 
+    async def _fetch(self, path: str, **kwargs):
+        try:
+            return await self._client.get(path, **kwargs)
+        except Exception as e:
+            logger.warning("THS fetch failed %s: %s", path, e)
+            return None
+
     async def poll_limit_up_pool(self) -> None:
-        data = await self._client.get("/api/a-share/special-data/limit-up-pool",
-                                      params={"page": 1, "size": 200, "sort_field": "limit_up_time"})
-        items = data.get("item", []) if isinstance(data, dict) else []
-        cur = {it["thscode"]: it for it in items}
+        all_items = []
+        page = 1
+        while True:
+            data = await self._fetch("/api/a-share/special-data/limit-up-pool",
+                                     params={"page": page, "size": 200, "sort_field": "limit_up_time"})
+            if not isinstance(data, dict):
+                return
+            items = data.get("item", []) or []
+            all_items.extend(items)
+            total = (data.get("pagination") or {}).get("total", 0)
+            if page * 200 >= total:
+                break
+            page += 1
+        cur = {it["thscode"]: it for it in all_items}
         prev = self._cache.get_snapshot("limit_up_pool") or {}
         prev_models = {k: _as_model(v) for k, v in prev.items()}
         cur_models = {k: _as_model(v) for k, v in cur.items()}
@@ -27,9 +47,11 @@ class MarketJobs:
             await self._ws.broadcast({"type": "FLASH_EVENT", "events": events})
 
     async def poll_break_pool(self) -> None:
-        data = await self._client.get("/api/a-share/special-data/limit-break-pool",
-                                      params={"page": 1, "size": 200})
-        items = data.get("item", []) if isinstance(data, dict) else []
+        data = await self._fetch("/api/a-share/special-data/limit-break-pool",
+                                 params={"page": 1, "size": 200})
+        if not isinstance(data, dict):
+            return
+        items = data.get("item", []) or []
         self._cache.set_snapshot("break_pool", {it["thscode"]: it for it in items})
 
     async def poll_auction(self) -> None:
@@ -38,9 +60,11 @@ class MarketJobs:
         cap = self._cache.get_json("float_cap") or {}
         for i in range(0, len(candidates), 100):
             batch = candidates[i:i + 100]
-            data = await self._client.get("/api/a-share/auction/snapshot",
-                                          params={"thscodes": ",".join(batch), "stage": "live"})
-            items = data.get("item", []) if isinstance(data, dict) else []
+            data = await self._fetch("/api/a-share/auction/snapshot",
+                                     params={"thscodes": ",".join(batch), "stage": "live"})
+            if not isinstance(data, dict):
+                continue
+            items = data.get("item", []) or []
             for it in items:
                 auction[it["thscode"]] = it
                 if "float_market_cap" in it:
@@ -49,20 +73,20 @@ class MarketJobs:
         self._cache.set_json("float_cap", cap)
 
     async def poll_mid_freq(self) -> None:
-        stats = await self._client.get("/api/a-share/special-data/limit-up-statistics")
-        if isinstance(stats, dict):
-            self._cache.set_json("stats", self._to_stats(stats))
-        sky = await self._client.get("/api/a-share/special-data/skyrocket-list",
-                                     params={"period": "hour", "limit": 30})
-        if isinstance(sky, dict):
-            self._cache.set_json("skyrocket", sky.get("item", []))
-        ladder = await self._client.get("/api/a-share/special-data/limit-up-ladder")
-        if isinstance(ladder, dict):
-            self._cache.set_json("ladder", ladder.get("item", []))
-        down = await self._client.get("/api/a-share/special-data/limit-down-pool",
-                                      params={"page": 1, "size": 1})
+        down = await self._fetch("/api/a-share/special-data/limit-down-pool",
+                                 params={"page": 1, "size": 1})
         if isinstance(down, dict):
             self._cache.set_json("limit_down_count", (down.get("pagination") or {}).get("total", 0))
+        stats = await self._fetch("/api/a-share/special-data/limit-up-statistics")
+        if isinstance(stats, dict):
+            self._cache.set_json("stats", self._to_stats(stats))
+        sky = await self._fetch("/api/a-share/special-data/skyrocket-list",
+                                params={"period": "hour", "limit": 30})
+        if isinstance(sky, dict):
+            self._cache.set_json("skyrocket", sky.get("item", []))
+        ladder = await self._fetch("/api/a-share/special-data/limit-up-ladder")
+        if isinstance(ladder, dict):
+            self._cache.set_json("ladder", ladder.get("item", []))
 
     def _to_stats(self, stats: dict) -> dict:
         boards = {b.get("board_level"): b for b in stats.get("page_boards", [])}
@@ -81,20 +105,30 @@ class MarketJobs:
         }
 
     async def daily_dict_load(self) -> None:
-        catalog = await self._client.get("/api/a-share-index/catalog/ths-index-list",
-                                         params={"tag": "cn_concept"})
+        catalog = await self._fetch("/api/a-share-index/catalog/ths-index-list",
+                                    params={"tag": "cn_concept"})
         if isinstance(catalog, dict):
             self._cache.set_json("concept_catalog",
                                  {it["name"]: it["thscode"] for it in catalog.get("item", [])})
         yesterday_ms = _yesterday_midnight_ms()
-        pool = await self._client.get("/api/a-share/special-data/limit-up-pool",
-                                      params={"date_ms": yesterday_ms, "page": 1, "size": 200})
-        if isinstance(pool, dict):
-            first = [it["thscode"] for it in pool.get("item", []) if it.get("continue_day_cnt") == 1]
-            self._cache.set_json("candidates", first)
+        all_items = []
+        page = 1
+        while True:
+            pool = await self._fetch("/api/a-share/special-data/limit-up-pool",
+                                     params={"date_ms": yesterday_ms, "page": page, "size": 200})
+            if not isinstance(pool, dict):
+                return
+            items = pool.get("item", []) or []
+            all_items.extend(items)
+            total = (pool.get("pagination") or {}).get("total", 0)
+            if page * 200 >= total:
+                break
+            page += 1
+        first = [it["thscode"] for it in all_items if it.get("continue_day_cnt") == 1]
+        self._cache.set_json("candidates", first)
 
     async def tick_high(self) -> None:
-        phase = detect_phase(datetime.now())
+        phase = detect_phase(now_cn())
         if phase == "auction":
             await self.poll_auction()
         elif phase == "intraday":
@@ -102,12 +136,12 @@ class MarketJobs:
             await self.poll_break_pool()
 
     async def tick_mid(self) -> None:
-        if detect_phase(datetime.now()) in ("intraday", "afterhours"):
+        if detect_phase(now_cn()) in ("intraday", "afterhours"):
             await self.poll_mid_freq()
 
 
 def _yesterday_midnight_ms() -> int:
-    y = (datetime.now() - timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    y = (now_cn() - timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
     return int(y.timestamp() * 1000)
 
 
