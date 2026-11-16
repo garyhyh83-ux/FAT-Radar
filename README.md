@@ -79,3 +79,12 @@ curl -s -H "X-api-key: $KEY" "$BASE/api/a-share/auction/snapshot?thscodes=600519
 ```
 
 每个接口期望返回 `"code": 0`；若返回 `code` 为 `2001` / `2003`，说明 API Key 失效。
+
+## 盘前检查清单
+
+首个真实交易日启动前，按 [docs/盘前检查清单.md](docs/盘前检查清单.md) 逐项自检（数据链路是否正常出数、市值字典是否建好、限流排查）。
+
+## 设计文档
+
+- 设计规格（含 as-built 补充）：[docs/superpowers/specs/2026-11-16-ths-short-term-radar-mvp-design.md](docs/superpowers/specs/2026-11-16-ths-short-term-radar-mvp-design.md)
+- 实施计划：[docs/superpowers/plans/2026-11-16-ths-short-term-radar-mvp.md](docs/superpowers/plans/2026-11-16-ths-short-term-radar-mvp.md)
