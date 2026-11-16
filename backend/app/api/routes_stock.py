@@ -38,7 +38,9 @@ async def _fetch_concepts(client, thscode: str) -> list:
     items = data.get("item", []) or []
     if not items:
         return []
-    return items[0].get("index_list", []) or []
+    index_list = items[0].get("index_list", []) or []
+    # 只保留题材概念与行业，过滤掉特色指数(融资融券/沪股通)与地域(北京/上海)等噪声
+    return [x for x in index_list if x.get("type") in ("cn_concept", "industry")]
 
 
 async def _fetch_anomaly(client, thscode: str) -> dict | None:

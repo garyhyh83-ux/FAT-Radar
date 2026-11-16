@@ -8,7 +8,11 @@ class FakeThs:
     async def get(self, path, **kw):
         if "ths-index-list-by-stock" in path:
             return {"item": [{"thscode": "600519.SH",
-                              "index_list": [{"thscode": "886042.TI", "name": "白酒概念", "type": "cn_concept"}]}]}
+                              "index_list": [
+                                  {"thscode": "886042.TI", "name": "白酒概念", "type": "cn_concept"},
+                                  {"thscode": "886100.TI", "name": "融资融券", "type": "tszs"},
+                                  {"thscode": "882001.TI", "name": "贵州", "type": "region"},
+                              ]}]}
         if "anomaly-analysis-stock" in path:
             return {"item": [{"thscode": "600519.SH", "stock_name": "贵州茅台",
                               "tag_name": "大涨", "analysis_content": "白酒异动",
@@ -27,7 +31,7 @@ def test_stock_lens_returns_concepts_and_anomaly():
     assert resp.status_code == 200
     body = resp.json()
     assert body["thscode"] == "600519.SH"
-    assert body["concepts"][0]["name"] == "白酒概念"
+    assert body["concepts"] == [{"thscode": "886042.TI", "name": "白酒概念", "type": "cn_concept"}]
     assert body["anomaly"]["tag_name"] == "大涨"
     assert body["dragon_tiger"]["org_buy_value"] == 100000000
 
