@@ -23,6 +23,27 @@ def test_aggregate_sectors_counts_and_sorts():
     assert result[1] == {"name": "AI应用", "limit_up_count": 1}
 
 
+def test_aggregate_splits_compound_reason():
+    pool = [
+        _item("000001.SZ", "机器人+AI"),
+        _item("000002.SZ", "机器人+减速器"),
+        _item("000003.SZ", "AI+算力"),
+    ]
+    counts = {r["name"]: r["limit_up_count"] for r in aggregate_sectors(pool)}
+    assert counts["机器人"] == 2
+    assert counts["AI"] == 2
+    assert counts["减速器"] == 1
+    assert counts["算力"] == 1
+
+
+def test_split_reason():
+    from app.services.sector_aggregator import split_reason
+    assert split_reason("AI眼镜+染料化学+消费电子") == ["AI眼镜", "染料化学", "消费电子"]
+    assert split_reason("机器人") == ["机器人"]
+    assert split_reason(None) == []
+    assert split_reason("") == []
+
+
 def test_fuzzy_match_exact():
     catalog = {"白酒概念": "886042.TI"}
     assert fuzzy_match_index("白酒概念", catalog) == "886042.TI"

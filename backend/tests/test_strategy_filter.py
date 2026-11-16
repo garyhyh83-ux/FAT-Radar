@@ -22,13 +22,14 @@ def test_is_first_board():
 def test_classify_first_board_full_hit():
     cfg = Settings()
     sig = classify_first_board(
-        _item("000001.SZ", 1, "机器人", time="09:35"),
+        _item("000001.SZ", 1, "机器人+减速器", time="09:35"),
         main_sectors={"机器人"},
         float_cap={"000001.SZ": 3e9},  # 30 亿
         cfg=cfg,
     )
     assert sig is not None
     assert sig["score"] == 3  # 主线 + 市值 + 早盘
+    assert "主线" in sig["tags"]
 
 
 def test_classify_first_board_unknown_cap():

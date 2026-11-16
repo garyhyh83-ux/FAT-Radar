@@ -1,6 +1,7 @@
 from __future__ import annotations
 from app.core.config import Settings
 from app.models.schemas import LimitUpPoolItem, AuctionSnapshotItem
+from app.services.sector_aggregator import split_reason
 
 
 def is_first_board(item: LimitUpPoolItem) -> bool:
@@ -19,7 +20,7 @@ def classify_first_board(
     cap = float_cap.get(item.thscode)
     cap_known = cap is not None
     cap_ok = cap_known and cap < cfg.max_float_market_cap
-    sector_ok = item.limit_up_reason in main_sectors if item.limit_up_reason else False
+    sector_ok = any(kw in main_sectors for kw in split_reason(item.limit_up_reason))
     early_ok = item.limit_up_time <= cfg.first_board_limit_time
 
     tags = []
