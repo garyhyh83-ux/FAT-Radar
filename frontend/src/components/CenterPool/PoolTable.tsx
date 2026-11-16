@@ -1,0 +1,45 @@
+import { useState } from 'react'
+import {
+  useReactTable, getCoreRowModel, getSortedRowModel, flexRender,
+  type ColumnDef, type SortingState,
+} from '@tanstack/react-table'
+import FlashRow from './FlashRow'
+
+export default function PoolTable<T extends { thscode: string }>({
+  columns, data,
+}: { columns: ColumnDef<T, any>[]; data: T[] }) {
+  const [sorting, setSorting] = useState<SortingState>([])
+  const table = useReactTable({
+    columns, data, state: { sorting }, onSortingChange: setSorting,
+    getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel(),
+  })
+
+  return (
+    <table className="w-full text-xs">
+      <thead>
+        {table.getHeaderGroups().map((hg) => (
+          <tr key={hg.id}>
+            {hg.headers.map((h) => (
+              <th key={h.id} onClick={h.column.getToggleSortingHandler()}
+                className="px-2 py-1 text-left text-gray cursor-pointer select-none">
+                {flexRender(h.column.columnDef.header, h.getContext())}
+                {{ asc: ' ↑', desc: ' ↓' }[h.column.getIsSorted() as string] ?? ''}
+              </th>
+            ))}
+          </tr>
+        ))}
+      </thead>
+      <tbody>
+        {table.getRowModel().rows.map((row) => (
+          <FlashRow key={row.original.thscode} code={row.original.thscode}>
+            {row.getVisibleCells().map((cell) => (
+              <td key={cell.id} className="px-2 py-1 border-t border-panel">
+                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+              </td>
+            ))}
+          </FlashRow>
+        ))}
+      </tbody>
+    </table>
+  )
+}

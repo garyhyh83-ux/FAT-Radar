@@ -1,0 +1,30 @@
+import { useState } from 'react'
+import AuctionTable from './AuctionTable'
+import FirstBoardTable from './FirstBoardTable'
+import OneToTwoTable from './OneToTwoTable'
+import BreakPoolTable from './BreakPoolTable'
+
+const tabs = [
+  { key: 'auction', label: '09:25 竞价抢筹', C: AuctionTable },
+  { key: 'first', label: '首板挖掘', C: FirstBoardTable },
+  { key: 'onetwo', label: '一进二晋级', C: OneToTwoTable },
+  { key: 'break', label: '炸板监控', C: BreakPoolTable },
+]
+
+export default function PoolTabs() {
+  const [active, setActive] = useState('first')
+  const C = tabs.find((t) => t.key === active)!.C
+  return (
+    <div className="bg-panel rounded p-3 h-full flex flex-col">
+      <div className="flex gap-2 mb-2">
+        {tabs.map((t) => (
+          <button key={t.key} onClick={() => setActive(t.key)}
+            className={`px-3 py-1 rounded text-sm ${active === t.key ? 'bg-red text-white' : 'bg-panel text-gray'}`}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div className="flex-1 overflow-auto"><C /></div>
+    </div>
+  )
+}
