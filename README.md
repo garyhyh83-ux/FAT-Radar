@@ -1,6 +1,6 @@
 # FAT-Radar 同花顺短线模式看盘系统
 
-基于同花顺（Fuyao）公开 REST API 的 A 股短线看盘终端：首板 / 一进二 / 炸板回封监控 + 题材主线热力图 + 集合竞价抢筹雷达。
+基于同花顺（Fuyao）公开 REST API 的 A 股短线看盘终端：首板 / 一进二 / 炸板回封监控 + 题材主线 Treemap + 集合竞价抢筹 + 情绪/晋级率回测 + 龙虎榜 + 盘中声音/桌面预警。
 
 - 后端：FastAPI + APScheduler 分级轮询 + Redis 实时快照 + DuckDB 盘后归档
 - 前端：React 18 + TypeScript + Vite + TailwindCSS（暗黑极客风三栏工作台）

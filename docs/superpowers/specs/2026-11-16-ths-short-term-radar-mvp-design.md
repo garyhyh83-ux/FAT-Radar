@@ -1,7 +1,7 @@
 # THS 短线雷达 · MVP 垂直切片设计
 
 - 日期：2026-11-16
-- 状态：已实现（as-built，51 后端测试全绿 + 前端 build 零错误 + 真机 API 实测通过）
+- 状态：已实现（as-built，MVP + Phase 2；56 后端测试全绿 + 前端 build 零错误 + 真机 API 实测通过）
 - 关联文档：[prd.md](../../../prd.md)、[模式.md](../../../模式.md)、`llms-full.txt`（同花顺 Fuyao API 全文）、[实施计划](../plans/2026-11-16-ths-short-term-radar-mvp.md)
 
 ---
@@ -22,6 +22,23 @@
 
 ---
 
+## 0b. Phase 2 增强（as-built）
+
+MVP 之后第二轮新增（56 测试全绿）：
+
+| 项 | 说明 |
+|---|---|
+| 策略回测 | `backtest.py` + `GET /api/radar/backtest?days=30`：按 `limit-up-ladder` 交易日列表逐日拉 `limit-up-statistics`，产出情绪/晋级率/最高连板时间序列；前端「复盘」Tab ECharts 双 Y 轴折线 |
+| 盘中预警 | `services/alert.ts`：WS `FLASH_EVENT` 触发 Web Audio 提示音 + Web Notification 桌面通知 |
+| RANK_CHANGE | 中频轮询对 `skyrocket-list` 排名跃升 ≥5 名广播 `RANK_CHANGE` 事件 |
+| 题材 Treemap | `SectorPanel` 改 ECharts treemap（面积=涨停家数，红涨绿跌） |
+| 龙虎榜双向柱 | `poll_dragon_tiger` 缓存机构/游资榜；`DragonTigerChart` ECharts 双向柱（净买红右/净卖绿左） |
+| 前端健壮性 | 修 zustand v5 selector `?? []` 引发的无限重渲染白屏 |
+
+**真机验证**：`/api/radar/backtest` 返回真实序列（如 2026-11-10 封板率 83%、涨停 93、最高 7 板）；`dragon_tiger` 实测 112 条。
+
+---
+
 ## 1. 目标与范围
 
 构建同花顺（Fuyao）公开 REST API 驱动的短线看盘系统，服务"主线前排首板 / 一进二接力"交易模式（资金 < 100 万、吃连板溢价与情绪主升）。
@@ -34,9 +51,9 @@
 4. 一进二晋级（连板接力）
 5. 炸板与回封监控
 
-**MVP 简化**：题材主线用排序条（不做 Treemap）、龙虎榜用文字透视（不做双向柱状图）、个股透视镜保留概念胶囊 + 异动解读 + 重点监控警示。
+**MVP 简化**：个股透视镜保留概念胶囊 + 异动解读 + 重点监控警示（题材 Treemap、龙虎榜双向柱已在 Phase 2 补齐）。
 
-**非目标（后续迭代）**：Treemap 矩形树图、龙虎榜双向柱状图完整版、盘后历史胜率回测、多用户、自动下单。
+**非目标（后续迭代）**：多用户、自动下单、盘中历史胜率（次日收益）完整回测、DuckDB 盘后归档自动回测。
 
 ---
 
