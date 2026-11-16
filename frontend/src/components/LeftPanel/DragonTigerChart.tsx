@@ -51,7 +51,12 @@ export default function DragonTigerChart() {
         textStyle: { color: TEXT },
         formatter: (p: any) => {
           const r = p.data as Row
-          return `${r.name}<br/>净额：${r.value}亿<br/>类型：${r.boardType}`
+          const isOrg = r.boardType === '机构'
+          const badge = isOrg
+            ? '<span style="display:inline-block;background:#FF3B5C;color:#fff;border-radius:3px;padding:1px 6px;margin-right:6px;font-size:11px">机构</span>'
+            : '<span style="display:inline-block;background:#FFB800;color:#1a1a1a;border-radius:3px;padding:1px 6px;margin-right:6px;font-size:11px">游资</span>'
+          const amount = isOrg ? `机构净买 ${r.value}亿` : `游资 ${r.value}亿`
+          return `${badge}${r.name}<br/>${amount}`
         },
       },
       grid: { left: 8, right: 32, top: 8, bottom: 8, containLabel: true },

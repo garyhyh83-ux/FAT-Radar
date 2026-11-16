@@ -6,8 +6,8 @@ import {
 import FlashRow from './FlashRow'
 
 export default function PoolTable<T extends { thscode: string }>({
-  columns, data,
-}: { columns: ColumnDef<T, any>[]; data: T[] }) {
+  columns, data, rowClassName,
+}: { columns: ColumnDef<T, any>[]; data: T[]; rowClassName?: (row: T) => string }) {
   const [sorting, setSorting] = useState<SortingState>([])
   const table = useReactTable({
     columns, data, state: { sorting }, onSortingChange: setSorting,
@@ -31,7 +31,7 @@ export default function PoolTable<T extends { thscode: string }>({
       </thead>
       <tbody>
         {table.getRowModel().rows.map((row) => (
-          <FlashRow key={row.original.thscode} code={row.original.thscode}>
+          <FlashRow key={row.original.thscode} code={row.original.thscode} className={rowClassName?.(row.original)}>
             {row.getVisibleCells().map((cell) => (
               <td key={cell.id} className="px-2 py-1 border-t border-panel">
                 {flexRender(cell.column.columnDef.cell, cell.getContext())}

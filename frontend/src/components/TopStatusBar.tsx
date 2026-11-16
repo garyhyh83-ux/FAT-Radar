@@ -17,7 +17,7 @@ export default function TopStatusBar() {
   ]
 
   return (
-    <div className="h-12 flex items-center gap-6 px-4 bg-panel rounded border border-panel">
+    <div className={`h-12 flex items-center gap-6 px-4 bg-panel rounded border border-panel ${stats.seal_rate > 0.7 ? 'animate-flow-glow' : ''}`}>
       <div className="font-bold text-red">涨停 {stats.limit_up_stock_count}</div>
       <div className="text-amber">炸板 {stats.open_stock_count}</div>
       <div className="text-green">跌停 {stats.limit_down_stock_count}</div>

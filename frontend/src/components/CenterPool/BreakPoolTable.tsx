@@ -16,5 +16,11 @@ export default function BreakPoolTable() {
   const pool = useRadarStore((s) => s.snapshot?.break_pool) ?? []
   const selectedSector = useRadarStore((s) => s.selectedSector)
   const data = selectedSector ? pool.filter((it) => reasonMatches(it.limit_up_reason, selectedSector)) : pool
-  return <PoolTable columns={columns} data={data} />
+  return (
+    <PoolTable
+      columns={columns}
+      data={data}
+      rowClassName={(it) => (it.price_change_ratio_pct >= 8.5 ? 'animate-flash-red' : '')}
+    />
+  )
 }
