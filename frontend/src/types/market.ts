@@ -36,8 +36,27 @@ export interface FirstBoardSignal {
   tags: string[]; score: number; cap_known: boolean;
 }
 
-export interface FlashEvent { code: string; event: string; seal_money?: number }
+export interface FlashEvent { code: string; event: string; seal_money?: number; rank_change?: number }
 export interface WsFrame { type: string; events: FlashEvent[] }
+
+export interface DragonTigerItem {
+  thscode: string | null; name: string | null;
+  net_value: number | null; hot_rank: number | null;
+  board_type: 'org' | 'hot_money'
+}
+
+export interface BacktestPoint {
+  date: string
+  seal_rate: number | null
+  limit_up_count: number | null
+  open_count: number | null
+  promo_1to2: number | null
+  promo_2to3: number | null
+  promo_3to4: number | null
+  promo_5plus: number | null
+  max_board: number | null
+}
+export interface BacktestResponse { days: number; series: BacktestPoint[] }
 
 export interface OneToTwoLaggard {
   thscode: string; name: string; price_change_ratio_pct: number | null;
@@ -50,4 +69,5 @@ export interface RadarSnapshot {
   break_pool: BreakPoolItem[]; auction: AuctionItem[];
   one_to_two: { promoted: string[]; laggards: OneToTwoLaggard[]; promotion_rate: number };
   ladder: unknown[];
+  dragon_tiger: DragonTigerItem[];
 }

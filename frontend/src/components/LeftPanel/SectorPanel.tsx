@@ -1,21 +1,80 @@
+import { useEffect, useRef } from 'react'
+import * as echarts from 'echarts'
 import { useRadarStore } from '../../store/useRadarStore'
+
+const RED = '#FF3B5C'
+const GREEN = '#00D084'
+const GRAY = '#6B7280'
+const TEXT = '#E5E7EB'
+
+function colorOf(pct: number | null): string {
+  if (pct == null) return GRAY
+  return pct > 0 ? RED : GREEN
+}
 
 export default function SectorPanel() {
   const sectors = useRadarStore((s) => s.snapshot?.main_sectors) ?? []
-  const top = sectors.slice(0, 10)
+  const ref = useRef<HTMLDivElement>(null)
+  const chartRef = useRef<echarts.ECharts | null>(null)
+
+  useEffect(() => {
+    if (!ref.current) return
+    const chart = echarts.init(ref.current)
+    chartRef.current = chart
+    const onResize = () => chart.resize()
+    window.addEventListener('resize', onResize)
+    return () => {
+      window.removeEventListener('resize', onResize)
+      chart.dispose()
+      chartRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!chartRef.current) return
+    chartRef.current.setOption({
+      backgroundColor: 'transparent',
+      tooltip: {
+        backgroundColor: '#11151F',
+        borderColor: '#2A2F3A',
+        textStyle: { color: TEXT },
+        formatter: (p: any) => {
+          const pct = p.data?.pct
+          const pctText = pct == null ? '--' : `${pct.toFixed(2)}%`
+          return `${p.name}<br/>家数：${p.value}<br/>涨跌幅：${pctText}`
+        },
+      },
+      series: [{
+        type: 'treemap',
+        roam: false,
+        nodeClick: false,
+        breadcrumb: { show: false },
+        label: {
+          show: true,
+          color: '#FFFFFF',
+          fontSize: 12,
+          formatter: (p: any) => `${p.name}\n${p.value}`,
+        },
+        itemStyle: { borderColor: '#0B0E14', borderWidth: 1, gapWidth: 1 },
+        data: sectors.map((s) => ({
+          name: s.name,
+          value: s.limit_up_count,
+          pct: s.index_pct,
+          itemStyle: { color: colorOf(s.index_pct) },
+        })),
+      }],
+    })
+  }, [sectors])
+
   return (
     <div className="bg-panel rounded p-3">
-      <h2 className="text-sm font-bold mb-2 text-amber">主线题材 Top{top.length}</h2>
-      {top.map((s) => (
-        <div key={s.name} className="flex justify-between py-1 border-t border-panel text-sm">
-          <span>{s.name}</span>
-          <span>
-            <span className="text-red mr-2">{s.limit_up_count} 板</span>
-            {s.index_pct != null && <span className={s.index_pct >= 0 ? 'text-red' : 'text-green'}>{s.index_pct.toFixed(2)}%</span>}
-          </span>
-        </div>
-      ))}
-      {top.length === 0 && <div className="text-gray text-sm">暂无数据</div>}
+      <h2 className="text-sm font-bold mb-2 text-amber">主线题材</h2>
+      <div className="relative h-72">
+        <div ref={ref} className="h-72 w-full" />
+        {sectors.length === 0 && (
+          <div className="absolute inset-0 flex items-center justify-center text-gray text-sm">暂无数据</div>
+        )}
+      </div>
     </div>
   )
 }

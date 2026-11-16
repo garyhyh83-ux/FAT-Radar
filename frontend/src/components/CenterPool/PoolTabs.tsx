@@ -3,12 +3,14 @@ import AuctionTable from './AuctionTable'
 import FirstBoardTable from './FirstBoardTable'
 import OneToTwoTable from './OneToTwoTable'
 import BreakPoolTable from './BreakPoolTable'
+import BacktestPanel from '../BacktestPanel'
 
 const tabs = [
   { key: 'auction', label: '09:25 竞价抢筹', C: AuctionTable },
   { key: 'first', label: '首板挖掘', C: FirstBoardTable },
   { key: 'onetwo', label: '一进二晋级', C: OneToTwoTable },
   { key: 'break', label: '炸板监控', C: BreakPoolTable },
+  { key: 'backtest', label: '复盘', C: BacktestPanel },
 ]
 
 export default function PoolTabs() {
