@@ -123,11 +123,51 @@ class MarketJobs:
         sky = await self._fetch("/api/a-share/special-data/skyrocket-list",
                                 params={"period": "hour", "limit": 30})
         if isinstance(sky, dict):
-            self._cache.set_json("skyrocket", sky.get("item", []))
+            items = sky.get("item", []) or []
+            self._cache.set_json("skyrocket", items)
+            rank_events = [
+                {"code": it["thscode"], "event": "RANK_CHANGE", "rank_change": it["rank_change"]}
+                for it in items
+                if isinstance(it.get("rank_change"), (int, float))
+                and not isinstance(it.get("rank_change"), bool)
+                and it["rank_change"] >= 5
+            ]
+            if rank_events:
+                await self._ws.broadcast({"type": "FLASH_EVENT", "events": rank_events})
         ladder = await self._fetch("/api/a-share/special-data/limit-up-ladder")
         if isinstance(ladder, dict):
             self._cache.set_json("ladder", ladder.get("item", []))
         await self._compute_strategy()
+        await self.poll_dragon_tiger()
+
+    async def poll_dragon_tiger(self) -> None:
+        data1 = await self._fetch("/api/a-share/special-data/dragon-tiger-list",
+                                  params={"board_type": "org"})
+        data2 = await self._fetch("/api/a-share/special-data/dragon-tiger-list",
+                                  params={"board_type": "hot_money"})
+        items = []
+        if isinstance(data1, dict):
+            for it in (data1.get("stock_items") or []):
+                items.append({
+                    "thscode": it.get("thscode"),
+                    "name": it.get("name"),
+                    "net_value": it.get("net_value"),
+                    "hot_rank": it.get("hot_rank"),
+                    "board_type": "org",
+                })
+        if isinstance(data2, dict):
+            # 游资榜个股在 hot_money_items[].rows[] 中，stock_items 为空
+            for hm in (data2.get("hot_money_items") or []):
+                for it in (hm.get("rows") or []):
+                    items.append({
+                        "thscode": it.get("thscode"),
+                        "name": it.get("name"),
+                        "net_value": it.get("net_value"),
+                        "hot_rank": it.get("hot_rank"),
+                        "board_type": "hot_money",
+                    })
+        if isinstance(data1, dict) or isinstance(data2, dict):
+            self._cache.set_json("dragon_tiger", items)
 
     def _to_stats(self, stats: dict) -> dict:
         boards = {b.get("board_level"): b for b in stats.get("page_boards", [])}

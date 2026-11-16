@@ -210,3 +210,70 @@ async def test_build_full_float_cap_populates_and_guards():
     calls_before = len(client.calls)
     await jobs.build_full_float_cap()
     assert len(client.calls) == calls_before  # 日期守卫生效，不重复请求
+
+
+async def test_poll_mid_freq_broadcasts_rank_change():
+    cache = RedisCache(fakeredis.FakeRedis())
+    ws = FakeWS()
+    client = StrategyFakeClient({
+        "limit-down-pool": {"pagination": {"total": 0}},
+        "limit-up-statistics": {
+            "seal_rate": 0.5, "open_stock_count": 1, "limit_up_stock_count": 2,
+            "page_boards": [],
+        },
+        "skyrocket-list": {"item": [
+            {"thscode": "000001.SZ", "rank_change": 7},
+            {"thscode": "000002.SZ", "rank_change": 1},
+        ]},
+        "limit-up-ladder": {"item": []},
+    })
+    jobs = MarketJobs(client=client, cache=cache, ws=ws, cfg=None)
+    await jobs.poll_mid_freq()
+
+    flashes = [m for m in ws.sent if m.get("type") == "FLASH_EVENT"]
+    assert flashes, "应广播 RANK_CHANGE 事件"
+    events = flashes[-1]["events"]
+    assert len(events) == 1
+    assert events[0]["event"] == "RANK_CHANGE"
+    assert events[0]["code"] == "000001.SZ"
+    assert events[0]["rank_change"] == 7
+
+
+class DragonTigerFakeClient:
+    """按 board_type 参数分发 dragon-tiger-list 响应。"""
+
+    def __init__(self):
+        self.calls = []
+
+    async def get(self, path, **kw):
+        self.calls.append((path, kw))
+        board_type = (kw.get("params") or {}).get("board_type")
+        if board_type == "org":
+            return {"stock_items": [
+                {"thscode": "002623.SZ", "name": "亚玛顿",
+                 "net_value": 88643119.62, "hot_rank": 97},
+            ]}
+        if board_type == "hot_money":
+            return {"stock_items": [], "hot_money_items": [
+                {"name": "深南东路", "rows": [
+                    {"thscode": "600715.SH", "name": "文投控股",
+                     "net_value": 467777831, "hot_rank": 2},
+                ]},
+            ]}
+        return None
+
+
+async def test_poll_dragon_tiger_caches_merged_items():
+    cache = RedisCache(fakeredis.FakeRedis())
+    jobs = MarketJobs(client=DragonTigerFakeClient(), cache=cache, ws=FakeWS(), cfg=None)
+    await jobs.poll_dragon_tiger()
+
+    items = cache.get_json("dragon_tiger")
+    assert items, "龙虎榜缓存应为非空"
+    assert all("board_type" in it for it in items)
+    by_type = {it["board_type"] for it in items}
+    assert "org" in by_type
+    assert "hot_money" in by_type
+    org = next(it for it in items if it["board_type"] == "org")
+    assert org["thscode"] == "002623.SZ"
+    assert org["net_value"] == 88643119.62

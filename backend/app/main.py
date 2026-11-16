@@ -8,6 +8,7 @@ from app.core.ws_manager import ConnectionManager
 from app.clients.ths_client import ThsClient
 from app.api.routes_market import router as market_router
 from app.api.routes_stock import router as stock_router
+from app.api.routes_backtest import router as backtest_router
 from app.api.ws_endpoint import router as ws_router
 from app.storage.redis_cache import RedisCache
 from app.schedulers.market_jobs import MarketJobs
@@ -46,6 +47,7 @@ def create_app(cache: RedisCache | None = None, start_scheduler: bool = False) -
     app.include_router(market_router)
     app.include_router(ws_router)
     app.include_router(stock_router)
+    app.include_router(backtest_router)
     return app
 
 
