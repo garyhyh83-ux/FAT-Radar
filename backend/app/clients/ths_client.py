@@ -1,0 +1,42 @@
+from __future__ import annotations
+import httpx
+from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception
+from app.core.rate_limiter import ThsRateLimiter
+
+
+class ThsApiError(Exception):
+    def __init__(self, code: int, message: str):
+        super().__init__(f"THS API error code={code}: {message}")
+        self.code = code
+
+
+def _is_rate_limited(exc: BaseException) -> bool:
+    return isinstance(exc, ThsApiError) and exc.code == 4001
+
+
+class ThsClient:
+    def __init__(self, api_key: str, base_url: str = "https://fuyao.aicubes.cn", limiter: ThsRateLimiter | None = None):
+        self._key = api_key
+        self._base = base_url.rstrip("/")
+        self._limiter = limiter or ThsRateLimiter(rate=20)
+        self._client = httpx.AsyncClient(timeout=15)
+
+    async def close(self) -> None:
+        await self._client.aclose()
+
+    @retry(
+        retry=retry_if_exception(_is_rate_limited),
+        stop=stop_after_attempt(5),
+        wait=wait_exponential(multiplier=1, min=1, max=30),
+        reraise=True,
+    )
+    async def get(self, path: str, **kwargs) -> dict | list | None:
+        async with self._limiter.acquire():
+            resp = await self._client.get(
+                f"{self._base}{path}", headers={"X-api-key": self._key}, **kwargs
+            )
+        payload = resp.json()
+        code = payload.get("code")
+        if code != 0:
+            raise ThsApiError(code, payload.get("message", ""))
+        return payload.get("data")
