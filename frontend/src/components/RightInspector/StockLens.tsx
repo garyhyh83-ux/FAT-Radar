@@ -8,6 +8,7 @@ export default function StockLens() {
   const [lens, setLens] = useState<any>(null)
   const lensTarget = useRadarStore((s) => s.lensTarget)
   const mainSectors = useRadarStore((s) => s.snapshot?.main_sectors) ?? []
+  const skyrocket = useRadarStore((s) => s.snapshot?.skyrocket) ?? []
 
   async function query(c: string) {
     if (!c) return
@@ -31,6 +32,9 @@ export default function StockLens() {
   const anomaly = lens?.anomaly
   const dt = lens?.dragon_tiger
   const dtItem = dt?.item?.[0]
+  const monitor = lens?.monitor
+  const hotRank = lens?.hot_rank
+  const skyItem = skyrocket.find((s) => s.thscode === lens?.thscode)
 
   return (
     <div className="bg-panel rounded p-3">
@@ -43,6 +47,12 @@ export default function StockLens() {
 
       {lens && (
         <div className="space-y-3 text-xs">
+          {monitor && (
+            <div className="bg-red/20 border border-red text-red px-2 py-1.5 rounded mb-2">
+              ⚠ 重点监控期（至 {monitor.end_date || '近期'}）
+            </div>
+          )}
+
           <div>
             <div className="text-gray mb-1">题材概念</div>
             <div className="flex flex-wrap gap-1">
@@ -101,6 +111,42 @@ export default function StockLens() {
               )}
             </div>
           )}
+
+          <div>
+            <div className="text-gray mb-1">人气排名</div>
+            <div className="space-y-0.5">
+              <div>
+                飙升榜{' '}
+                {skyItem ? (
+                  <>
+                    <span className="tabular">#{skyItem.rank}</span>
+                    {skyItem.rank_change ? (
+                      <span className="tabular">
+                        （{skyItem.rank_change > 0 ? `↑${skyItem.rank_change}` : `↓${Math.abs(skyItem.rank_change)}`}名）
+                      </span>
+                    ) : null}
+                  </>
+                ) : (
+                  '未上榜'
+                )}
+              </div>
+              <div>
+                热股榜{' '}
+                {hotRank ? (
+                  <>
+                    <span className="tabular">#{hotRank.rank}</span>
+                    {hotRank.rank_change ? (
+                      <span className="tabular">
+                        （{hotRank.rank_change > 0 ? `↑${hotRank.rank_change}` : `↓${Math.abs(hotRank.rank_change)}`}名）
+                      </span>
+                    ) : null}
+                  </>
+                ) : (
+                  '未上榜'
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       )}
       {!lens && <div className="text-gray text-xs">输入代码查询，或点连板天梯标的</div>}
