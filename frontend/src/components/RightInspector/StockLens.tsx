@@ -8,7 +8,11 @@ export default function StockLens() {
 
   async function query() {
     if (!code) return
-    setLens(await fetchStockLens(code))
+    try {
+      setLens(await fetchStockLens(code))
+    } catch {
+      setLens(null)
+    }
   }
 
   return (

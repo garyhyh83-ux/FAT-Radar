@@ -7,10 +7,16 @@ export function connectRadarSocket(onEvent: (events: FlashEvent[]) => void): () 
   let retry = 0
 
   function open() {
+    if (closed) return
     ws = new WebSocket(`${proto}://${location.host}/ws/radar`)
+    ws.onopen = () => { retry = 0 }
     ws.onmessage = (m) => {
-      const frame = JSON.parse(m.data) as WsFrame
-      if (frame.type === 'FLASH_EVENT') onEvent(frame.events)
+      try {
+        const frame = JSON.parse(m.data) as WsFrame
+        if (frame.type === 'FLASH_EVENT' && Array.isArray(frame.events)) onEvent(frame.events)
+      } catch {
+        /* 忽略非法帧 */
+      }
     }
     ws.onclose = () => {
       if (closed) return
