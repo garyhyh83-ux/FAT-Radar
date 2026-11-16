@@ -5,6 +5,7 @@ from app.core.config import Settings, detect_phase, now_cn
 from app.storage.redis_cache import RedisCache
 from app.services.strategy_filter import classify_first_board, one_to_two_summary
 from app.services.snapshot_diff import diff_limit_up_pool, diff_re_seal
+from app.services.sector_aggregator import is_noise_concept
 
 logger = logging.getLogger(__name__)
 
@@ -221,6 +222,8 @@ class MarketJobs:
                 for x in idx:
                     if isinstance(x, dict) and x.get("type") == "cn_concept" and x.get("thscode"):
                         cth = x["thscode"]
+                        if is_noise_concept(x.get("name", "")):
+                            continue
                         concept_count[cth] = concept_count.get(cth, 0) + 1
                         concept_name[cth] = x.get("name", cth)
                         stock_concepts.setdefault(code, set()).add(cth)

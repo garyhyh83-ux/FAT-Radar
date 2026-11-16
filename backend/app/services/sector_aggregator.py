@@ -34,3 +34,17 @@ def fuzzy_match_index(reason: str, catalog: dict[str, str]) -> str | None:
         if reason in name or name in reason:
             return thscode
     return None
+
+
+# 通用/特色/地域类概念，不算题材主线，需从精确概念映射中过滤
+_NOISE_CONCEPT_KEYWORDS = (
+    "融资融券", "转融", "股通", "st", "大湾区", "粤港澳", "京津冀", "长三角", "珠三角", "雄安",
+)
+
+
+def is_noise_concept(name: str | None) -> bool:
+    """判断概念名称是否为噪声（融资融券/沪深股通/ST/地域等），不参与主线题材计数。"""
+    if not name:
+        return True
+    n = name.lower()
+    return any(k.lower() in n for k in _NOISE_CONCEPT_KEYWORDS)

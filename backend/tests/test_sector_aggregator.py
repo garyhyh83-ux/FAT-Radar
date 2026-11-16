@@ -1,5 +1,5 @@
 from app.models.schemas import LimitUpPoolItem
-from app.services.sector_aggregator import aggregate_sectors, fuzzy_match_index
+from app.services.sector_aggregator import aggregate_sectors, fuzzy_match_index, is_noise_concept
 
 
 def _item(code, reason):
@@ -52,3 +52,14 @@ def test_fuzzy_match_exact():
 def test_fuzzy_match_contains():
     catalog = {"白酒概念": "886042.TI"}
     assert fuzzy_match_index("白酒", catalog) == "886042.TI"
+
+
+def test_is_noise_concept():
+    assert is_noise_concept("融资融券") is True
+    assert is_noise_concept("深股通") is True
+    assert is_noise_concept("沪股通") is True
+    assert is_noise_concept("ST板块") is True
+    assert is_noise_concept("粤港澳大湾区") is True
+    assert is_noise_concept("国企改革") is False
+    assert is_noise_concept("机器人概念") is False
+    assert is_noise_concept(None) is True
