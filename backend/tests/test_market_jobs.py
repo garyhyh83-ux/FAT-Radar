@@ -61,6 +61,19 @@ async def test_poll_limit_up_stores_and_broadcasts_new():
     assert any(e["event"] == "NEW_LIMIT_UP" for e in ws.sent[-1]["events"])
 
 
+async def test_poll_limit_up_marks_reseal_from_break_pool():
+    cache = RedisCache(fakeredis.FakeRedis())
+    ws = FakeWS()
+    cache.set_snapshot("break_pool", {"000001.SZ": {"thscode": "000001.SZ"}})
+    client = FakeClient([_item("000001.SZ", 1e8)])
+    jobs = MarketJobs(client=client, cache=cache, ws=ws, cfg=None)
+    await jobs.poll_limit_up_pool()
+
+    snap = cache.get_snapshot("limit_up_pool")
+    assert snap["000001.SZ"]["resealed"] is True
+    assert any(e["event"] == "RE_SEAL" for e in ws.sent[-1]["events"])
+
+
 async def test_fetch_swallows_and_returns_none():
     jobs = MarketJobs(client=ThrowingClient(), cache=RedisCache(fakeredis.FakeRedis()),
                       ws=FakeWS(), cfg=None)

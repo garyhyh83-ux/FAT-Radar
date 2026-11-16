@@ -25,6 +25,7 @@ class LimitUpPoolItem(BaseModel):
     seal_money: float
     max_seal_money: float
     open_times: int | None = None
+    resealed: bool = False
 
 
 class LimitDownPoolItem(BaseModel):

@@ -42,6 +42,7 @@ def classify_first_board(
         "tags": tags,
         "score": score,
         "cap_known": cap_known,
+        "resealed": bool(getattr(item, "resealed", False)),
     }
 
 

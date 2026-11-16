@@ -5,6 +5,7 @@ export interface LimitUpPoolItem {
   limit_up_reason: string | null; continue_day_text: string;
   continue_day_cnt: number; seal_money: number; max_seal_money: number;
   open_times: number | null;
+  resealed?: boolean;
 }
 
 export interface BreakPoolItem {
@@ -35,9 +36,10 @@ export interface FirstBoardSignal {
   thscode: string; name: string; reason: string | null;
   limit_up_time: string; seal_money: number; open_times: number | null;
   tags: string[]; score: number; cap_known: boolean;
+  resealed?: boolean;
 }
 
-export interface FlashEvent { code: string; event: string; seal_money?: number; rank_change?: number }
+export interface FlashEvent { code: string; event: string; seal_money?: number; rank_change?: number; reason?: string | null }
 export interface WsFrame { type: string; events?: FlashEvent[]; stats?: Stats }
 
 export interface DragonTigerItem {

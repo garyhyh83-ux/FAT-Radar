@@ -8,7 +8,17 @@ const col = createColumnHelper<FirstBoardSignal>()
 
 const columns = [
   col.accessor('limit_up_time', { header: '封板' }),
-  col.accessor('name', { header: '名称' }),
+  col.accessor('name', {
+    header: '名称',
+    cell: (c) => (
+      <span className="inline-flex items-center gap-1">
+        {c.getValue()}
+        {c.row.original.resealed && (
+          <span className="px-1 rounded bg-green/20 text-green text-[10px]">[回封]</span>
+        )}
+      </span>
+    ),
+  }),
   col.accessor('reason', { header: '题材', cell: (c) => c.getValue() ?? '-' }),
   col.accessor('seal_money', { header: '封单额', cell: (c) => formatAmount(c.getValue()) }),
   col.accessor('tags', { header: '标签', cell: (c) => c.getValue().join('/') || '-' }),

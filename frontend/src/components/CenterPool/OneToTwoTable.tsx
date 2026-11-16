@@ -28,7 +28,17 @@ export default function OneToTwoTable() {
 
   const columns = [
     col.accessor('continue_day_text', { header: '身位' }),
-    col.accessor('name', { header: '名称' }),
+    col.accessor('name', {
+      header: '名称',
+      cell: (c) => (
+        <span className="inline-flex items-center gap-1">
+          {c.getValue()}
+          {c.row.original.resealed && (
+            <span className="px-1 rounded bg-green/20 text-green text-[10px]">[回封]</span>
+          )}
+        </span>
+      ),
+    }),
     col.accessor('limit_up_reason', { header: '题材', cell: (c) => c.getValue() ?? '-' }),
     col.accessor('seal_money', { header: '封单额', cell: (c) => formatAmount(c.getValue()) }),
     col.display({

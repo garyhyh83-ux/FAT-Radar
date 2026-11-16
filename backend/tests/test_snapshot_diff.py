@@ -15,7 +15,7 @@ def test_new_limit_up_detected():
     prev = {"000001.SZ": _item("000001.SZ", 1e8)}
     cur = {"000001.SZ": _item("000001.SZ", 1e8), "000002.SZ": _item("000002.SZ", 2e8)}
     events = diff_limit_up_pool(prev, cur, seal_drop_pct=50.0)
-    assert events == [{"code": "000002.SZ", "event": "NEW_LIMIT_UP", "seal_money": 2e8}]
+    assert events == [{"code": "000002.SZ", "event": "NEW_LIMIT_UP", "seal_money": 2e8, "reason": "x"}]
 
 
 def test_seal_drop_detected():

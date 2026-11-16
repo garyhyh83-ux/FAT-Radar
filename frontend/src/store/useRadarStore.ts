@@ -6,12 +6,14 @@ interface RadarState {
   flashMap: Record<string, string>
   selectedSector: string | null
   lensTarget: string | null
+  recentNewLimitUps: { sector: string; ts: number }[]
   setSnapshot: (s: RadarSnapshot) => void
   applyEvents: (events: FlashEvent[]) => void
   applyStats: (stats: Stats) => void
   clearFlash: (code: string) => void
   setSelectedSector: (s: string | null) => void
   setLensTarget: (c: string | null) => void
+  noteNewLimitUps: (reasons: string[] | null) => void
 }
 
 const eventToFlash: Record<string, string> = {
@@ -21,18 +23,38 @@ const eventToFlash: Record<string, string> = {
   RANK_CHANGE: 'red',
 }
 
-export const useRadarStore = create<RadarState>((set) => ({
+const reasonSplitRe = /[+＋/、,，;；|&]+/
+
+function splitReasons(reasons: string[] | null): string[] {
+  const out: string[] = []
+  for (const r of reasons ?? []) {
+    if (!r) continue
+    for (const kw of r.split(reasonSplitRe)) {
+      const k = kw.trim()
+      if (k) out.push(k)
+    }
+  }
+  return out
+}
+
+export const useRadarStore = create<RadarState>((set, get) => ({
   snapshot: null,
   flashMap: {},
   selectedSector: null,
   lensTarget: null,
+  recentNewLimitUps: [],
   setSnapshot: (s) => set({ snapshot: s }),
-  applyEvents: (events) =>
+  applyEvents: (events) => {
     set((st) => {
       const flashMap = { ...st.flashMap }
       for (const e of events) flashMap[e.code] = eventToFlash[e.event] ?? 'red'
       return { flashMap }
-    }),
+    })
+    const reasons = events
+      .filter((e) => e.event === 'NEW_LIMIT_UP' && e.reason)
+      .map((e) => e.reason as string)
+    if (reasons.length > 0) get().noteNewLimitUps(reasons)
+  },
   applyStats: (stats) =>
     set((s) => ({ snapshot: s.snapshot ? { ...s.snapshot, stats } : s.snapshot })),
   clearFlash: (code) =>
@@ -43,4 +65,12 @@ export const useRadarStore = create<RadarState>((set) => ({
     }),
   setSelectedSector: (sector) => set({ selectedSector: sector }),
   setLensTarget: (code) => set({ lensTarget: code }),
+  noteNewLimitUps: (reasons) =>
+    set((st) => {
+      const now = Date.now()
+      const cutoff = now - 180000
+      const next = st.recentNewLimitUps.filter((r) => r.ts >= cutoff)
+      for (const k of splitReasons(reasons)) next.push({ sector: k, ts: now })
+      return { recentNewLimitUps: next }
+    }),
 }))

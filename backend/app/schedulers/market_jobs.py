@@ -44,8 +44,11 @@ class MarketJobs:
         cur_models = {k: _as_model(v) for k, v in cur.items()}
 
         prev_break = set((self._cache.get_snapshot("break_pool") or {}).keys())
-        events = diff_limit_up_pool(prev_models, cur_models, self._cfg.seal_drop_pct) \
-            + diff_re_seal(prev_break, set(cur.keys()))
+        re_sealed = diff_re_seal(prev_break, set(cur.keys()))
+        for ev in re_sealed:
+            if ev["code"] in cur:
+                cur[ev["code"]]["resealed"] = True
+        events = diff_limit_up_pool(prev_models, cur_models, self._cfg.seal_drop_pct) + re_sealed
         self._cache.set_snapshot("limit_up_pool", cur)
         if events:
             await self._ws.broadcast({"type": "FLASH_EVENT", "events": events})
