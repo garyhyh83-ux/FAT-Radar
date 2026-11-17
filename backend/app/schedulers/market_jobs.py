@@ -10,6 +10,10 @@ from app.services.sector_aggregator import is_noise_concept
 logger = logging.getLogger(__name__)
 
 
+def _is_st_name(name: str | None) -> bool:
+    return "ST" in (name or "").upper()
+
+
 class MarketJobs:
     def __init__(self, client, cache: RedisCache, ws, cfg: Settings | None):
         self._client = client
@@ -40,7 +44,7 @@ class MarketJobs:
             if page * 200 >= total:
                 break
             page += 1
-        cur = {it["thscode"]: it for it in all_items}
+        cur = {it["thscode"]: it for it in all_items if not it.get("is_st")}
         prev = self._cache.get_snapshot("limit_up_pool") or {}
         prev_models = {k: _as_model(v) for k, v in prev.items()}
         cur_models = {k: _as_model(v) for k, v in cur.items()}
@@ -62,7 +66,7 @@ class MarketJobs:
         data = await self._fetch("/api/a-share/special-data/limit-break-pool", params=params)
         if not isinstance(data, dict):
             return
-        items = data.get("item", []) or []
+        items = [it for it in (data.get("item", []) or []) if not _is_st_name(it.get("name", ""))]
         up_pool = self._cache.get_snapshot("limit_up_pool") or {}
         enriched: dict = {}
         for it in items:
@@ -150,8 +154,8 @@ class MarketJobs:
         down = await self._fetch("/api/a-share/special-data/limit-down-pool",
                                  params={"page": 1, "size": 200})
         if isinstance(down, dict):
-            down_items = down.get("item", []) or []
-            self._cache.set_json("limit_down_count", (down.get("pagination") or {}).get("total", len(down_items)))
+            down_items = [it for it in (down.get("item", []) or []) if not _is_st_name(it.get("name", ""))]
+            self._cache.set_json("limit_down_count", len(down_items))
             self._cache.set_snapshot("limit_down_pool", {it["thscode"]: it for it in down_items})
         stats = await self._fetch("/api/a-share/special-data/limit-up-statistics")
         if isinstance(stats, dict):
@@ -248,8 +252,8 @@ class MarketJobs:
         }
         return {
             "seal_rate": stats.get("seal_rate"),
-            "open_stock_count": stats.get("open_stock_count", 0),
-            "limit_up_stock_count": stats.get("limit_up_stock_count", 0),
+            "open_stock_count": len(self._cache.get_snapshot("break_pool") or {}),
+            "limit_up_stock_count": len(self._cache.get_snapshot("limit_up_pool") or {}),
             "limit_down_stock_count": self._cache.get_json("limit_down_count") or 0,
             "promotion_rates": promo,
         }
