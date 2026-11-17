@@ -73,17 +73,22 @@ class MarketJobs:
         self._cache.set_snapshot("break_pool", enriched)
 
     async def poll_auction(self, stage: str = "live") -> None:
-        candidates = self._cache.get_json("candidates") or []
+        watchlist = self._cache.get_json("auction_candidates") or []
+        board_by_code = {w["thscode"]: w.get("continue_day_cnt", 1) for w in watchlist if w.get("thscode")}
+        codes = list(board_by_code.keys())
         auction = self._cache.get_snapshot("auction") or {}
         cap = self._cache.get_json("float_cap") or {}
-        for i in range(0, len(candidates), 100):
-            batch = candidates[i:i + 100]
+        for i in range(0, len(codes), 100):
+            batch = codes[i:i + 100]
             data = await self._fetch("/api/a-share/auction/snapshot",
                                      params={"thscodes": ",".join(batch), "stage": stage})
             if not isinstance(data, dict):
                 continue
             items = data.get("item", []) or []
             for it in items:
+                code = it.get("thscode")
+                if code:
+                    it["continue_day_cnt"] = board_by_code.get(code, 1)
                 auction[it["thscode"]] = it
                 if "float_market_cap" in it:
                     cap[it["thscode"]] = it["float_market_cap"]
@@ -358,12 +363,22 @@ class MarketJobs:
             page += 1
         first_codes = []
         first_names = {}
+        auction_candidates = []
         for it in all_items:
+            code = it.get("thscode")
+            if not code:
+                continue
             if it.get("continue_day_cnt") == 1:
-                first_codes.append(it["thscode"])
-                first_names[it["thscode"]] = it.get("name", it["thscode"])
+                first_codes.append(code)
+                first_names[code] = it.get("name", code)
+            auction_candidates.append({
+                "thscode": code,
+                "name": it.get("name", code),
+                "continue_day_cnt": it.get("continue_day_cnt", 1),
+            })
         self._cache.set_json("candidates", first_codes)
         self._cache.set_json("candidate_names", first_names)
+        self._cache.set_json("auction_candidates", auction_candidates)
 
     async def tick_high(self) -> None:
         phase = detect_phase(now_cn())

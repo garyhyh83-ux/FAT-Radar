@@ -24,6 +24,7 @@ export interface AuctionItem {
   auction_amount: number; auction_turnover_pct: number;
   auction_unmatched: number;
   auction_volume_ratio: number; float_market_cap: number;
+  continue_day_cnt?: number;
 }
 
 export interface Stats {
