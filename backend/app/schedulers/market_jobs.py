@@ -5,7 +5,7 @@ from app.core.config import Settings, detect_phase, now_cn
 from app.storage.redis_cache import RedisCache
 from app.services.strategy_filter import classify_first_board, one_to_two_summary
 from app.services.snapshot_diff import diff_limit_up_pool, diff_re_seal
-from app.services.sector_aggregator import is_noise_concept
+from app.services.sector_aggregator import aggregate_sectors, fuzzy_match_index
 
 logger = logging.getLogger(__name__)
 
@@ -221,67 +221,39 @@ class MarketJobs:
         pool = self._cache.get_snapshot("limit_up_pool") or {}
         items = [_as_model(it) for it in pool.values()]
 
-        # 主线题材：精确概念指数映射（批量 ths-index-list-by-stock）
-        codes = [it.thscode for it in items]
-        concept_count: dict[str, int] = {}
-        concept_name: dict[str, str] = {}
-        stock_concepts: dict[str, set[str]] = {}
-        for i in range(0, len(codes), 100):
-            batch = codes[i:i + 100]
-            data = await self._fetch(
-                "/api/a-share-index/constituents/ths-index-list-by-stock",
-                params={"thscode": ",".join(batch), "type": "cn_concept"},
+        # 主线题材：按涨停题材（limit_up_reason）拆分词频聚合 + 概念指数涨跌幅
+        sectors = aggregate_sectors(items)[: self._cfg.main_sector_top_n]
+        catalog = self._cache.get_json("concept_catalog") or {}
+        matched_codes = []
+        for s in sectors:
+            code = fuzzy_match_index(s["name"], catalog)
+            s["index_pct"] = None
+            if code:
+                s["index_code"] = code
+                matched_codes.append(code)
+        if matched_codes:
+            idx = await self._fetch(
+                "/api/a-share-index/prices/snapshot",
+                params={"thscodes": ",".join(matched_codes)},
             )
-            if not isinstance(data, dict):
-                continue
-            for entry in (data.get("item", []) or []):
-                code = entry.get("thscode")
-                if not code:
-                    continue
-                idx = entry.get("index_list", []) or []
-                for x in idx:
-                    if isinstance(x, dict) and x.get("type") == "cn_concept" and x.get("thscode"):
-                        cth = x["thscode"]
-                        if is_noise_concept(x.get("name", "")):
-                            continue
-                        concept_count[cth] = concept_count.get(cth, 0) + 1
-                        concept_name[cth] = x.get("name", cth)
-                        stock_concepts.setdefault(code, set()).add(cth)
-
-        top_concepts = sorted(concept_count.items(), key=lambda kv: -kv[1])[: self._cfg.main_sector_top_n]
-        sectors = [{"name": concept_name.get(c, c), "limit_up_count": n, "index_code": c, "index_pct": None}
-                   for c, n in top_concepts]
-
-        # 精确映射失败（概念计数为空）时降级回原来的词频聚合
-        if not sectors:
-            from app.services.sector_aggregator import aggregate_sectors
-            sectors = aggregate_sectors(items)[: self._cfg.main_sector_top_n]
-            for s in sectors:
-                s["index_code"] = None
-                s["index_pct"] = None
-
-        # 取板块涨跌幅（精确映射时用 index_code 批量取）
-        code_list = [s["index_code"] for s in sectors if s.get("index_code")]
-        if code_list:
-            idx = await self._fetch("/api/a-share-index/prices/snapshot",
-                                    params={"thscodes": ",".join(code_list)})
             if isinstance(idx, dict):
-                pct_by_code = {it["thscode"]: it.get("price_change_ratio_pct") for it in (idx.get("item", []) or [])}
+                pct_by_code = {
+                    it["thscode"]: it.get("price_change_ratio_pct")
+                    for it in (idx.get("item", []) or [])
+                }
                 for s in sectors:
                     if s.get("index_code") in pct_by_code:
                         s["index_pct"] = pct_by_code[s["index_code"]]
         self._cache.set_json("main_sectors", sectors)
 
-        # 首板信号（选股铁律三因子打分；精确概念归属判定主线）
-        top_codes = {s["index_code"] for s in sectors if s.get("index_code")}
+        # 首板信号（选股铁律三因子打分；主线按拆分题材关键词匹配）
         main_names = {s["name"] for s in sectors}
         float_cap = self._cache.get_json("float_cap") or {}
-        signals = []
-        for it in items:
-            is_main = bool((stock_concepts.get(it.thscode) or set()) & top_codes) if top_codes else None
-            sig = classify_first_board(it, main_names, float_cap, self._cfg, is_mainline=is_main)
-            if sig is not None:
-                signals.append(sig)
+        signals = [
+            classify_first_board(it, main_names, float_cap, self._cfg)
+            for it in items
+        ]
+        signals = [s for s in signals if s is not None]
         signals.sort(key=lambda s: -s["score"])
         self._cache.set_json("first_board_signals", signals)
 
