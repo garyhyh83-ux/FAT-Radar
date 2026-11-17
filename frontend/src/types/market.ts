@@ -21,7 +21,8 @@ export interface BreakPoolItem {
 export interface AuctionItem {
   thscode: string; ticker: string; name: string;
   auction_pct: number; auction_yesterday_ratio_pct: number;
-  auction_amount: number; auction_unmatched: number;
+  auction_amount: number; auction_turnover_pct: number;
+  auction_unmatched: number;
   auction_volume_ratio: number; float_market_cap: number;
 }
 

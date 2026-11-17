@@ -5,29 +5,23 @@ import { formatAmount } from '../../utils/formatters'
 import type { AuctionItem } from '../../types/market'
 
 const col = createColumnHelper<AuctionItem>()
+
+// 有效竞价抢筹：竞价涨幅 2%~6%，竞价金额 > 1000 万，竞价换手率 > 0.1%
+const isValid = (it: AuctionItem) =>
+  it.auction_pct > 2 && it.auction_pct < 6 &&
+  it.auction_amount > 10000000 &&
+  (it.auction_turnover_pct ?? 0) > 0.1
+
 const columns = [
-  col.accessor('name', {
-    header: '名称',
-    cell: (c) => {
-      const it = c.row.original
-      const grabbing = it.auction_pct >= 3 && it.auction_pct <= 7 && it.auction_unmatched > 0
-      return (
-        <>
-          {grabbing && <span className="mr-1 px-1 rounded bg-red text-white text-[10px]">抢筹</span>}
-          {c.getValue()}
-        </>
-      )
-    },
-  }),
+  col.accessor('name', { header: '名称' }),
   col.accessor('auction_pct', { header: '竞价涨幅', cell: (c) => `${c.getValue().toFixed(2)}%` }),
-  col.accessor('auction_yesterday_ratio_pct', { header: '竞价/昨量', cell: (c) => `${c.getValue().toFixed(1)}%` }),
   col.accessor('auction_amount', { header: '竞价金额', cell: (c) => formatAmount(c.getValue()) }),
+  col.accessor('auction_turnover_pct', { header: '竞价换手', cell: (c) => `${(c.getValue() ?? 0).toFixed(2)}%` }),
   col.accessor('auction_unmatched', { header: '未匹配量' }),
 ]
 
-const isGrabbing = (it: AuctionItem) => it.auction_pct >= 3 && it.auction_pct <= 7 && it.auction_unmatched > 0
-
 export default function AuctionTable() {
   const pool = useRadarStore((s) => s.snapshot?.auction) ?? []
-  return <PoolTable columns={columns} data={pool} rowClassName={(it) => (isGrabbing(it) ? 'bg-red/10' : '')} />
+  const data = pool.filter(isValid)
+  return <PoolTable columns={columns} data={data} />
 }
