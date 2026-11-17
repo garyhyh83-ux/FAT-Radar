@@ -33,7 +33,7 @@ export interface Stats {
   promotion_rates: Record<string, number>;
 }
 
-export interface MainSector { name: string; limit_up_count: number; index_pct: number | null }
+export interface MainSector { name: string; limit_up_count: number; index_pct: number | null; label?: string }
 export interface SkyrocketItem { thscode: string; name: string; rank: number; rank_change: number }
 
 export interface FirstBoardSignal {

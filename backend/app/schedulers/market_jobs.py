@@ -247,8 +247,10 @@ class MarketJobs:
 
         # 主线题材：精确概念指数映射（批量 ths-index-list-by-stock）
         codes = [it.thscode for it in items]
+        board_by_code = {it.thscode: it.continue_day_cnt for it in items}
         concept_count: dict[str, int] = {}
         concept_name: dict[str, str] = {}
+        concept_max_board: dict[str, int] = {}
         stock_concepts: dict[str, set[str]] = {}
         for i in range(0, len(codes), 100):
             batch = codes[i:i + 100]
@@ -270,6 +272,7 @@ class MarketJobs:
                             continue
                         concept_count[cth] = concept_count.get(cth, 0) + 1
                         concept_name[cth] = x.get("name", cth)
+                        concept_max_board[cth] = max(concept_max_board.get(cth, 0), board_by_code.get(code, 1))
                         stock_concepts.setdefault(code, set()).add(cth)
 
         # 个股 -> 概念名列表（供前端下钻过滤）
@@ -279,8 +282,23 @@ class MarketJobs:
         }
 
         top_concepts = sorted(concept_count.items(), key=lambda kv: -kv[1])[: self._cfg.main_sector_top_n]
-        sectors = [{"name": concept_name.get(c, c), "limit_up_count": n, "index_code": c, "index_pct": None}
-                   for c, n in top_concepts]
+
+        # 主线：涨停家数最多且有梯队（含 2 板及以上连板）的第一个；其余支线
+        mainline_thscode = None
+        sectors = []
+        for c, n in top_concepts:
+            has_ladder = concept_max_board.get(c, 1) >= 2
+            label = "支线"
+            if mainline_thscode is None and has_ladder:
+                label = "主线"
+                mainline_thscode = c
+            sectors.append({
+                "name": concept_name.get(c, c),
+                "limit_up_count": n,
+                "index_code": c,
+                "index_pct": None,
+                "label": label,
+            })
 
         # 精确映射失败（概念计数为空）时降级回原来的词频聚合
         if not sectors:
@@ -289,6 +307,7 @@ class MarketJobs:
             for s in sectors:
                 s["index_code"] = None
                 s["index_pct"] = None
+                s["label"] = "支线"
 
         # 取板块涨跌幅（精确映射时用 index_code 批量取）
         code_list = [s["index_code"] for s in sectors if s.get("index_code")]
@@ -302,14 +321,17 @@ class MarketJobs:
                         s["index_pct"] = pct_by_code[s["index_code"]]
         self._cache.set_json("main_sectors", sectors)
 
-        # 首板信号（选股铁律三因子打分；精确概念归属判定主线）
-        top_codes = {s["index_code"] for s in sectors if s.get("index_code")}
+        # 首板信号（主线 = 属于主线题材指数；概念映射失败时降级词频）
+        mainline_codes = {mainline_thscode} if mainline_thscode else set()
         main_names = {s["name"] for s in sectors}
         float_cap = self._cache.get_json("float_cap") or {}
         signals = []
         for it in items:
-            is_main = bool((stock_concepts.get(it.thscode) or set()) & top_codes) if top_codes else None
-            sig = classify_first_board(it, main_names, float_cap, self._cfg, is_mainline=is_main)
+            if mainline_codes:
+                is_main = bool((stock_concepts.get(it.thscode) or set()) & mainline_codes)
+                sig = classify_first_board(it, main_names, float_cap, self._cfg, is_mainline=is_main)
+            else:
+                sig = classify_first_board(it, main_names, float_cap, self._cfg)
             if sig is not None:
                 sig["concepts"] = stock_concept_names.get(it.thscode, [])
                 signals.append(sig)

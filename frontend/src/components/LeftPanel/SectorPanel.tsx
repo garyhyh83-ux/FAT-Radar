@@ -57,7 +57,8 @@ export default function SectorPanel() {
           const pctText = pct == null ? '--' : `${pct.toFixed(2)}%`
           const board = p.data?.board
           const boardText = board >= 2 ? `<br/>脉冲：+${board}板` : ''
-          return `${p.name}<br/>家数：${p.value}<br/>涨跌幅：${pctText}${boardText}`
+          const label = p.data?.label ? `<br/>标签：${p.data.label}` : ''
+          return `${p.name}<br/>家数：${p.value}<br/>涨跌幅：${pctText}${boardText}${label}`
         },
       },
       series: [{
@@ -72,19 +73,22 @@ export default function SectorPanel() {
           formatter: (p: any) => {
             const board = p.data?.board
             const suffix = board >= 2 ? ` +${board}板` : ''
-            return `${p.name}${suffix}\n${p.value}`
+            const main = p.data?.label === '主线' ? '【主线】' : ''
+            return `${main}${p.name}${suffix}\n${p.value}`
           },
         },
         itemStyle: { borderColor: '#0B0E14', borderWidth: 1, gapWidth: 1 },
         data: sectors.map((s) => {
           const board = countMap.get(s.name) ?? 0
           const pulse = board >= 2
+          const isMain = s.label === '主线'
           return {
             name: s.name,
             value: s.limit_up_count,
             pct: s.index_pct,
             board,
-            itemStyle: { color: pulse ? PULSE : colorOf(s.index_pct) },
+            label: s.label,
+            itemStyle: { color: isMain ? RED : (pulse ? PULSE : colorOf(s.index_pct)) },
           }
         }),
       }],
