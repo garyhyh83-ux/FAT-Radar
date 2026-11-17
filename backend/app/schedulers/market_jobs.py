@@ -160,6 +160,17 @@ class MarketJobs:
                                 params={"period": "hour", "limit": 30})
         if isinstance(sky, dict):
             items = sky.get("item", []) or []
+            # 补涨幅
+            codes = [it["thscode"] for it in items if it.get("thscode")]
+            if codes:
+                snap = await self._fetch("/api/a-share/prices/snapshot",
+                                         params={"thscodes": ",".join(codes)})
+                pct_by_code = {}
+                if isinstance(snap, dict):
+                    pct_by_code = {it["thscode"]: it.get("price_change_ratio_pct")
+                                   for it in (snap.get("item", []) or [])}
+                for it in items:
+                    it["price_change_ratio_pct"] = pct_by_code.get(it.get("thscode"))
             self._cache.set_json("skyrocket", items)
             rank_events = [
                 {"code": it["thscode"], "event": "RANK_CHANGE", "rank_change": it["rank_change"]}

@@ -34,7 +34,7 @@ export interface Stats {
 }
 
 export interface MainSector { name: string; limit_up_count: number; index_pct: number | null; label?: string }
-export interface SkyrocketItem { thscode: string; name: string; rank: number; rank_change: number }
+export interface SkyrocketItem { thscode: string; name: string; rank: number; rank_change: number; price_change_ratio_pct?: number | null }
 
 export interface FirstBoardSignal {
   thscode: string; name: string; reason: string | null;
