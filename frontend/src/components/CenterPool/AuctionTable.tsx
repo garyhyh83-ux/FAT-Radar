@@ -13,12 +13,9 @@ const isValid = (it: AuctionItem) =>
   (it.auction_turnover_pct ?? 0) > 0.1
 
 const columns = [
-  col.accessor('continue_day_cnt', {
+  col.accessor('board_label', {
     header: '身位',
-    cell: (c) => {
-      const n = c.getValue() ?? 1
-      return n === 1 ? '首板' : `${n}板`
-    },
+    cell: (c) => c.getValue() ?? '-',
   }),
   col.accessor('name', { header: '名称' }),
   col.accessor('auction_pct', { header: '竞价涨幅', cell: (c) => `${c.getValue().toFixed(2)}%` }),

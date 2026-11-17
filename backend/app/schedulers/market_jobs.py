@@ -75,7 +75,23 @@ class MarketJobs:
     async def poll_auction(self, stage: str = "live") -> None:
         watchlist = self._cache.get_json("auction_candidates") or []
         board_by_code = {w["thscode"]: w.get("continue_day_cnt", 1) for w in watchlist if w.get("thscode")}
-        codes = list(board_by_code.keys())
+
+        # 昨日首板 -> 一进二；昨日二板及以上不显示
+        label_by_code: dict[str, str] = {}
+        for code, cnt in board_by_code.items():
+            if cnt == 1:
+                label_by_code[code] = "一进二"
+
+        # 首板竞价：竞价机会中昨日未涨停的
+        opp = await self._fetch("/api/a-share/special-data/auction-stock-opportunities",
+                                params={"market": "a_share", "exclude_st": "true", "page": 1, "size": 20})
+        if isinstance(opp, dict):
+            for it in (opp.get("item", []) or []):
+                code = it.get("thscode")
+                if code and code not in board_by_code:
+                    label_by_code[code] = "首板竞价"
+
+        codes = list(label_by_code.keys())
         auction = self._cache.get_snapshot("auction") or {}
         cap = self._cache.get_json("float_cap") or {}
         for i in range(0, len(codes), 100):
@@ -87,11 +103,10 @@ class MarketJobs:
             items = data.get("item", []) or []
             for it in items:
                 code = it.get("thscode")
-                if code:
-                    it["continue_day_cnt"] = board_by_code.get(code, 1)
-                auction[it["thscode"]] = it
+                it["board_label"] = label_by_code.get(code, "一进二")
+                auction[code] = it
                 if "float_market_cap" in it:
-                    cap[it["thscode"]] = it["float_market_cap"]
+                    cap[code] = it["float_market_cap"]
         self._cache.set_snapshot("auction", auction)
         self._cache.set_json("float_cap", cap)
 
