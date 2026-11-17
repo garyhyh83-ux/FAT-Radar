@@ -31,6 +31,14 @@ export default function App() {
     }, applyStats)
   }, [setSnapshot, applyEvents, applyStats])
 
+  // 每 5 秒自动重拉快照，让表格数据随盘中轮询自动刷新
+  useEffect(() => {
+    const timer = setInterval(() => {
+      fetchSnapshot().then(setSnapshot).catch(() => {})
+    }, 5000)
+    return () => clearInterval(timer)
+  }, [setSnapshot])
+
   return (
     <div className="min-h-screen bg-bg grid grid-cols-12 gap-2 p-2 scanlines">
       <div className="col-span-12"><TopStatusBar /></div>
