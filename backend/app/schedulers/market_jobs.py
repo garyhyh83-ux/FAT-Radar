@@ -252,6 +252,12 @@ class MarketJobs:
                         concept_name[cth] = x.get("name", cth)
                         stock_concepts.setdefault(code, set()).add(cth)
 
+        # 个股 -> 概念名列表（供前端下钻过滤）
+        stock_concept_names: dict[str, list[str]] = {
+            code: [concept_name.get(c, c) for c in cs]
+            for code, cs in stock_concepts.items()
+        }
+
         top_concepts = sorted(concept_count.items(), key=lambda kv: -kv[1])[: self._cfg.main_sector_top_n]
         sectors = [{"name": concept_name.get(c, c), "limit_up_count": n, "index_code": c, "index_pct": None}
                    for c, n in top_concepts]
@@ -285,9 +291,20 @@ class MarketJobs:
             is_main = bool((stock_concepts.get(it.thscode) or set()) & top_codes) if top_codes else None
             sig = classify_first_board(it, main_names, float_cap, self._cfg, is_mainline=is_main)
             if sig is not None:
+                sig["concepts"] = stock_concept_names.get(it.thscode, [])
                 signals.append(sig)
         signals.sort(key=lambda s: -s["score"])
         self._cache.set_json("first_board_signals", signals)
+
+        # 给涨停池/炸板池回填概念名（供下钻过滤）
+        pool_snap = self._cache.get_snapshot("limit_up_pool") or {}
+        for code, item in pool_snap.items():
+            item["concepts"] = stock_concept_names.get(code, [])
+        self._cache.set_snapshot("limit_up_pool", pool_snap)
+        break_snap = self._cache.get_snapshot("break_pool") or {}
+        for code, item in break_snap.items():
+            item["concepts"] = stock_concept_names.get(code, [])
+        self._cache.set_snapshot("break_pool", break_snap)
 
         # 一进二汇总（晋级 + 掉队 + 晋级率）
         yesterday_first = set(self._cache.get_json("candidates") or [])

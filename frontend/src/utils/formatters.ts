@@ -18,3 +18,7 @@ export function reasonMatches(reason: string | null | undefined, sector: string)
   if (!reason) return false
   return reason.split(/[+＋/、,，;；|&]+/).some((k) => k.trim() === sector)
 }
+
+export function hasConcept(concepts: string[] | null | undefined, sector: string): boolean {
+  return (concepts ?? []).includes(sector)
+}

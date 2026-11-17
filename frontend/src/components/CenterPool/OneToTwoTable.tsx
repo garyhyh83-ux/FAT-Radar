@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { createColumnHelper } from '@tanstack/react-table'
 import { useRadarStore } from '../../store/useRadarStore'
 import PoolTable from './PoolTable'
-import { formatAmount, pctColor, reasonMatches } from '../../utils/formatters'
+import { formatAmount, pctColor, hasConcept } from '../../utils/formatters'
 import type { LimitUpPoolItem } from '../../types/market'
 
 const col = createColumnHelper<LimitUpPoolItem>()
@@ -61,7 +61,7 @@ export default function OneToTwoTable() {
   ]
 
   const filtered = selectedSector
-    ? oneToTwoPool.filter((it) => reasonMatches(it.limit_up_reason, selectedSector))
+    ? oneToTwoPool.filter((it) => hasConcept(it.concepts, selectedSector))
     : oneToTwoPool
 
   return (
