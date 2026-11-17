@@ -105,7 +105,7 @@ def evaluate_sentiment_cycle(stats: dict) -> dict:
 
 
 def evaluate_market_temperature(stats: dict) -> float:
-    """市场温度 0-100：封板率/涨停/跌停/连板高度/炸板率加权合成。"""
+    """市场温度 0-100：封板率(以50%为中性)/涨停/跌停/连板高度/炸板率加权合成。"""
     seal_rate = stats.get("seal_rate") or 0.0
     limit_up = stats.get("limit_up_stock_count") or 0
     limit_down = stats.get("limit_down_stock_count") or 0
@@ -114,5 +114,10 @@ def evaluate_market_temperature(stats: dict) -> float:
     touched = limit_up + open_cnt
     break_rate = open_cnt / touched if touched else 0.0
 
-    temp = 50.0 + seal_rate * 40.0 + limit_up * 0.3 - limit_down * 0.3 + max_board - break_rate * 20.0
+    temp = 50.0
+    temp += (seal_rate - 0.5) * 60.0
+    temp += min(limit_up, 100.0) / 100.0 * 20.0
+    temp -= min(limit_down, 100.0) / 100.0 * 30.0
+    temp += min(max_board, 10) / 10.0 * 5.0
+    temp -= break_rate * 30.0
     return max(0.0, min(100.0, temp))

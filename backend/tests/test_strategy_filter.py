@@ -77,3 +77,23 @@ def test_auction_hit():
         pre_close_price=10.0, open_price=10.5, last_price=10.5, float_market_cap=3e9,
     )
     assert auction_hit(item, cfg) is True
+
+
+def test_market_temperature_ebb_period_is_cold():
+    from app.services.strategy_filter import evaluate_market_temperature
+    stats = {
+        "seal_rate": 0.643, "limit_up_stock_count": 36, "limit_down_stock_count": 67,
+        "max_board": 3, "open_stock_count": 20,
+    }
+    t = evaluate_market_temperature(stats)
+    assert 20 <= t <= 45
+
+
+def test_market_temperature_strong_period_is_hot():
+    from app.services.strategy_filter import evaluate_market_temperature
+    stats = {
+        "seal_rate": 0.85, "limit_up_stock_count": 100, "limit_down_stock_count": 5,
+        "max_board": 7, "open_stock_count": 10,
+    }
+    t = evaluate_market_temperature(stats)
+    assert t >= 75
