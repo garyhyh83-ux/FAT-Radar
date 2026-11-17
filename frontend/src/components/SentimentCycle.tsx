@@ -20,6 +20,12 @@ export default function SentimentCycle() {
   const sentiment = useRadarStore((s) => s.snapshot?.stats?.sentiment)
   const stats = useRadarStore((s) => s.snapshot?.stats)
   if (!sentiment || !stats) return null
+  const promos = [
+    { label: '1→2', v: stats.promotion_rates['1to2'] },
+    { label: '2→3', v: stats.promotion_rates['2to3'] },
+    { label: '3→4', v: stats.promotion_rates['3to4'] },
+    { label: '5+', v: stats.promotion_rates['5plus'] },
+  ]
   return (
     <div className="bg-panel rounded p-3 w-44 flex flex-col shrink-0">
       <h2 className="text-sm font-bold mb-2 text-amber">市场情绪</h2>
@@ -46,6 +52,13 @@ export default function SentimentCycle() {
         <div className="text-xs">炸板 <span className="tabular text-amber">{stats.open_stock_count}</span></div>
         <div className="text-xs">跌停 <span className="tabular text-green">{stats.limit_down_stock_count}</span></div>
         <div className="text-xs">封板率 <span className="tabular text-red">{formatPct(stats.seal_rate)}</span></div>
+      </div>
+      <div className="flex flex-wrap gap-1 mt-2">
+        {promos.map((p) => {
+          const v = p.v ?? 0
+          const cls = v >= 0.4 ? 'text-red animate-breath' : v < 0.2 ? 'text-gray' : 'text-amber'
+          return <span key={p.label} className={`px-1.5 py-0.5 rounded-full bg-panel text-[10px] ${cls}`}>{p.label} <span className="tabular">{formatPct(v)}</span></span>
+        })}
       </div>
     </div>
   )

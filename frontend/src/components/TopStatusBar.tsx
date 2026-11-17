@@ -1,29 +1,36 @@
 import { useRadarStore } from '../store/useRadarStore'
-import { formatPct } from '../utils/formatters'
+import { pctColor, formatYi } from '../utils/formatters'
 
 export default function TopStatusBar() {
   const stats = useRadarStore((s) => s.snapshot?.stats)
   const phase = useRadarStore((s) => s.snapshot?.phase)
+  const indexes = useRadarStore((s) => s.snapshot?.market_indexes) ?? []
+  const mt = useRadarStore((s) => s.snapshot?.market_turnover)
   const now = new Date()
   const dateText = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 星期${'日一二三四五六'[now.getDay()]}`
   if (!stats) return <div className="h-12 flex items-center px-4 text-sm text-gray">{dateText}</div>
 
-  const promos = [
-    { label: '1→2', v: stats.promotion_rates['1to2'] },
-    { label: '2→3', v: stats.promotion_rates['2to3'] },
-    { label: '3→4', v: stats.promotion_rates['3to4'] },
-    { label: '5+', v: stats.promotion_rates['5plus'] },
-  ]
+  const diff = mt && mt.total != null && mt.prev_total != null ? mt.total - mt.prev_total : null
 
   return (
-    <div className={`h-12 flex items-center gap-6 px-4 bg-panel rounded border border-panel ${stats.seal_rate > 0.7 ? 'animate-flow-glow' : ''}`}>
-      <div className="flex gap-2">
-        {promos.map((p) => {
-          const v = p.v ?? 0
-          const cls = v >= 0.4 ? 'text-red animate-breath' : v < 0.2 ? 'text-gray' : 'text-amber'
-          return <span key={p.label} className={`px-2 py-0.5 rounded-full bg-panel text-xs ${cls}`}>{p.label} <span className="tabular">{formatPct(v)}</span></span>
-        })}
-      </div>
+    <div className={`h-12 flex items-center gap-5 px-4 bg-panel rounded border border-panel ${stats.seal_rate > 0.7 ? 'animate-flow-glow' : ''}`}>
+      {indexes.map((it) => (
+        <div key={it.thscode} className="flex items-baseline gap-1">
+          <span className="text-gray text-xs">{it.name}</span>
+          <span className={`tabular text-sm ${pctColor(it.price_change_ratio_pct)}`}>
+            {it.price_change_ratio_pct > 0 ? '+' : ''}{it.price_change_ratio_pct.toFixed(2)}%
+          </span>
+        </div>
+      ))}
+      {mt && mt.total > 0 && (
+        <div className="flex items-baseline gap-1.5 border-l border-panel pl-3">
+          <span className="text-gray text-xs">两市</span>
+          <span className="tabular text-sm text-red">{formatYi(mt.total)}</span>
+          {diff != null && (
+            <span className="text-[10px] text-gray">较上日 <span className={`tabular ${diff >= 0 ? 'text-red' : 'text-green'}`}>{diff >= 0 ? '+' : ''}{formatYi(diff)}</span></span>
+          )}
+        </div>
+      )}
       <div className="flex-1" />
       <div className="text-xs text-gray">{dateText}</div>
       <div className="text-xs text-gray">阶段：{phase}</div>

@@ -5,7 +5,6 @@ import { initAlerts, alertOnEvents } from './services/alert'
 import { demoAnimate } from './services/demo'
 import { useRadarStore } from './store/useRadarStore'
 import TopStatusBar from './components/TopStatusBar'
-import MarketIndexPanel from './components/MarketIndexPanel'
 import RetreatBanner from './components/RetreatBanner'
 import SectorPanel from './components/LeftPanel/SectorPanel'
 import SentimentCycle from './components/SentimentCycle'
@@ -45,7 +44,6 @@ export default function App() {
   return (
     <div className="min-h-screen bg-bg grid grid-cols-12 gap-2 p-2 scanlines">
       <div className="col-span-12"><TopStatusBar /></div>
-      <div className="col-span-12"><MarketIndexPanel /></div>
       <RetreatBanner />
       <div className="col-span-3 flex flex-col gap-2">
         <div className="flex gap-2 items-stretch">

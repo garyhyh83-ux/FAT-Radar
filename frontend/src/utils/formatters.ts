@@ -22,3 +22,8 @@ export function reasonMatches(reason: string | null | undefined, sector: string)
 export function hasConcept(concepts: string[] | null | undefined, sector: string): boolean {
   return (concepts ?? []).includes(sector)
 }
+
+export function formatYi(v: number): string {
+  if (Math.abs(v) >= 1e12) return (v / 1e12).toFixed(2) + '万亿'
+  return (v / 1e8).toFixed(0) + '亿'
+}
