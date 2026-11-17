@@ -72,14 +72,14 @@ class MarketJobs:
             enriched[code] = it
         self._cache.set_snapshot("break_pool", enriched)
 
-    async def poll_auction(self) -> None:
+    async def poll_auction(self, stage: str = "live") -> None:
         candidates = self._cache.get_json("candidates") or []
         auction = self._cache.get_snapshot("auction") or {}
         cap = self._cache.get_json("float_cap") or {}
         for i in range(0, len(candidates), 100):
             batch = candidates[i:i + 100]
             data = await self._fetch("/api/a-share/auction/snapshot",
-                                     params={"thscodes": ",".join(batch), "stage": "live"})
+                                     params={"thscodes": ",".join(batch), "stage": stage})
             if not isinstance(data, dict):
                 continue
             items = data.get("item", []) or []

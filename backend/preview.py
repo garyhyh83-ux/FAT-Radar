@@ -55,6 +55,8 @@ async def _populate(cache: RedisCache, settings) -> None:
         print("[preview] 拉取涨停/炸板池（最近交易日）...", flush=True)
         await jobs.poll_limit_up_pool(date_ms=latest_ms)
         await jobs.poll_break_pool(date_ms=latest_ms)
+        print("[preview] 拉取竞价终态 ...", flush=True)
+        await jobs.poll_auction(stage="final")
         print("[preview] 计算情绪统计 + 主线题材 + 首板信号 + 一进二 ...", flush=True)
         await jobs.poll_mid_freq()
     finally:
