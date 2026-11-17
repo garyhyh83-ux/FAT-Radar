@@ -19,6 +19,7 @@ export default {
         'slide-in': { '0%': { opacity: '0', transform: 'translateY(-6px)' }, '100%': { opacity: '1', transform: 'translateY(0)' } },
         'flash-red': { '0%,100%': { backgroundColor: 'rgba(255,59,92,0.15)' }, '50%': { backgroundColor: 'rgba(255,59,92,0.45)' } },
         'flow-glow': { '0%,100%': { boxShadow: '0 0 8px rgba(255,59,92,0.6)' }, '50%': { boxShadow: '0 0 16px rgba(255,59,92,0.9)' } },
+        'scroll-y': { '0%': { transform: 'translateY(0)' }, '100%': { transform: 'translateY(-50%)' } },
       },
       animation: {
         'flash-amber': 'flash-amber 2s ease-out forwards',
@@ -28,6 +29,7 @@ export default {
         'slide-in': 'slide-in 0.4s ease-out',
         'flash-red': 'flash-red 0.6s ease-in-out infinite',
         'flow-glow': 'flow-glow 2s ease-in-out infinite',
+        'scroll-y': 'scroll-y 18s linear infinite',
       },
     },
   },
