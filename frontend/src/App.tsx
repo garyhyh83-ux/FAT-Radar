@@ -56,11 +56,12 @@ export default function App() {
         <DragonTigerChart />
       </div>
       <div className="col-span-5"><PoolTabs /></div>
-      <div className="col-span-4 flex flex-col gap-2"><LadderTree /><StockLens /><NewsFlash /></div>
+      <div className="col-span-4 flex flex-col gap-2"><LadderTree /><NewsFlash /></div>
       <button onClick={demoAnimate}
         className="fixed bottom-4 right-4 z-50 bg-panel border border-amber text-amber px-3 py-1.5 rounded text-sm hover:bg-amber/10">
         ▶ 演示动画
       </button>
+      <StockLens />
     </div>
   )
 }
