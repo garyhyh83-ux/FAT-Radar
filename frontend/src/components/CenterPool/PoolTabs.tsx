@@ -24,7 +24,7 @@ export default function PoolTabs() {
   const setSelectedSector = useRadarStore((s) => s.setSelectedSector)
   const C = tabs.find((t) => t.key === active)!.C
   return (
-    <div className="bg-panel rounded p-3 h-full flex flex-col">
+    <div className="bg-panel rounded p-3 flex flex-col">
       <div className="flex gap-2 mb-2">
         {tabs.map((t) => (
           <button key={t.key} onClick={() => setActive(t.key)}
