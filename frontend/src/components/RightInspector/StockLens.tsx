@@ -47,7 +47,7 @@ export default function StockLens() {
   const skyItem = skyrocket.find((s) => s.thscode === lens?.thscode)
 
   return (
-    <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[600px] bg-panel rounded border border-panel shadow-2xl max-h-[75vh] overflow-auto p-4">
+    <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[600px] bg-panel rounded-xl border-2 border-[#A855F7] shadow-2xl max-h-[75vh] overflow-auto p-4">
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-sm font-bold text-amber">个股透视镜</h2>
         <button onClick={close}
