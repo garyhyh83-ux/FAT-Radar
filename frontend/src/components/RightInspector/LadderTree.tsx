@@ -15,10 +15,13 @@ export default function LadderTree() {
       {boards.map(([n, items]) => (
         <div key={n} className="mb-2">
           <div className="text-amber text-sm font-bold">{n} 板（{items.length}）</div>
-          <div className="flex flex-wrap gap-1">
+          <div className="space-y-0.5">
             {items.map((it) => (
-              <span key={it.thscode} onClick={() => setLensTarget(it.thscode)}
-                className="text-xs bg-panel px-1.5 py-0.5 rounded cursor-pointer hover:bg-panel/70">{it.name}</span>
+              <div key={it.thscode} onClick={() => setLensTarget(it.thscode)}
+                className="flex items-baseline gap-2 px-1 py-0.5 rounded cursor-pointer hover:bg-panel/70 text-xs">
+                <span className="shrink-0 text-white">{it.name}</span>
+                <span className="text-gray truncate min-w-0">{it.limit_up_reason ?? '-'}</span>
+              </div>
             ))}
           </div>
         </div>
