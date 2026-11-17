@@ -113,11 +113,13 @@ export default function BacktestPanel() {
   }, [])
 
   return (
-    <div className="relative h-full min-h-[320px]">
-      <div ref={ref} className="h-full w-full" />
-      {empty && (
-        <div className="absolute inset-0 flex items-center justify-center text-gray text-sm">暂无数据</div>
-      )}
+    <div className="space-y-3">
+      <div className="relative" style={{ height: 300 }}>
+        <div ref={ref} className="w-full h-full" />
+        {empty && (
+          <div className="absolute inset-0 flex items-center justify-center text-gray text-sm">暂无数据</div>
+        )}
+      </div>
       <BacktestV2Cards />
     </div>
   )
