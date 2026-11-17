@@ -1,8 +1,5 @@
-import { useEffect, useRef } from 'react'
-import * as echarts from 'echarts'
 import { useRadarStore } from '../store/useRadarStore'
 
-const PHASES = ['冰点期', '发酵期', '高潮期', '退潮期']
 const COLORS: Record<string, string> = {
   '冰点期': '#6B7280',
   '发酵期': '#FFB800',
@@ -10,55 +7,36 @@ const COLORS: Record<string, string> = {
   '退潮期': '#00D084',
 }
 
+// 顺时针：冰点期(顶) → 发酵期(右) → 高潮期(底) → 退潮期(左)
+const ARCS = [
+  { phase: '冰点期', arc: 'M 50 20 A 30 30 0 0 1 80 50', arrow: '80,57 74,50 86,50' },
+  { phase: '发酵期', arc: 'M 80 50 A 30 30 0 0 1 50 80', arrow: '43,80 50,74 50,86' },
+  { phase: '高潮期', arc: 'M 50 80 A 30 30 0 0 1 20 50', arrow: '20,43 14,50 26,50' },
+  { phase: '退潮期', arc: 'M 20 50 A 30 30 0 0 1 50 20', arrow: '57,20 50,14 50,26' },
+]
+
 export default function SentimentCycle() {
   const sentiment = useRadarStore((s) => s.snapshot?.stats?.sentiment)
-  const ref = useRef<HTMLDivElement>(null)
-  const chartRef = useRef<echarts.ECharts | null>(null)
-
-  useEffect(() => {
-    if (!ref.current) return
-    const chart = echarts.init(ref.current)
-    chartRef.current = chart
-    const onResize = () => chart.resize()
-    window.addEventListener('resize', onResize)
-    return () => {
-      window.removeEventListener('resize', onResize)
-      chart.dispose()
-      chartRef.current = null
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!chartRef.current || !sentiment) return
-    const data = PHASES.map((p) => ({
-      name: p,
-      value: 1,
-      itemStyle: { color: COLORS[p], opacity: p === sentiment.phase ? 1 : 0.15 },
-    }))
-    chartRef.current.setOption({
-      backgroundColor: 'transparent',
-      title: {
-        text: sentiment.phase,
-        left: 'center',
-        top: '40%',
-        textStyle: { color: COLORS[sentiment.phase], fontSize: 14, fontWeight: 'bold' },
-      },
-      series: [{
-        type: 'pie',
-        radius: ['60%', '85%'],
-        label: { show: false },
-        itemStyle: { borderColor: '#0B0E14', borderWidth: 1 },
-        data,
-      }],
-    })
-  }, [sentiment])
-
   if (!sentiment) return null
   return (
-    <div className="bg-panel rounded p-3 w-36 flex flex-col shrink-0 animate-breath">
+    <div className="bg-panel rounded p-3 w-36 flex flex-col shrink-0">
       <h2 className="text-sm font-bold mb-2 text-amber">市场情绪</h2>
       <div className="flex-1 flex flex-col items-center justify-center">
-        <div ref={ref} className="w-28 h-28" />
+        <svg viewBox="0 0 100 100" className="w-28 h-28">
+          {ARCS.map((d) => {
+            const isCur = d.phase === sentiment.phase
+            return (
+              <g key={d.phase} opacity={isCur ? 1 : 0.15} className={isCur ? 'animate-breath' : ''}>
+                <path d={d.arc} stroke={COLORS[d.phase]} strokeWidth="7" fill="none" strokeLinecap="round" />
+                <polygon points={d.arrow} fill={COLORS[d.phase]} />
+              </g>
+            )
+          })}
+          <text x="50" y="53" textAnchor="middle" dominantBaseline="middle"
+            fill={COLORS[sentiment.phase]} fontSize="13" fontWeight="bold">
+            {sentiment.phase}
+          </text>
+        </svg>
         <div className="text-[10px] text-gray text-center mt-1 leading-tight">{sentiment.advice}</div>
       </div>
     </div>
