@@ -11,6 +11,7 @@ import SentimentCycle from './components/SentimentCycle'
 import MainlineSurge from './components/LeftPanel/MainlineSurge'
 import SkyrocketList from './components/LeftPanel/SkyrocketList'
 import DragonTigerChart from './components/LeftPanel/DragonTigerChart'
+import BacktestPanel from './components/BacktestPanel'
 import NewsFlash from './components/LeftPanel/NewsFlash'
 import PoolTabs from './components/CenterPool/PoolTabs'
 import LadderTree from './components/RightInspector/LadderTree'
@@ -51,7 +52,7 @@ export default function App() {
           <div className="flex-1 min-w-0"><SectorPanel /></div>
         </div>
         <div className="grid grid-cols-2 gap-2"><MainlineSurge /><SkyrocketList /></div>
-        <DragonTigerChart />
+        <div className="grid grid-cols-2 gap-2"><DragonTigerChart /><BacktestPanel /></div>
       </div>
       <div className="col-span-5"><PoolTabs /></div>
       <div className="col-span-4 flex flex-col gap-2"><LadderTree /><NewsFlash /></div>
