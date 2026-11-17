@@ -3,7 +3,7 @@ import logging
 from datetime import timedelta
 from app.core.config import Settings, detect_phase, now_cn
 from app.storage.redis_cache import RedisCache
-from app.services.strategy_filter import classify_first_board, one_to_two_summary
+from app.services.strategy_filter import classify_first_board, one_to_two_summary, evaluate_sentiment_cycle
 from app.services.snapshot_diff import diff_limit_up_pool, diff_re_seal
 from app.services.sector_aggregator import is_noise_concept
 
@@ -160,6 +160,7 @@ class MarketJobs:
         stats = await self._fetch("/api/a-share/special-data/limit-up-statistics")
         if isinstance(stats, dict):
             new_stats = self._to_stats(stats)
+            new_stats["sentiment"] = evaluate_sentiment_cycle(new_stats)
             self._cache.set_json("stats", new_stats)
             await self._ws.broadcast({"type": "STATS_UPDATE", "stats": new_stats})
         sky = await self._fetch("/api/a-share/special-data/skyrocket-list",
@@ -292,12 +293,15 @@ class MarketJobs:
             "3to4": (boards.get("four") or {}).get("promotion_rate"),
             "5plus": (boards.get("five_plus") or {}).get("promotion_rate"),
         }
+        exact = stats.get("exact_boards", []) or []
+        max_board = max((b.get("board_num", 1) for b in exact), default=1)
         return {
             "seal_rate": stats.get("seal_rate"),
             "open_stock_count": len(self._cache.get_snapshot("break_pool") or {}),
             "limit_up_stock_count": len(self._cache.get_snapshot("limit_up_pool") or {}),
             "limit_down_stock_count": self._cache.get_json("limit_down_count") or 0,
             "promotion_rates": promo,
+            "max_board": max_board,
         }
 
     async def _compute_strategy(self) -> None:

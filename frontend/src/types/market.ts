@@ -31,6 +31,13 @@ export interface Stats {
   seal_rate: number; open_stock_count: number;
   limit_up_stock_count: number; limit_down_stock_count: number;
   promotion_rates: Record<string, number>;
+  max_board?: number;
+  sentiment?: SentimentInfo;
+}
+
+export interface SentimentInfo {
+  phase: string; advice: string;
+  seal_rate: number; max_board: number; jinjia_rate: number; break_rate: number;
 }
 
 export interface MainSector { name: string; limit_up_count: number; index_pct: number | null; label?: string }

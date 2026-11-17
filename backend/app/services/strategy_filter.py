@@ -67,3 +67,38 @@ def one_to_two_summary(
 def auction_hit(item: AuctionSnapshotItem, cfg: Settings) -> bool:
     """竞价抢筹：高开 3%~7%。"""
     return cfg.auction_pct_min <= item.auction_pct <= cfg.auction_pct_max
+
+
+def evaluate_sentiment_cycle(stats: dict) -> dict:
+    """短线情绪周期判定：冰点期 / 发酵期 / 高潮期 / 退潮期。"""
+    seal_rate = stats.get("seal_rate") or 0.0
+    max_board = stats.get("max_board") or 1
+    jinjia_rate = (stats.get("promotion_rates") or {}).get("2to3") or 0.0
+    limit_down_cnt = stats.get("limit_down_stock_count") or 0
+    limit_up_cnt = stats.get("limit_up_stock_count") or 0
+    open_cnt = stats.get("open_stock_count") or 0
+
+    touched = limit_up_cnt + open_cnt
+    break_rate = open_cnt / touched if touched else 0.0
+
+    if seal_rate < 0.52 or limit_down_cnt >= 15 or break_rate >= 0.30:
+        phase = "退潮期"
+        advice = "严禁接力，注意防守"
+    elif seal_rate >= 0.80 and max_board >= 5 and jinjia_rate >= 0.45:
+        phase = "高潮期"
+        advice = "盛极而衰，注意兑现"
+    elif 0.62 <= seal_rate < 0.80 and max_board >= 3 and jinjia_rate >= 0.30:
+        phase = "发酵期"
+        advice = "进攻窗口，聚焦主线"
+    else:
+        phase = "冰点期"
+        advice = "混沌试错，控制仓位"
+
+    return {
+        "phase": phase,
+        "advice": advice,
+        "seal_rate": seal_rate,
+        "max_board": max_board,
+        "jinjia_rate": jinjia_rate,
+        "break_rate": break_rate,
+    }
