@@ -46,115 +46,121 @@ export default function StockLens() {
   const skyItem = skyrocket.find((s) => s.thscode === lens?.thscode)
 
   return (
-    <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-80 bg-panel rounded border border-panel shadow-2xl max-h-[75vh] overflow-auto p-3">
-      <div className="flex items-center justify-between mb-2">
+    <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[600px] bg-panel rounded border border-panel shadow-2xl max-h-[75vh] overflow-auto p-4">
+      <div className="flex items-center justify-between mb-3">
         <h2 className="text-sm font-bold text-amber">个股透视镜</h2>
         <button onClick={close}
-          className="text-gray hover:text-red hover:scale-125 transition-transform text-base leading-none font-bold"
+          className="text-gray hover:text-red hover:scale-125 transition-transform text-xl leading-none font-bold"
           title="关闭">
           ×
         </button>
       </div>
 
       {lens && (
-        <div className="space-y-3 text-xs">
+        <div className="text-xs">
           {monitor && (
-            <div className="bg-red/20 border border-red text-red px-2 py-1.5 rounded mb-2">
+            <div className="bg-red/20 border border-red text-red px-2 py-1.5 rounded mb-3">
               ⚠ 重点监控期（至 {monitor.end_date || '近期'}）
             </div>
           )}
 
-          <div>
-            <div className="text-gray mb-1">题材概念</div>
-            <div className="flex flex-wrap gap-1">
-              {concepts.map((c: any) => (
-                <span key={c.thscode}
-                  className={`px-1.5 py-0.5 rounded ${hotNames.has(c.name) ? 'bg-red/20 text-red' : 'bg-panel text-gray'}`}>
-                  {c.name}
-                </span>
-              ))}
-              {concepts.length === 0 && <span className="text-gray">无</span>}
-            </div>
-          </div>
-
-          {industries.length > 0 && (
-            <div>
-              <div className="text-gray mb-1">行业</div>
-              <div className="flex flex-wrap gap-1">
-                {industries.map((c: any) => (
-                  <span key={c.thscode} className="px-1.5 py-0.5 rounded bg-panel text-gray">{c.name}</span>
-                ))}
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-3">
+              <div>
+                <div className="text-gray mb-1">题材概念</div>
+                <div className="flex flex-wrap gap-1">
+                  {concepts.map((c: any) => (
+                    <span key={c.thscode}
+                      className={`px-1.5 py-0.5 rounded ${hotNames.has(c.name) ? 'bg-red/20 text-red' : 'bg-panel text-gray'}`}>
+                      {c.name}
+                    </span>
+                  ))}
+                  {concepts.length === 0 && <span className="text-gray">无</span>}
+                </div>
               </div>
-            </div>
-          )}
 
-          <div>
-            <div className="text-gray mb-1">异动解读</div>
-            {anomaly ? (
-              <>
-                <div className="text-red font-medium">{anomaly.tag_name}</div>
-                <div className="text-gray mt-0.5">{anomaly.analysis_content}</div>
-                {anomaly.keyword_list?.length > 0 && (
-                  <div className="flex flex-wrap gap-1 mt-1">
-                    {anomaly.keyword_list.map((k: string) => (
-                      <span key={k} className="px-1.5 py-0.5 rounded bg-amber/20 text-amber">{k}</span>
+              {industries.length > 0 && (
+                <div>
+                  <div className="text-gray mb-1">行业</div>
+                  <div className="flex flex-wrap gap-1">
+                    {industries.map((c: any) => (
+                      <span key={c.thscode} className="px-1.5 py-0.5 rounded bg-panel text-gray">{c.name}</span>
                     ))}
                   </div>
-                )}
-              </>
-            ) : (
-              <div className="text-gray">无</div>
-            )}
-          </div>
-
-          {dtItem && (
-            <div>
-              <div className="text-gray mb-1">龙虎榜（{dt.trade_date}）</div>
-              {dtItem.org_net_value != null ? (
-                <div className={dtItem.org_net_value >= 0 ? 'text-red' : 'text-green'}>
-                  机构净{dtItem.org_net_value >= 0 ? '买' : '卖'} {formatAmount(Math.abs(dtItem.org_net_value))}
                 </div>
-              ) : (
-                <div className="text-gray">无机构席位</div>
               )}
-              {dtItem.buy_departments?.length > 0 && (
-                <div className="text-gray mt-1">买入营业部：{dtItem.buy_departments.slice(0, 3).map((d: any) => d.name).join('、')}</div>
-              )}
-            </div>
-          )}
 
-          <div>
-            <div className="text-gray mb-1">人气排名</div>
-            <div className="space-y-0.5">
               <div>
-                飙升榜{' '}
-                {skyItem ? (
+                <div className="text-gray mb-1">异动解读</div>
+                {anomaly ? (
                   <>
-                    <span className="tabular">#{skyItem.rank}</span>
-                    {skyItem.rank_change ? (
-                      <span className="tabular">
-                        （{skyItem.rank_change > 0 ? `↑${skyItem.rank_change}` : `↓${Math.abs(skyItem.rank_change)}`}名）
-                      </span>
-                    ) : null}
+                    <div className="text-red font-medium">{anomaly.tag_name}</div>
+                    <div className="text-gray mt-0.5">{anomaly.analysis_content}</div>
+                    {anomaly.keyword_list?.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {anomaly.keyword_list.map((k: string) => (
+                          <span key={k} className="px-1.5 py-0.5 rounded bg-amber/20 text-amber">{k}</span>
+                        ))}
+                      </div>
+                    )}
                   </>
                 ) : (
-                  '未上榜'
+                  <div className="text-gray">无</div>
                 )}
               </div>
+            </div>
+
+            <div className="space-y-3">
+              {dtItem && (
+                <div>
+                  <div className="text-gray mb-1">龙虎榜（{dt.trade_date}）</div>
+                  {dtItem.org_net_value != null ? (
+                    <div className={dtItem.org_net_value >= 0 ? 'text-red' : 'text-green'}>
+                      机构净{dtItem.org_net_value >= 0 ? '买' : '卖'} {formatAmount(Math.abs(dtItem.org_net_value))}
+                    </div>
+                  ) : (
+                    <div className="text-gray">无机构席位</div>
+                  )}
+                  {dtItem.buy_departments?.length > 0 && (
+                    <div className="text-gray mt-1">买入营业部：{dtItem.buy_departments.slice(0, 3).map((d: any) => d.name).join('、')}</div>
+                  )}
+                </div>
+              )}
+
               <div>
-                热股榜{' '}
-                {hotRank ? (
-                  <>
-                    <span className="tabular">#{hotRank.rank}</span>
-                    {hotRank.rank_change ? (
-                      <span className="tabular">
-                        （{hotRank.rank_change > 0 ? `↑${hotRank.rank_change}` : `↓${Math.abs(hotRank.rank_change)}`}名）
-                      </span>
-                    ) : null}
-                  </>
-                ) : (
-                  '未上榜'
-                )}
+                <div className="text-gray mb-1">人气排名</div>
+                <div className="space-y-0.5">
+                  <div>
+                    飙升榜{' '}
+                    {skyItem ? (
+                      <>
+                        <span className="tabular">#{skyItem.rank}</span>
+                        {skyItem.rank_change ? (
+                          <span className="tabular">
+                            （{skyItem.rank_change > 0 ? `↑${skyItem.rank_change}` : `↓${Math.abs(skyItem.rank_change)}`}名）
+                          </span>
+                        ) : null}
+                      </>
+                    ) : (
+                      '未上榜'
+                    )}
+                  </div>
+                  <div>
+                    热股榜{' '}
+                    {hotRank ? (
+                      <>
+                        <span className="tabular">#{hotRank.rank}</span>
+                        {hotRank.rank_change ? (
+                          <span className="tabular">
+                            （{hotRank.rank_change > 0 ? `↑${hotRank.rank_change}` : `↓${Math.abs(hotRank.rank_change)}`}名）
+                          </span>
+                        ) : null}
+                      </>
+                    ) : (
+                      '未上榜'
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
           </div>
