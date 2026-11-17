@@ -4,7 +4,7 @@ export default function MainlineSurge() {
   const list = useRadarStore((s) => s.snapshot?.mainline_surge) ?? []
   return (
     <div className="bg-panel rounded p-3">
-      <h2 className="text-sm font-bold mb-2 text-red">主线强势（涨幅 &gt;5%）</h2>
+      <h2 className="text-sm font-bold mb-2 text-red">主线强势（5%~9%）</h2>
       {list.length === 0 ? (
         <div className="text-gray text-xs">无</div>
       ) : (

@@ -340,13 +340,22 @@ class MarketJobs:
                 if isinstance(snap, dict):
                     for it in (snap.get("item", []) or []):
                         pct = it.get("price_change_ratio_pct")
-                        if isinstance(pct, (int, float)) and pct > 5:
-                            code = it.get("thscode")
-                            mainline_surge.append({
-                                "thscode": code,
-                                "name": name_by_code.get(code, code),
-                                "price_change_ratio_pct": pct,
-                            })
+                        if not (isinstance(pct, (int, float)) and 5 < pct < 9):
+                            continue
+                        code = it.get("thscode") or ""
+                        ticker = it.get("ticker") or (code.split(".")[0] if code else "")
+                        if code.upper().endswith(".BJ"):
+                            continue  # 北交所
+                        if ticker.startswith(("300", "301", "688")):
+                            continue  # 创业板/科创板
+                        name = name_by_code.get(code, code)
+                        if "ST" in name.upper():
+                            continue  # ST
+                        mainline_surge.append({
+                            "thscode": code,
+                            "name": name,
+                            "price_change_ratio_pct": pct,
+                        })
             mainline_surge.sort(key=lambda x: -x["price_change_ratio_pct"])
         self._cache.set_json("mainline_surge", mainline_surge)
 
