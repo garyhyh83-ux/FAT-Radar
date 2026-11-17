@@ -4,7 +4,6 @@ import { fetchStockLens } from '../../services/api'
 import { formatAmount } from '../../utils/formatters'
 
 export default function StockLens() {
-  const [code, setCode] = useState('')
   const [lens, setLens] = useState<any>(null)
   const [visible, setVisible] = useState(false)
   const lensTarget = useRadarStore((s) => s.lensTarget)
@@ -24,7 +23,6 @@ export default function StockLens() {
 
   useEffect(() => {
     if (lensTarget) {
-      setCode(lensTarget)
       setVisible(true)
       void query(lensTarget)
     }
@@ -48,7 +46,7 @@ export default function StockLens() {
   const skyItem = skyrocket.find((s) => s.thscode === lens?.thscode)
 
   return (
-    <div className="fixed top-20 right-4 z-50 w-80 bg-panel rounded border border-panel shadow-2xl max-h-[75vh] overflow-auto p-3">
+    <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-80 bg-panel rounded border border-panel shadow-2xl max-h-[75vh] overflow-auto p-3">
       <div className="flex items-center justify-between mb-2">
         <h2 className="text-sm font-bold text-amber">个股透视镜</h2>
         <button onClick={close}
@@ -56,12 +54,6 @@ export default function StockLens() {
           title="关闭">
           ×
         </button>
-      </div>
-
-      <div className="flex gap-2 mb-2">
-        <input value={code} onChange={(e) => setCode(e.target.value)}
-          placeholder="如 600519.SH" className="bg-bg border border-panel rounded px-2 py-1 text-sm flex-1" />
-        <button onClick={() => query(code)} className="bg-red text-white px-3 py-1 rounded text-sm">查询</button>
       </div>
 
       {lens && (
@@ -168,7 +160,7 @@ export default function StockLens() {
           </div>
         </div>
       )}
-      {!lens && <div className="text-gray text-xs">输入代码查询，或点列表中任意个股</div>}
+      {!lens && <div className="text-gray text-xs">加载中…</div>}
     </div>
   )
 }

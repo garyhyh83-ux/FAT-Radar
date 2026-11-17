@@ -70,6 +70,7 @@ export default function SectorPanel() {
           show: true,
           color: '#FFFFFF',
           fontSize: 12,
+          overflow: 'truncate',
           formatter: (p: any) => {
             const board = p.data?.board
             const suffix = board >= 2 ? ` +${board}板` : ''
@@ -99,7 +100,7 @@ export default function SectorPanel() {
     <div className="bg-panel rounded p-3">
       <h2 className="text-sm font-bold mb-2 text-amber">主线题材</h2>
       <p className="text-xs text-gray mb-2">点击题材下钻，再点取消</p>
-      <div className="relative h-72">
+      <div className="relative h-72 overflow-hidden">
         <div ref={ref} className="h-72 w-full" />
         {sectors.length === 0 && (
           <div className="absolute inset-0 flex items-center justify-center text-gray text-sm">暂无数据</div>
