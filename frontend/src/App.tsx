@@ -34,11 +34,11 @@ export default function App() {
     }, applyStats)
   }, [setSnapshot, applyEvents, applyStats])
 
-  // 每 5 秒自动重拉快照，让表格数据随盘中轮询自动刷新
+  // 每 3 秒自动重拉快照，让表格数据随盘中轮询自动刷新
   useEffect(() => {
     const timer = setInterval(() => {
       fetchSnapshot().then(setSnapshot).catch(() => {})
-    }, 5000)
+    }, 3000)
     return () => clearInterval(timer)
   }, [setSnapshot])
 
