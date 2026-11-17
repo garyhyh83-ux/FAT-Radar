@@ -108,6 +108,7 @@ export interface RadarSnapshot {
   news_flash: NewsFlashItem[];
   mainline_surge: MainlineSurgeItem[];
   limit_down_pool: LimitDownPoolItem[];
+  market_indexes: MarketIndexItem[];
 }
 
 export interface MainlineSurgeItem {
@@ -119,4 +120,11 @@ export interface LimitDownPoolItem {
   last_price: number; price_change_ratio_pct: number;
   first_limit_time: string; last_limit_time: string;
   turnover_ratio_pct: number;
+}
+
+export interface MarketIndexItem {
+  thscode: string; ticker: string; name: string;
+  last_price: number; price_change: number; price_change_ratio_pct: number;
+  open_price: number; high_price: number; low_price: number; prev_price: number;
+  volume: number; turnover: number;
 }

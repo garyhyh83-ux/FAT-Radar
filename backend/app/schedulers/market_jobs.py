@@ -193,6 +193,7 @@ class MarketJobs:
         await self._compute_strategy()
         await self.poll_dragon_tiger()
         await self.poll_news_flash()
+        await self.poll_market_indexes()
 
     async def poll_dragon_tiger(self) -> None:
         data1 = await self._fetch("/api/a-share/special-data/dragon-tiger-list",
@@ -222,6 +223,23 @@ class MarketJobs:
                     })
         if isinstance(data1, dict) or isinstance(data2, dict):
             self._cache.set_json("dragon_tiger", items)
+
+    async def poll_market_indexes(self) -> None:
+        data = await self._fetch("/api/a-share-index/prices/snapshot",
+                                 params={"thscodes": "000001.SH,399001.SZ,399006.SZ,000688.SH"})
+        if not isinstance(data, dict):
+            return
+        names = {
+            "000001.SH": "上证指数",
+            "399001.SZ": "深证成指",
+            "399006.SZ": "创业板指",
+            "000688.SH": "科创50",
+        }
+        items = []
+        for it in (data.get("item", []) or []):
+            it["name"] = names.get(it.get("thscode"), it.get("thscode"))
+            items.append(it)
+        self._cache.set_json("market_indexes", items)
 
     async def poll_news_flash(self) -> None:
         data = await self._fetch("/api/news/flash/list",
