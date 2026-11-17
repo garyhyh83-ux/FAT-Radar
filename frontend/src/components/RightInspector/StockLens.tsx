@@ -23,6 +23,7 @@ export default function StockLens() {
   useEffect(() => {
     if (lensTarget) {
       setCode(lensTarget)
+      setCollapsed(false)
       void query(lensTarget)
     }
   }, [lensTarget])
@@ -41,9 +42,11 @@ export default function StockLens() {
     <div className="bg-panel rounded p-3">
       <div className="flex items-center justify-between mb-2">
         <h2 className="text-sm font-bold text-amber">个股透视镜</h2>
-        <button onClick={() => setCollapsed(!collapsed)} className="text-gray text-xs hover:text-white">
-          {collapsed ? '展开 ▾' : '缩回 ▴'}
-        </button>
+        {!collapsed && (
+          <button onClick={() => setCollapsed(true)} className="text-gray text-xs hover:text-white">
+            缩回 ▴
+          </button>
+        )}
       </div>
       <div className="flex gap-2 mb-2">
         <input value={code} onChange={(e) => setCode(e.target.value)}
