@@ -8,6 +8,7 @@ import TopStatusBar from './components/TopStatusBar'
 import MarketIndexPanel from './components/MarketIndexPanel'
 import RetreatBanner from './components/RetreatBanner'
 import SectorPanel from './components/LeftPanel/SectorPanel'
+import SentimentCycle from './components/SentimentCycle'
 import MainlineSurge from './components/LeftPanel/MainlineSurge'
 import SkyrocketList from './components/LeftPanel/SkyrocketList'
 import DragonTigerChart from './components/LeftPanel/DragonTigerChart'
@@ -47,7 +48,10 @@ export default function App() {
       <div className="col-span-12"><MarketIndexPanel /></div>
       <RetreatBanner />
       <div className="col-span-3 flex flex-col gap-2">
-        <SectorPanel />
+        <div className="flex gap-2 items-stretch">
+          <div className="flex-1 min-w-0"><SectorPanel /></div>
+          <SentimentCycle />
+        </div>
         <div className="grid grid-cols-2 gap-2"><MainlineSurge /><SkyrocketList /></div>
         <DragonTigerChart />
       </div>
