@@ -6,6 +6,7 @@ import { formatAmount } from '../../utils/formatters'
 export default function StockLens() {
   const [code, setCode] = useState('')
   const [lens, setLens] = useState<any>(null)
+  const [collapsed, setCollapsed] = useState(false)
   const lensTarget = useRadarStore((s) => s.lensTarget)
   const mainSectors = useRadarStore((s) => s.snapshot?.main_sectors) ?? []
   const skyrocket = useRadarStore((s) => s.snapshot?.skyrocket) ?? []
@@ -38,14 +39,19 @@ export default function StockLens() {
 
   return (
     <div className="bg-panel rounded p-3">
-      <h2 className="text-sm font-bold mb-2 text-amber">个股透视镜</h2>
+      <div className="flex items-center justify-between mb-2">
+        <h2 className="text-sm font-bold text-amber">个股透视镜</h2>
+        <button onClick={() => setCollapsed(!collapsed)} className="text-gray text-xs hover:text-white">
+          {collapsed ? '展开 ▾' : '缩回 ▴'}
+        </button>
+      </div>
       <div className="flex gap-2 mb-2">
         <input value={code} onChange={(e) => setCode(e.target.value)}
           placeholder="如 600519.SH" className="bg-bg border border-panel rounded px-2 py-1 text-sm flex-1" />
         <button onClick={() => query(code)} className="bg-red text-white px-3 py-1 rounded text-sm">查询</button>
       </div>
 
-      {lens && (
+      {!collapsed && lens && (
         <div className="space-y-3 text-xs">
           {monitor && (
             <div className="bg-red/20 border border-red text-red px-2 py-1.5 rounded mb-2">
@@ -149,7 +155,7 @@ export default function StockLens() {
           </div>
         </div>
       )}
-      {!lens && <div className="text-gray text-xs">输入代码查询，或点连板天梯标的</div>}
+      {!collapsed && !lens && <div className="text-gray text-xs">输入代码查询，或点连板天梯标的</div>}
     </div>
   )
 }
