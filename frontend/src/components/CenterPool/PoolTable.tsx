@@ -21,7 +21,7 @@ export default function PoolTable<T extends { thscode: string }>({
           <tr key={hg.id}>
             {hg.headers.map((h) => (
               <th key={h.id} onClick={h.column.getToggleSortingHandler()}
-                className="px-2 py-1 text-left text-gray cursor-pointer select-none">
+                className="px-2 py-1.5 text-left text-[#9CA3AF] border-b border-panel cursor-pointer select-none font-medium">
                 {flexRender(h.column.columnDef.header, h.getContext())}
                 {{ asc: ' ↑', desc: ' ↓' }[h.column.getIsSorted() as string] ?? ''}
               </th>
@@ -30,15 +30,21 @@ export default function PoolTable<T extends { thscode: string }>({
         ))}
       </thead>
       <tbody>
-        {table.getRowModel().rows.map((row) => (
-          <FlashRow key={row.original.thscode} code={row.original.thscode} name={(row.original as any)?.name} className={rowClassName?.(row.original)}>
-            {row.getVisibleCells().map((cell) => (
-              <td key={cell.id} className="px-2 py-1 border-t border-panel">
-                {flexRender(cell.column.columnDef.cell, cell.getContext())}
-              </td>
-            ))}
-          </FlashRow>
-        ))}
+        {table.getRowModel().rows.length === 0 ? (
+          <tr>
+            <td colSpan={columns.length} className="px-2 py-6 text-center text-gray text-sm">暂无数据</td>
+          </tr>
+        ) : (
+          table.getRowModel().rows.map((row) => (
+            <FlashRow key={row.original.thscode} code={row.original.thscode} name={(row.original as any)?.name} className={rowClassName?.(row.original)}>
+              {row.getVisibleCells().map((cell) => (
+                <td key={cell.id} className="px-2 py-1 border-t border-panel">
+                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                </td>
+              ))}
+            </FlashRow>
+          ))
+        )}
       </tbody>
     </table>
   )
