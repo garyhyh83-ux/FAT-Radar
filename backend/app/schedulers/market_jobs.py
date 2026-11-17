@@ -241,6 +241,30 @@ class MarketJobs:
             items.append(it)
         self._cache.set_json("market_indexes", items)
 
+        # 两市总成交额 = 上证 + 深证
+        turnover = {it["thscode"]: it.get("turnover") or 0 for it in items}
+        total = turnover.get("000001.SH", 0) + turnover.get("399001.SZ", 0)
+
+        # 上一个交易日两市成交额（历史日线最后一根）
+        now_ms = int(now_cn().timestamp() * 1000)
+        start_ms = now_ms - 5 * 86400000
+        hist = await self._fetch("/api/a-share-index/prices/historical-batch",
+                                 params={"thscodes": "000001.SH,399001.SZ", "interval": "1d",
+                                         "start": start_ms, "end": now_ms})
+        prev_total = 0
+        if isinstance(hist, dict):
+            for grp in (hist.get("item", []) or []):
+                bars = grp.get("item", []) or []
+                if bars:
+                    prev_total += bars[-1].get("turnover") or 0
+
+        ratio = (total / prev_total - 1) if prev_total else None
+        self._cache.set_json("market_turnover", {
+            "total": total,
+            "prev_total": prev_total,
+            "ratio": ratio,
+        })
+
     async def poll_news_flash(self) -> None:
         data = await self._fetch("/api/news/flash/list",
                                  params={"tag_id": 21103, "seq": "0"})
