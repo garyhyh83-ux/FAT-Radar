@@ -11,7 +11,7 @@ export default function SkyrocketList() {
         const pct = it.price_change_ratio_pct
         return (
           <div key={it.thscode} onClick={() => setLensTarget(it.thscode)}
-            className="flex items-center gap-2 py-1 border-t border-panel text-sm cursor-pointer hover:bg-panel/70">
+            className="flex items-center gap-2 py-1 border-t border-panel text-xs cursor-pointer hover:bg-panel/70">
             <span className="flex-1 truncate">{it.rank}. {it.name}</span>
             <span className={`tabular ${pct != null ? pctColor(pct) : 'text-gray'}`}>
               {pct != null ? `${pct > 0 ? '+' : ''}${pct.toFixed(2)}%` : '-'}
