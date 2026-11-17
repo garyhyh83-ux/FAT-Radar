@@ -24,12 +24,14 @@ class MarketJobs:
             logger.warning("THS fetch failed %s: %s", path, e)
             return None
 
-    async def poll_limit_up_pool(self) -> None:
+    async def poll_limit_up_pool(self, date_ms: int | None = None) -> None:
         all_items = []
         page = 1
         while True:
-            data = await self._fetch("/api/a-share/special-data/limit-up-pool",
-                                     params={"page": page, "size": 200, "sort_field": "limit_up_time"})
+            params = {"page": page, "size": 200, "sort_field": "limit_up_time"}
+            if date_ms is not None:
+                params["date_ms"] = date_ms
+            data = await self._fetch("/api/a-share/special-data/limit-up-pool", params=params)
             if not isinstance(data, dict):
                 return
             items = data.get("item", []) or []
@@ -53,9 +55,11 @@ class MarketJobs:
         if events:
             await self._ws.broadcast({"type": "FLASH_EVENT", "events": events})
 
-    async def poll_break_pool(self) -> None:
-        data = await self._fetch("/api/a-share/special-data/limit-break-pool",
-                                 params={"page": 1, "size": 200})
+    async def poll_break_pool(self, date_ms: int | None = None) -> None:
+        params = {"page": 1, "size": 200}
+        if date_ms is not None:
+            params["date_ms"] = date_ms
+        data = await self._fetch("/api/a-share/special-data/limit-break-pool", params=params)
         if not isinstance(data, dict):
             return
         items = data.get("item", []) or []
