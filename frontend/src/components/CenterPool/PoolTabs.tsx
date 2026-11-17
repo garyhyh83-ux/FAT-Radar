@@ -3,6 +3,7 @@ import AuctionTable from './AuctionTable'
 import FirstBoardTable from './FirstBoardTable'
 import OneToTwoTable from './OneToTwoTable'
 import BreakPoolTable from './BreakPoolTable'
+import LimitDownTable from './LimitDownTable'
 import BacktestPanel from '../BacktestPanel'
 import { useRadarStore } from '../../store/useRadarStore'
 
@@ -11,6 +12,7 @@ const tabs = [
   { key: 'first', label: '首板挖掘', C: FirstBoardTable },
   { key: 'onetwo', label: '一进二晋级', C: OneToTwoTable },
   { key: 'break', label: '炸板监控', C: BreakPoolTable },
+  { key: 'limitdown', label: '跌停', C: LimitDownTable },
   { key: 'backtest', label: '复盘', C: BacktestPanel },
 ]
 

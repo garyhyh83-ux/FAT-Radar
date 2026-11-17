@@ -148,9 +148,11 @@ class MarketJobs:
 
     async def poll_mid_freq(self) -> None:
         down = await self._fetch("/api/a-share/special-data/limit-down-pool",
-                                 params={"page": 1, "size": 1})
+                                 params={"page": 1, "size": 200})
         if isinstance(down, dict):
-            self._cache.set_json("limit_down_count", (down.get("pagination") or {}).get("total", 0))
+            down_items = down.get("item", []) or []
+            self._cache.set_json("limit_down_count", (down.get("pagination") or {}).get("total", len(down_items)))
+            self._cache.set_snapshot("limit_down_pool", {it["thscode"]: it for it in down_items})
         stats = await self._fetch("/api/a-share/special-data/limit-up-statistics")
         if isinstance(stats, dict):
             new_stats = self._to_stats(stats)

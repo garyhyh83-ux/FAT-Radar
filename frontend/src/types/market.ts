@@ -107,8 +107,16 @@ export interface RadarSnapshot {
   dragon_tiger: DragonTigerItem[];
   news_flash: NewsFlashItem[];
   mainline_surge: MainlineSurgeItem[];
+  limit_down_pool: LimitDownPoolItem[];
 }
 
 export interface MainlineSurgeItem {
   thscode: string; name: string; price_change_ratio_pct: number;
+}
+
+export interface LimitDownPoolItem {
+  thscode: string; ticker: string; name: string;
+  last_price: number; price_change_ratio_pct: number;
+  first_limit_time: string; last_limit_time: string;
+  turnover_ratio_pct: number;
 }
