@@ -1,4 +1,5 @@
 import { useRadarStore } from '../store/useRadarStore'
+import { formatPct } from '../utils/formatters'
 
 const COLORS: Record<string, string> = {
   '冰点期': '#6B7280',
@@ -17,9 +18,10 @@ const ARCS = [
 
 export default function SentimentCycle() {
   const sentiment = useRadarStore((s) => s.snapshot?.stats?.sentiment)
-  if (!sentiment) return null
+  const stats = useRadarStore((s) => s.snapshot?.stats)
+  if (!sentiment || !stats) return null
   return (
-    <div className="bg-panel rounded p-3 w-36 flex flex-col shrink-0">
+    <div className="bg-panel rounded p-3 w-44 flex flex-col shrink-0">
       <h2 className="text-sm font-bold mb-2 text-amber">市场情绪</h2>
       <div className="flex-1 flex flex-col items-center justify-center">
         <svg viewBox="0 0 100 100" className="w-28 h-28">
@@ -38,6 +40,12 @@ export default function SentimentCycle() {
           </text>
         </svg>
         <div className="text-[10px] text-gray text-center mt-1 leading-tight">{sentiment.advice}</div>
+      </div>
+      <div className="grid grid-cols-2 gap-x-2 gap-y-1 mt-3">
+        <div className="text-xs">涨停 <span className="tabular text-red">{stats.limit_up_stock_count}</span></div>
+        <div className="text-xs">炸板 <span className="tabular text-amber">{stats.open_stock_count}</span></div>
+        <div className="text-xs">跌停 <span className="tabular text-green">{stats.limit_down_stock_count}</span></div>
+        <div className="text-xs">封板率 <span className="tabular text-red">{formatPct(stats.seal_rate)}</span></div>
       </div>
     </div>
   )
