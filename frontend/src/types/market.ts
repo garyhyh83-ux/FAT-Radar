@@ -33,6 +33,7 @@ export interface Stats {
   promotion_rates: Record<string, number>;
   max_board?: number;
   sentiment?: SentimentInfo;
+  temperature?: number;
 }
 
 export interface SentimentInfo {

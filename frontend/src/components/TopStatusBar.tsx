@@ -1,6 +1,13 @@
 import { useRadarStore } from '../store/useRadarStore'
 import { pctColor, formatYi } from '../utils/formatters'
 
+function tempColor(t: number): string {
+  if (t >= 70) return '#FF3B5C'
+  if (t >= 50) return '#FFB800'
+  if (t >= 30) return '#00D084'
+  return '#38BDF8'
+}
+
 export default function TopStatusBar() {
   const stats = useRadarStore((s) => s.snapshot?.stats)
   const phase = useRadarStore((s) => s.snapshot?.phase)
@@ -38,6 +45,20 @@ export default function TopStatusBar() {
           {diff != null && (
             <span className="text-[10px] text-gray">较上日 <span className={`tabular ${diff >= 0 ? 'text-red' : 'text-green'}`}>{diff >= 0 ? '+' : ''}{formatYi(diff)}</span></span>
           )}
+        </div>
+      )}
+      {stats.temperature != null && (
+        <div className="flex items-center gap-1.5">
+          <span className="text-gray text-xs">热度</span>
+          <div className="flex items-center">
+            <div className="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0" style={{ borderColor: tempColor(stats.temperature) }}>
+              <div className="w-2 h-2 rounded-full" style={{ background: tempColor(stats.temperature) }} />
+            </div>
+            <div className="h-2 w-24 bg-panel rounded-full overflow-hidden -ml-1">
+              <div className="h-full rounded-full" style={{ width: `${stats.temperature}%`, background: tempColor(stats.temperature) }} />
+            </div>
+          </div>
+          <span className="tabular text-xs font-bold" style={{ color: tempColor(stats.temperature) }}>{stats.temperature.toFixed(0)}°</span>
         </div>
       )}
       <div className="flex-1" />

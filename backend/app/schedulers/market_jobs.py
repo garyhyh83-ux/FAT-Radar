@@ -3,7 +3,7 @@ import logging
 from datetime import timedelta
 from app.core.config import Settings, detect_phase, now_cn
 from app.storage.redis_cache import RedisCache
-from app.services.strategy_filter import classify_first_board, one_to_two_summary, evaluate_sentiment_cycle
+from app.services.strategy_filter import classify_first_board, one_to_two_summary, evaluate_sentiment_cycle, evaluate_market_temperature
 from app.services.snapshot_diff import diff_limit_up_pool, diff_re_seal
 from app.services.sector_aggregator import is_noise_concept
 
@@ -161,6 +161,7 @@ class MarketJobs:
         if isinstance(stats, dict):
             new_stats = self._to_stats(stats)
             new_stats["sentiment"] = evaluate_sentiment_cycle(new_stats)
+            new_stats["temperature"] = evaluate_market_temperature(new_stats)
             self._cache.set_json("stats", new_stats)
             await self._ws.broadcast({"type": "STATS_UPDATE", "stats": new_stats})
         sky = await self._fetch("/api/a-share/special-data/skyrocket-list",
