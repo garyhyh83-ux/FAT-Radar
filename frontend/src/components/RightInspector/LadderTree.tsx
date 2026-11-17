@@ -17,7 +17,7 @@ export default function LadderTree() {
           <div className="text-amber text-sm font-bold">{n} 板（{items.length}）</div>
           <div className="space-y-0.5">
             {items.map((it) => (
-              <div key={it.thscode} onClick={() => setLensTarget(it.thscode)}
+              <div key={it.thscode} onClick={() => setLensTarget(it.thscode, it.name)}
                 className="flex items-baseline gap-2 px-1 py-0.5 rounded cursor-pointer hover:bg-panel/70 text-xs">
                 <span className="shrink-0 text-white">{it.name}</span>
                 <span className="text-gray truncate min-w-0">{it.limit_up_reason ?? '-'}</span>

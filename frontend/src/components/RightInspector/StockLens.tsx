@@ -7,6 +7,7 @@ export default function StockLens() {
   const [lens, setLens] = useState<any>(null)
   const [visible, setVisible] = useState(false)
   const lensTarget = useRadarStore((s) => s.lensTarget)
+  const lensTargetName = useRadarStore((s) => s.lensTargetName)
   const setLensTarget = useRadarStore((s) => s.setLensTarget)
   const mainSectors = useRadarStore((s) => s.snapshot?.main_sectors) ?? []
   const skyrocket = useRadarStore((s) => s.snapshot?.skyrocket) ?? []
@@ -55,6 +56,10 @@ export default function StockLens() {
           ×
         </button>
       </div>
+
+      {lensTargetName && (
+        <div className="text-base font-bold text-white mb-2">{lensTargetName}</div>
+      )}
 
       {lens && (
         <div className="text-xs">

@@ -6,13 +6,14 @@ interface RadarState {
   flashMap: Record<string, string>
   selectedSector: string | null
   lensTarget: string | null
+  lensTargetName: string | null
   recentNewLimitUps: { sector: string; ts: number }[]
   setSnapshot: (s: RadarSnapshot) => void
   applyEvents: (events: FlashEvent[]) => void
   applyStats: (stats: Stats) => void
   clearFlash: (code: string) => void
   setSelectedSector: (s: string | null) => void
-  setLensTarget: (c: string | null) => void
+  setLensTarget: (c: string | null, name?: string | null) => void
   noteNewLimitUps: (reasons: string[] | null) => void
 }
 
@@ -42,6 +43,7 @@ export const useRadarStore = create<RadarState>((set, get) => ({
   flashMap: {},
   selectedSector: null,
   lensTarget: null,
+  lensTargetName: null,
   recentNewLimitUps: [],
   setSnapshot: (s) => set({ snapshot: s }),
   applyEvents: (events) => {
@@ -64,7 +66,7 @@ export const useRadarStore = create<RadarState>((set, get) => ({
       return { flashMap }
     }),
   setSelectedSector: (sector) => set({ selectedSector: sector }),
-  setLensTarget: (code) => set({ lensTarget: code }),
+  setLensTarget: (code, name) => set({ lensTarget: code, lensTargetName: name ?? null }),
   noteNewLimitUps: (reasons) =>
     set((st) => {
       const now = Date.now()

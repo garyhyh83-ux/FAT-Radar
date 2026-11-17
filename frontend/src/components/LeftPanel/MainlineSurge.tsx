@@ -11,7 +11,7 @@ export default function MainlineSurge() {
       ) : (
         <div className="space-y-1">
           {list.map((it) => (
-            <div key={it.thscode} onClick={() => setLensTarget(it.thscode)}
+            <div key={it.thscode} onClick={() => setLensTarget(it.thscode, it.name)}
               className="flex justify-between text-xs border-t border-panel pt-1 cursor-pointer hover:bg-panel/70">
               <span>{it.name}</span>
               <span className="tabular text-red">+{it.price_change_ratio_pct.toFixed(2)}%</span>
