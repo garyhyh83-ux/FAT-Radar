@@ -106,4 +106,9 @@ export interface RadarSnapshot {
   ladder: unknown[];
   dragon_tiger: DragonTigerItem[];
   news_flash: NewsFlashItem[];
+  mainline_surge: MainlineSurgeItem[];
+}
+
+export interface MainlineSurgeItem {
+  thscode: string; name: string; price_change_ratio_pct: number;
 }

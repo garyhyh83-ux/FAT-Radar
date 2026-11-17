@@ -321,6 +321,35 @@ class MarketJobs:
                         s["index_pct"] = pct_by_code[s["index_code"]]
         self._cache.set_json("main_sectors", sectors)
 
+        # 主线题材内涨幅 > 5% 的强势股
+        mainline_surge = []
+        if mainline_thscode:
+            members = await self._fetch("/api/a-share-index/constituents/ths-stock-list",
+                                        params={"thscode": mainline_thscode})
+            name_by_code = {}
+            member_codes = []
+            if isinstance(members, dict):
+                for m in (members.get("item", []) or []):
+                    if m.get("thscode"):
+                        member_codes.append(m["thscode"])
+                        name_by_code[m["thscode"]] = m.get("name", m["thscode"])
+            for i in range(0, len(member_codes), 100):
+                batch = member_codes[i:i + 100]
+                snap = await self._fetch("/api/a-share/prices/snapshot",
+                                         params={"thscodes": ",".join(batch)})
+                if isinstance(snap, dict):
+                    for it in (snap.get("item", []) or []):
+                        pct = it.get("price_change_ratio_pct")
+                        if isinstance(pct, (int, float)) and pct > 5:
+                            code = it.get("thscode")
+                            mainline_surge.append({
+                                "thscode": code,
+                                "name": name_by_code.get(code, code),
+                                "price_change_ratio_pct": pct,
+                            })
+            mainline_surge.sort(key=lambda x: -x["price_change_ratio_pct"])
+        self._cache.set_json("mainline_surge", mainline_surge)
+
         # 首板信号（主线 = 属于主线题材指数；概念映射失败时降级词频）
         mainline_codes = {mainline_thscode} if mainline_thscode else set()
         main_names = {s["name"] for s in sectors}
