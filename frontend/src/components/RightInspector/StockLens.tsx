@@ -64,8 +64,7 @@ export default function StockLens() {
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-3">
+          <div className="space-y-3">
               <div>
                 <div className="text-gray mb-1">题材概念</div>
                 <div className="flex flex-wrap gap-1">
@@ -108,9 +107,7 @@ export default function StockLens() {
                   <div className="text-gray">无</div>
                 )}
               </div>
-            </div>
 
-            <div className="space-y-3">
               {dtItem && (
                 <div>
                   <div className="text-gray mb-1">龙虎榜（{dt.trade_date}）</div>
@@ -162,7 +159,6 @@ export default function StockLens() {
                   </div>
                 </div>
               </div>
-            </div>
           </div>
         </div>
       )}
