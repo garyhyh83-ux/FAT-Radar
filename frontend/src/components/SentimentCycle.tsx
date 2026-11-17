@@ -55,9 +55,12 @@ export default function SentimentCycle() {
 
   if (!sentiment) return null
   return (
-    <div className="bg-panel rounded p-2 w-28 flex flex-col items-center justify-center shrink-0 animate-breath">
-      <div ref={ref} className="w-24 h-24" />
-      <div className="text-[10px] text-gray text-center mt-1 leading-tight">{sentiment.advice}</div>
+    <div className="bg-panel rounded p-3 w-36 flex flex-col shrink-0 animate-breath">
+      <h2 className="text-sm font-bold mb-2 text-amber">市场情绪</h2>
+      <div className="flex-1 flex flex-col items-center justify-center">
+        <div ref={ref} className="w-28 h-28" />
+        <div className="text-[10px] text-gray text-center mt-1 leading-tight">{sentiment.advice}</div>
+      </div>
     </div>
   )
 }

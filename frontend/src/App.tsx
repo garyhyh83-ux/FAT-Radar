@@ -49,8 +49,8 @@ export default function App() {
       <RetreatBanner />
       <div className="col-span-3 flex flex-col gap-2">
         <div className="flex gap-2 items-stretch">
-          <div className="flex-1 min-w-0"><SectorPanel /></div>
           <SentimentCycle />
+          <div className="flex-1 min-w-0"><SectorPanel /></div>
         </div>
         <div className="grid grid-cols-2 gap-2"><MainlineSurge /><SkyrocketList /></div>
         <DragonTigerChart />
