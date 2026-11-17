@@ -4,6 +4,8 @@ import FirstBoardTable from './FirstBoardTable'
 import OneToTwoTable from './OneToTwoTable'
 import BreakPoolTable from './BreakPoolTable'
 import LimitDownTable from './LimitDownTable'
+import BacktestPanel from '../BacktestPanel'
+import DragonTigerChart from '../LeftPanel/DragonTigerChart'
 import { useRadarStore } from '../../store/useRadarStore'
 
 const tabs = [
@@ -12,6 +14,8 @@ const tabs = [
   { key: 'onetwo', label: '一进二晋级', C: OneToTwoTable },
   { key: 'break', label: '炸板监控', C: BreakPoolTable },
   { key: 'limitdown', label: '跌停', C: LimitDownTable },
+  { key: 'backtest', label: '复盘', C: BacktestPanel },
+  { key: 'lhb', label: '龙虎榜', C: DragonTigerChart },
 ]
 
 export default function PoolTabs() {

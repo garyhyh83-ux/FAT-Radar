@@ -87,14 +87,11 @@ export default function DragonTigerChart() {
   }, [items])
 
   return (
-    <div className="bg-panel rounded p-3">
-      <h2 className="text-sm font-bold mb-2 text-green">龙虎榜净额</h2>
-      <div className="relative" style={{ height: 260 }}>
-        <div ref={ref} className="w-full h-full" />
-        {items.length === 0 && (
-          <div className="absolute inset-0 flex items-center justify-center text-gray text-sm">暂无数据</div>
-        )}
-      </div>
+    <div className="relative h-full min-h-[320px]">
+      <div ref={ref} className="w-full h-full" />
+      {items.length === 0 && (
+        <div className="absolute inset-0 flex items-center justify-center text-gray text-sm">暂无数据</div>
+      )}
     </div>
   )
 }
