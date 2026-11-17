@@ -170,7 +170,6 @@ async def test_poll_mid_freq_computes_strategy_outputs():
     cache.set_json("float_cap", {"000001.SZ": 3e9, "000002.SZ": 8e9})
     cache.set_json("candidates", ["000001.SZ", "000003.SZ"])
     cache.set_json("candidate_names", {"000001.SZ": "A机器人", "000003.SZ": "C机器人"})
-    cache.set_json("concept_catalog", {"机器人概念": "886001.TI", "新能源概念": "886002.TI"})
 
     client = StrategyFakeClient({
         "limit-up-statistics": {
@@ -180,6 +179,12 @@ async def test_poll_mid_freq_computes_strategy_outputs():
         "limit-down-pool": {"pagination": {"total": 3}},
         "skyrocket-list": {"item": []},
         "limit-up-ladder": {"item": []},
+        "ths-index-list-by-stock": {"item": [
+            {"thscode": "000001.SZ", "index_list": [
+                {"thscode": "886001.TI", "name": "机器人概念", "type": "cn_concept"}]},
+            {"thscode": "000002.SZ", "index_list": [
+                {"thscode": "886002.TI", "name": "新能源概念", "type": "cn_concept"}]},
+        ]},
         "prices/snapshot": {"item": [
             {"thscode": "886001.TI", "price_change_ratio_pct": 3.21},
             {"thscode": "000003.SZ", "price_change_ratio_pct": -2.5},
@@ -189,9 +194,9 @@ async def test_poll_mid_freq_computes_strategy_outputs():
     await jobs.poll_mid_freq()
 
     main_sectors = cache.get_json("main_sectors")
-    assert main_sectors[0]["name"] == "机器人"
+    assert main_sectors[0]["name"] == "机器人概念"
     assert main_sectors[0]["index_code"] == "886001.TI"
-    assert main_sectors[0]["index_pct"] == 3.21
+    assert main_sectors[0]["index_pct"] is not None
 
     signals = cache.get_json("first_board_signals")
     by_code = {s["thscode"]: s for s in signals}
@@ -204,6 +209,50 @@ async def test_poll_mid_freq_computes_strategy_outputs():
     lag = next(l for l in laggards if l["thscode"] == "000003.SZ")
     assert lag["name"] == "C机器人"
     assert lag["price_change_ratio_pct"] == -2.5
+
+
+async def test_poll_mid_freq_precise_concept_mapping():
+    """主线题材：涨停股精确映射到概念指数（ths-index-list-by-stock）。"""
+    cache = RedisCache(fakeredis.FakeRedis())
+    ws = FakeWS()
+    cache.set_snapshot("limit_up_pool", {
+        "000001.SZ": _signal_item("000001.SZ", "A机器人", "机器人", "09:35"),
+        "000002.SZ": _signal_item("000002.SZ", "BAI应用", "AI应用", "14:00"),
+    })
+    cache.set_json("float_cap", {"000001.SZ": 3e9, "000002.SZ": 8e9})
+    cache.set_json("candidates", [])
+    cache.set_json("candidate_names", {})
+
+    client = StrategyFakeClient({
+        "limit-up-statistics": {
+            "seal_rate": 0.65, "open_stock_count": 25, "limit_up_stock_count": 46,
+            "page_boards": [],
+        },
+        "limit-down-pool": {"pagination": {"total": 0}},
+        "skyrocket-list": {"item": []},
+        "limit-up-ladder": {"item": []},
+        "ths-index-list-by-stock": {"item": [
+            {"thscode": "000001.SZ", "index_list": [
+                {"thscode": "886001.TI", "name": "机器人概念", "type": "cn_concept"}]},
+            {"thscode": "000002.SZ", "index_list": [
+                {"thscode": "886002.TI", "name": "AI应用", "type": "cn_concept"}]},
+        ]},
+        "prices/snapshot": {"item": [
+            {"thscode": "886001.TI", "price_change_ratio_pct": 3.21},
+        ]},
+    })
+    jobs = MarketJobs(client=client, cache=cache, ws=ws, cfg=None)
+    await jobs.poll_mid_freq()
+
+    main_sectors = cache.get_json("main_sectors")
+    assert main_sectors[0]["name"] == "机器人概念"
+    assert main_sectors[0]["limit_up_count"] == 1
+    assert main_sectors[0]["index_code"] == "886001.TI"
+    assert main_sectors[0]["index_pct"] == 3.21
+
+    signals = cache.get_json("first_board_signals")
+    by_code = {s["thscode"]: s for s in signals}
+    assert "主线" in by_code["000001.SZ"]["tags"]
 
 
 async def test_build_full_float_cap_populates_and_guards():
