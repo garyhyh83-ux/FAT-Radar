@@ -16,6 +16,23 @@ class DuckDBArchive:
             )
             """
         )
+        self._conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS daily_bars (
+                date VARCHAR, thscode VARCHAR,
+                open_price DOUBLE, high_price DOUBLE, low_price DOUBLE, close_price DOUBLE,
+                PRIMARY KEY (date, thscode)
+            )
+            """
+        )
+        self._conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS daily_stats (
+                date VARCHAR PRIMARY KEY,
+                seal_rate DOUBLE, limit_up_count INTEGER, open_count INTEGER
+            )
+            """
+        )
 
     def append_limit_up(self, rows: list[dict]) -> None:
         self._conn.executemany(
@@ -23,6 +40,74 @@ class DuckDBArchive:
             [(r["date"], r["thscode"], r["name"], r["limit_up_time"],
               r["reason"], r["continue_day_cnt"], r["seal_money"]) for r in rows],
         )
+
+    def replace_limit_up(self, date: str, rows: list[dict]) -> None:
+        """按交易日幂等重建涨停池：先删当日再插。"""
+        self._conn.execute("DELETE FROM limit_up_pool WHERE date = ?", [date])
+        if rows:
+            self.append_limit_up(rows)
+
+    def upsert_daily_bars(self, rows: list[dict]) -> None:
+        self._conn.executemany(
+            """
+            INSERT OR REPLACE INTO daily_bars
+            (date, thscode, open_price, high_price, low_price, close_price)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            [(r["date"], r["thscode"], r["open_price"], r["high_price"],
+              r["low_price"], r["close_price"]) for r in rows],
+        )
+
+    def upsert_daily_stats(self, row: dict) -> None:
+        self._conn.execute(
+            """
+            INSERT OR REPLACE INTO daily_stats
+            (date, seal_rate, limit_up_count, open_count)
+            VALUES (?, ?, ?, ?)
+            """,
+            [row["date"], row.get("seal_rate"),
+             row.get("limit_up_count"), row.get("open_count")],
+        )
+
+    def has_date(self, date: str) -> bool:
+        out = self._conn.execute(
+            "SELECT COUNT(*) FROM daily_stats WHERE date = ?", [date]
+        ).fetchone()
+        return bool(out and out[0])
+
+    def stat_dates(self, limit: int) -> list[str]:
+        rows = self._conn.execute(
+            "SELECT date FROM daily_stats ORDER BY date DESC LIMIT ?", [limit]
+        ).fetchall()
+        return [r[0] for r in rows]
+
+    def pool_rows(self, date: str) -> list[dict]:
+        rows = self._conn.execute(
+            "SELECT thscode, name, reason, continue_day_cnt FROM limit_up_pool WHERE date = ?",
+            [date],
+        ).fetchall()
+        return [{"thscode": r[0], "name": r[1], "reason": r[2],
+                 "continue_day_cnt": r[3]} for r in rows]
+
+    def pool_codes(self, date: str) -> list[str]:
+        rows = self._conn.execute(
+            "SELECT thscode FROM limit_up_pool WHERE date = ?", [date]
+        ).fetchall()
+        return [r[0] for r in rows]
+
+    def bars_map(self, dates: list[str]) -> dict[tuple[str, str], dict]:
+        if not dates:
+            return {}
+        marks = ",".join(["?"] * len(dates))
+        rows = self._conn.execute(
+            f"SELECT date, thscode, open_price, close_price FROM daily_bars WHERE date IN ({marks})",
+            dates,
+        ).fetchall()
+        return {(r[0], r[1]): {"open": r[2], "close": r[3]} for r in rows}
+
+    def seal_map(self) -> dict[str, float]:
+        rows = self._conn.execute("SELECT date, seal_rate FROM daily_stats").fetchall()
+        return {r[0]: r[1] for r in rows if r[1] is not None}
 
     def query(self, sql: str):
         return self._conn.execute(sql).fetchall()
