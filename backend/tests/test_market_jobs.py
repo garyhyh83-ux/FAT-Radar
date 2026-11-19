@@ -1,9 +1,11 @@
+from datetime import datetime, timedelta
+
 import fakeredis
-from app.schedulers.market_jobs import MarketJobs
+from app.schedulers.market_jobs import MarketJobs, _day_ms, _half_hour_bucket
 from app.storage.redis_cache import RedisCache
 from app.storage.duckdb_archive import DuckDBArchive
-from app.schedulers.market_jobs import _day_ms
 from app.models.schemas import LimitUpPoolItem
+from app.core.config import now_cn
 
 
 class FakeClient:
@@ -431,3 +433,31 @@ async def test_archive_eod_aborts_on_pool_fetch_failure():
     await jobs.archive_eod()
     assert not archive.has_date("2026-11-11")
     assert archive.pool_codes("2026-11-11") == []
+
+
+def test_half_hour_bucket():
+    assert _half_hour_bucket(datetime(2026, 11, 19, 9, 59)) == "09:30"
+    assert _half_hour_bucket(datetime(2026, 11, 19, 10, 0)) == "10:00"
+    assert _half_hour_bucket(datetime(2026, 11, 19, 10, 29)) == "10:00"
+    assert _half_hour_bucket(datetime(2026, 11, 19, 10, 30)) == "10:30"
+
+
+class PrevDateClient:
+    async def get(self, path, **kw):
+        if "historical-batch" in path:
+            today = now_cn()
+            prev = (today - timedelta(days=1)).strftime("%Y-%m-%d")
+            prev2 = (today - timedelta(days=2)).strftime("%Y-%m-%d")
+            return {"item": [{"thscode": "000001.SH", "item": [
+                {"date_ms": _day_ms(prev2), "turnover": 1e12},
+                {"date_ms": _day_ms(prev), "turnover": 1.1e12},
+            ]}]}
+        return None
+
+
+async def test_resolve_prev_trading_date():
+    cache = RedisCache(fakeredis.FakeRedis())
+    jobs = MarketJobs(client=PrevDateClient(), cache=cache, ws=FakeWS(), cfg=None)
+    today = now_cn()
+    prev = (today - timedelta(days=1)).strftime("%Y-%m-%d")
+    assert await jobs._resolve_prev_trading_date() == prev

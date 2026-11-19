@@ -17,6 +17,15 @@ const PHASE_LABELS: Record<string, string> = {
   closed: '休市',
 }
 
+const PHASE_COLORS: Record<string, string> = {
+  auction: 'text-amber',
+  intraday: 'text-red',
+  lunch: 'text-gray',
+  premarket: 'text-cyan-300',
+  afterhours: 'text-green',
+  closed: 'text-gray',
+}
+
 export default function TopStatusBar() {
   const stats = useRadarStore((s) => s.snapshot?.stats)
   const phase = useRadarStore((s) => s.snapshot?.phase)
@@ -63,7 +72,7 @@ export default function TopStatusBar() {
           <span className="text-gray text-xs">两市</span>
           <span className="tabular text-sm text-red">{formatYi(mt.total)}</span>
           {diff != null && (
-            <span className="text-[10px] text-gray">较上日 <span className={`tabular ${diff >= 0 ? 'text-red' : 'text-green'}`}>{diff >= 0 ? '+' : ''}{formatYi(diff)}</span></span>
+            <span className="text-[10px] text-gray">较昨同时 <span className={`tabular ${diff >= 0 ? 'text-red' : 'text-green'}`}>{diff >= 0 ? '+' : ''}{formatYi(diff)}</span></span>
           )}
         </div>
       )}
@@ -96,7 +105,7 @@ export default function TopStatusBar() {
         </div>
       )}
       <div className="text-xs text-gray">{dateText}</div>
-      <div className="text-xs text-gray">交易时段：{phase ? PHASE_LABELS[phase] ?? phase : '--'}</div>
+      <div className="text-xs text-gray">交易时段：<span className={`font-bold ${PHASE_COLORS[phase ?? ''] ?? 'text-gray'}`}>{phase ? PHASE_LABELS[phase] ?? phase : '--'}</span></div>
     </div>
   )
 }

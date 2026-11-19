@@ -60,7 +60,12 @@ export default function StockLens() {
       </div>
 
       {lensTargetName && (
-        <div className="text-base font-bold text-white mb-2">{lensTargetName}</div>
+        <div className="text-base font-bold text-white mb-2">
+          {lensTargetName}
+          {lensTarget && (
+            <span className="text-gray font-normal ml-1">（{lensTarget.split('.')[0]}）</span>
+          )}
+        </div>
       )}
 
       {lens && (

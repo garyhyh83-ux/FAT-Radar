@@ -293,32 +293,52 @@ class MarketJobs:
         turnover = {it["thscode"]: it.get("turnover") or 0 for it in items}
         total = turnover.get("000001.SH", 0) + turnover.get("399001.SZ", 0)
 
-        # 上一个交易日成交额：每日缓存一次（历史日线当天不变）
-        today = now_cn().strftime("%Y-%m-%d")
-        prev_total = self._cache.get_json("market_prev_total")
-        if prev_total is None or self._cache.get_json("market_prev_date") != today:
-            now_ms = int(now_cn().timestamp() * 1000)
-            start_ms = now_ms - 5 * 86400000
-            hist = await self._fetch("/api/a-share-index/prices/historical-batch",
-                                     params={"thscodes": "000001.SH,399001.SZ", "interval": "1d",
-                                             "start": start_ms, "end": now_ms})
-            # 盘中：今日 vs 昨日（最后一根）；盘前/盘后：最新交易日 vs 上一个交易日（倒数第二根）
-            bar_idx = -1 if detect_phase(now_cn()) == "intraday" else -2
-            prev_total = 0
-            if isinstance(hist, dict):
-                for grp in (hist.get("item", []) or []):
-                    bars = grp.get("item", []) or []
-                    if len(bars) >= abs(bar_idx):
-                        prev_total += bars[bar_idx].get("turnover") or 0
-            self._cache.set_json("market_prev_total", prev_total)
-            self._cache.set_json("market_prev_date", today)
+        now = now_cn()
+        today = now.strftime("%Y-%m-%d")
+        bucket = _half_hour_bucket(now)
+
+        # 记录当日成交额曲线（半小时桶，自累积），供「较前日同时」对比
+        curve = self._cache.get_json(f"turnover_curve:{today}") or {}
+        curve[bucket] = total
+        self._cache.set_json(f"turnover_curve:{today}", curve)
+
+        # 前一交易日日期：每日确定一次并缓存
+        prev_date = self._cache.get_json("market_prev_date")
+        if self._cache.get_json("market_prev_date_key") != today:
+            prev_date = await self._resolve_prev_trading_date()
+            self._cache.set_json("market_prev_date", prev_date)
+            self._cache.set_json("market_prev_date_key", today)
+
+        # 前日同时刻成交额（半小时桶对齐）
+        prev_curve = (self._cache.get_json(f"turnover_curve:{prev_date}") or {}) if prev_date else {}
+        prev_total = prev_curve.get(bucket)
 
         ratio = (total / prev_total - 1) if prev_total else None
         self._cache.set_json("market_turnover", {
             "total": total,
             "prev_total": prev_total,
+            "prev_date": prev_date,
             "ratio": ratio,
         })
+
+    async def _resolve_prev_trading_date(self) -> str | None:
+        """从指数日线取最近一个早于今天的交易日日期。"""
+        now = now_cn()
+        now_ms = int(now.timestamp() * 1000)
+        hist = await self._fetch("/api/a-share-index/prices/historical-batch",
+                                 params={"thscodes": "000001.SH", "interval": "1d",
+                                         "start": now_ms - 10 * 86400000, "end": now_ms})
+        if not isinstance(hist, dict):
+            return None
+        dates: set[str] = set()
+        for grp in (hist.get("item", []) or []):
+            for b in (grp.get("item", []) or []):
+                d = _ms_to_date(b.get("date_ms"))
+                if d:
+                    dates.add(d)
+        today = now.strftime("%Y-%m-%d")
+        earlier = [d for d in dates if d < today]
+        return max(earlier) if earlier else None
 
     async def poll_news_flash(self) -> None:
         data = await self._fetch("/api/news/flash/list",
@@ -748,3 +768,9 @@ def _ms_to_date(ms) -> str | None:
     if not isinstance(ms, (int, float)):
         return None
     return datetime.fromtimestamp(ms / 1000, tz=CN_TZ).strftime("%Y-%m-%d")
+
+
+def _half_hour_bucket(dt) -> str:
+    """把时间归到半小时桶：:00 或 :30，用于「较前日同时」对齐。"""
+    minute = 0 if dt.minute < 30 else 30
+    return f"{dt.hour:02d}:{minute:02d}"
