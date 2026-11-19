@@ -1,6 +1,7 @@
 from __future__ import annotations
 from contextlib import asynccontextmanager
 from datetime import datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo
 import redis as redis_lib
 from fastapi import FastAPI
@@ -13,6 +14,7 @@ from app.api.routes_stock import router as stock_router
 from app.api.routes_backtest import router as backtest_router
 from app.api.ws_endpoint import router as ws_router
 from app.storage.redis_cache import RedisCache
+from app.storage.duckdb_archive import DuckDBArchive
 from app.schedulers.market_jobs import MarketJobs
 
 _CN_TZ = ZoneInfo("Asia/Shanghai")
@@ -36,7 +38,8 @@ async def _latest_trading_day_ms(client: ThsClient) -> int | None:
     return None
 
 
-def create_app(cache: RedisCache | None = None, start_scheduler: bool = False) -> FastAPI:
+def create_app(cache: RedisCache | None = None, archive: DuckDBArchive | None = None,
+               start_scheduler: bool = False) -> FastAPI:
     settings = get_settings()
 
     @asynccontextmanager
@@ -44,7 +47,7 @@ def create_app(cache: RedisCache | None = None, start_scheduler: bool = False) -
         try:
             if start_scheduler:
                 jobs = MarketJobs(client=app.state.ths, cache=app.state.cache,
-                                  ws=app.state.ws_manager, cfg=settings)
+                                  ws=app.state.ws_manager, cfg=settings, archive=app.state.archive)
                 # 冷启动：盘后/盘前先拉一遍最近交易日数据，避免空数据
                 try:
                     await jobs.daily_dict_load()
@@ -60,6 +63,7 @@ def create_app(cache: RedisCache | None = None, start_scheduler: bool = False) -
                 scheduler.add_job(jobs.tick_mid, "interval", seconds=settings.mid_freq_seconds)
                 scheduler.add_job(jobs.daily_dict_load, "cron", hour=9, minute=0)
                 scheduler.add_job(jobs.build_full_float_cap, "cron", hour=9, minute=25)
+                scheduler.add_job(jobs.archive_eod, "cron", hour=15, minute=10, day_of_week="mon-fri")
                 scheduler.start()
                 app.state.scheduler = scheduler
             yield
@@ -68,6 +72,8 @@ def create_app(cache: RedisCache | None = None, start_scheduler: bool = False) -
                 app.state.scheduler.shutdown(wait=False)
             await app.state.ths.close()
             app.state.cache.close()
+            if app.state.archive is not None:
+                app.state.archive.close()
 
     app = FastAPI(lifespan=lifespan)
     app.state.settings = settings
@@ -76,6 +82,10 @@ def create_app(cache: RedisCache | None = None, start_scheduler: bool = False) -
     app.state.cache = cache
     app.state.ws_manager = ConnectionManager()
     app.state.ths = ThsClient(api_key=settings.ths_api_key, base_url=settings.ths_base_url)
+    if archive is None and start_scheduler:
+        Path(settings.duckdb_path).parent.mkdir(parents=True, exist_ok=True)
+        archive = DuckDBArchive(settings.duckdb_path)
+    app.state.archive = archive
     app.include_router(market_router)
     app.include_router(ws_router)
     app.include_router(stock_router)

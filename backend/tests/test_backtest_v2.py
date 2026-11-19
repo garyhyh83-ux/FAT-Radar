@@ -233,3 +233,24 @@ def test_compute_backtest_v2_local_by_seal():
     assert strong["mainline"]["sample_count"] == 1
     assert abs(strong["mainline"]["avg_close_return"] - 0.05) < 1e-9
     assert strong["noise"]["down_ratio"] == 1.0
+
+
+def test_backtest_v2_local_route():
+    cache = RedisCache(fakeredis.FakeRedis())
+    cache.set_json("float_cap", FLOAT_CAP)
+    archive = _build_local_archive()
+    app = create_app(cache=cache, archive=archive)
+    client = TestClient(app)
+
+    resp = client.get("/api/radar/backtest-v2/local?days=30")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["mainline"]["sample_count"] == 1
+    assert body["noise"]["sample_count"] == 1
+
+
+def test_backtest_v2_local_route_503_without_archive():
+    cache = RedisCache(fakeredis.FakeRedis())
+    app = create_app(cache=cache)  # 未传 archive
+    resp = TestClient(app).get("/api/radar/backtest-v2/local?days=30")
+    assert resp.status_code == 503
