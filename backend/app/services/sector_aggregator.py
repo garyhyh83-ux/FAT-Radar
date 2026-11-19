@@ -1,6 +1,5 @@
 from __future__ import annotations
 import re
-from app.models.schemas import LimitUpPoolItem
 
 _REASON_SPLIT = re.compile(r"[+＋/、,，;；|&]+")
 
@@ -12,8 +11,8 @@ def split_reason(reason: str | None) -> list[str]:
     return [k.strip() for k in _REASON_SPLIT.split(reason) if k.strip()]
 
 
-def aggregate_sectors(pool: list[LimitUpPoolItem]) -> list[dict]:
-    """按涨停原因关键词词频聚合，家数降序。"""
+def aggregate_sectors(pool) -> list[dict]:
+    """按涨停原因关键词词频聚合，家数降序。入参仅需 `.limit_up_reason` 属性。"""
     counts: dict[str, int] = {}
     for it in pool:
         for kw in split_reason(it.limit_up_reason):

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from dataclasses import dataclass
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -30,6 +31,51 @@ def _agg(a: dict) -> dict:
         "gap_down_ratio": (a["gap_down"] / n) if n else 0.0,
         "down_ratio": (a["down"] / n) if n else 0.0,
     }
+
+
+@dataclass
+class PoolRow:
+    """轻量涨停池条目，仅含分组所需字段；本地回测从归档还原。"""
+    thscode: str
+    limit_up_reason: str | None
+    continue_day_cnt: int
+
+
+def _group_pool(items, float_cap: dict) -> tuple[list[str], list[str]]:
+    """按主线 Top3 + 连板数 + 市值分组，返回 (主线前排, 杂毛首板) 代码列表。
+
+    items 仅需 .thscode / .continue_day_cnt / .limit_up_reason 属性。
+    """
+    sectors = aggregate_sectors(items)
+    top3 = {s["name"] for s in sectors[:3]}
+    main_codes: list[str] = []
+    noise_codes: list[str] = []
+    for it in items:
+        cap = float_cap.get(it.thscode)
+        if cap is None:
+            continue
+        in_mainline = bool(set(split_reason(it.limit_up_reason)) & top3)
+        if it.continue_day_cnt >= 3 and cap < MAX_CAP and in_mainline:
+            main_codes.append(it.thscode)
+        elif it.continue_day_cnt == 1 and cap > MIN_NOISE_CAP and not in_mainline:
+            noise_codes.append(it.thscode)
+    return main_codes, noise_codes
+
+
+def _record_return(accs: list[dict], close_d, open_d1, close_d1) -> None:
+    """把一条样本的次日竞价/收盘收益累加进各分组累计器。"""
+    if close_d is None or open_d1 is None or close_d1 is None or close_d == 0:
+        return
+    open_ret = (open_d1 - close_d) / close_d
+    close_ret = (close_d1 - close_d) / close_d
+    for acc in accs:
+        acc["sample_count"] += 1
+        acc["sum_open"] += open_ret
+        acc["sum_close"] += close_ret
+        if open_ret < 0:
+            acc["gap_down"] += 1
+        if close_ret < 0:
+            acc["down"] += 1
 
 
 async def _fetch_pool(client, date_ms: int) -> list[dict]:
@@ -78,20 +124,7 @@ async def _collect_returns(client, codes: list[str], d_ms: int, d1_ms: int,
                 elif ms == d1_ms:
                     open_d1 = b.get("open_price")
                     close_d1 = b.get("close_price")
-            if close_d is None or open_d1 is None or close_d1 is None:
-                continue
-            if close_d == 0:
-                continue
-            open_ret = (open_d1 - close_d) / close_d
-            close_ret = (close_d1 - close_d) / close_d
-            for acc in accs:
-                acc["sample_count"] += 1
-                acc["sum_open"] += open_ret
-                acc["sum_close"] += close_ret
-                if open_ret < 0:
-                    acc["gap_down"] += 1
-                if close_ret < 0:
-                    acc["down"] += 1
+            _record_return(list(accs), close_d, open_d1, close_d1)
 
 
 async def _fetch_seal_map(client, trading: list[str]) -> dict:
@@ -166,21 +199,7 @@ async def compute_backtest_v2(client, float_cap: dict, days: int) -> dict:
 
         items = [LimitUpPoolItem(**it) for it in raw_items
                  if isinstance(it, dict) and it.get("thscode")]
-        sectors = aggregate_sectors(items)
-        top3 = {s["name"] for s in sectors[:3]}
-
-        main_codes: list[str] = []
-        noise_codes: list[str] = []
-        for it in items:
-            cap = float_cap.get(it.thscode)
-            if cap is None:
-                continue
-            kws = split_reason(it.limit_up_reason)
-            in_mainline = bool(set(kws) & top3)
-            if it.continue_day_cnt >= 3 and cap < MAX_CAP and in_mainline:
-                main_codes.append(it.thscode)
-            elif it.continue_day_cnt == 1 and cap > MIN_NOISE_CAP and not in_mainline:
-                noise_codes.append(it.thscode)
+        main_codes, noise_codes = _group_pool(items, float_cap)
 
         main_accs = [mainline]
         noise_accs = [noise]
