@@ -75,9 +75,17 @@ class DuckDBArchive:
         ).fetchone()
         return bool(out and out[0])
 
-    def stat_dates(self, limit: int) -> list[str]:
+    def trading_dates(self, limit: int) -> list[str]:
+        """交易日历：limit_up_pool 与 daily_stats 日期并集（降序，取最近 limit 个）。"""
         rows = self._conn.execute(
-            "SELECT date FROM daily_stats ORDER BY date DESC LIMIT ?", [limit]
+            """
+            SELECT date FROM (
+                SELECT date FROM limit_up_pool
+                UNION
+                SELECT date FROM daily_stats
+            ) ORDER BY date DESC LIMIT ?
+            """,
+            [limit],
         ).fetchall()
         return [r[0] for r in rows]
 

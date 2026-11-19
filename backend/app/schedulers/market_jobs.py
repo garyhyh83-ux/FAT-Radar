@@ -608,15 +608,18 @@ class MarketJobs:
         self._cache.set_json("candidate_names", first_names)
         self._cache.set_json("auction_candidates", auction_candidates)
 
-    async def _fetch_pool_all(self, date_ms: int) -> list[dict]:
-        """分页拉全指定交易日涨停池（不过滤 ST，与 backtest_v2 一致）。"""
+    async def _fetch_pool_all(self, date_ms: int) -> list[dict] | None:
+        """分页拉全指定交易日涨停池（不过滤 ST，与 backtest_v2 一致）。
+
+        拉取失败返回 None（与「当日确实无涨停」区分），调用方据此中止归档。
+        """
         all_items: list[dict] = []
         page = 1
         while True:
             data = await self._fetch("/api/a-share/special-data/limit-up-pool",
                                      params={"date_ms": date_ms, "page": page, "size": 200})
             if not isinstance(data, dict):
-                break
+                return None
             items = data.get("item", []) or []
             all_items.extend(items)
             total = (data.get("pagination") or {}).get("total", 0)
@@ -669,29 +672,35 @@ class MarketJobs:
 
         d1_ms, d_ms = _day_ms(d1), _day_ms(d)
 
+        # D1 涨停池：拉取失败直接中止，下次重试（避免把失败当「无涨停」写死）
         d1_pool = await self._fetch_pool_all(d1_ms)
+        if d1_pool is None:
+            return
         self._archive.replace_limit_up(d1, _pool_rows(d1, d1_pool))
 
+        # D1 情绪统计（稍后与完成标记一起写）
         stats = await self._fetch("/api/a-share/special-data/limit-up-statistics",
                                   params={"date": d1})
-        if isinstance(stats, dict):
-            self._archive.upsert_daily_stats({
-                "date": d1,
-                "seal_rate": stats.get("seal_rate"),
-                "limit_up_count": stats.get("limit_up_stock_count"),
-                "open_count": stats.get("open_stock_count"),
-            })
 
         # 前一日池：归档优先；缺失则补归档（首次运行/漏归档自愈）
         d_codes = self._archive.pool_codes(d)
         if not d_codes:
             d_pool = await self._fetch_pool_all(d_ms)
-            self._archive.replace_limit_up(d, _pool_rows(d, d_pool))
-            d_codes = [it.get("thscode") for it in d_pool if it.get("thscode")]
+            if d_pool is not None:
+                self._archive.replace_limit_up(d, _pool_rows(d, d_pool))
+                d_codes = [it.get("thscode") for it in d_pool if it.get("thscode")]
         d1_codes = [it.get("thscode") for it in d1_pool if it.get("thscode")]
 
         union = list(dict.fromkeys(d_codes + d1_codes))
         await self._archive_bars(union, d_ms, d1_ms)
+
+        # 完成标记最后写：所有步骤成功后 has_date(d1) 才为真（幂等可重入）
+        self._archive.upsert_daily_stats({
+            "date": d1,
+            "seal_rate": stats.get("seal_rate") if isinstance(stats, dict) else None,
+            "limit_up_count": stats.get("limit_up_stock_count") if isinstance(stats, dict) else None,
+            "open_count": stats.get("open_stock_count") if isinstance(stats, dict) else None,
+        })
 
     async def tick_high(self) -> None:
         phase = detect_phase(now_cn())
@@ -726,7 +735,7 @@ def _pool_rows(date: str, items: list[dict]) -> list[dict]:
         "name": it.get("name"),
         "limit_up_time": it.get("limit_up_time"),
         "reason": it.get("limit_up_reason"),
-        "continue_day_cnt": it.get("continue_day_cnt"),
+        "continue_day_cnt": it.get("continue_day_cnt") or 0,
         "seal_money": it.get("seal_money"),
     } for it in items if it.get("thscode")]
 

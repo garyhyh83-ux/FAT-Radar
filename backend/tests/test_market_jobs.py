@@ -413,3 +413,21 @@ async def test_archive_eod_is_idempotent():
     # 第二次仅重拉一次 ladder 以获知 d1，has_date 命中后短路，不再请求池/统计/日线
     assert len(client.calls) == calls + 1
     assert client.calls[-1][0] == "/api/a-share/special-data/limit-up-ladder"
+
+
+class PoolFailingClient(ArchiveFakeClient):
+    async def get(self, path, **kw):
+        params = kw.get("params") or {}
+        if "limit-up-pool" in path and params.get("date_ms") == _day_ms("2026-11-11"):
+            return None  # 拉 D1 池失败
+        return await super().get(path, **kw)
+
+
+async def test_archive_eod_aborts_on_pool_fetch_failure():
+    cache = RedisCache(fakeredis.FakeRedis())
+    archive = DuckDBArchive(":memory:")
+    jobs = MarketJobs(client=PoolFailingClient(), cache=cache, ws=FakeWS(),
+                      cfg=None, archive=archive)
+    await jobs.archive_eod()
+    assert not archive.has_date("2026-11-11")
+    assert archive.pool_codes("2026-11-11") == []

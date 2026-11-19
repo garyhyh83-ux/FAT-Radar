@@ -241,7 +241,7 @@ def compute_backtest_v2_local(archive, float_cap: dict, days: int) -> dict:
     交易日历取自 daily_stats（归档每天都有），样本价格取自 daily_bars，
     无需任何实时 API 调用。
     """
-    dates = sorted(archive.stat_dates(days))
+    dates = sorted(archive.trading_dates(days))
     seal_map = archive.seal_map()
 
     mainline = _new_acc()

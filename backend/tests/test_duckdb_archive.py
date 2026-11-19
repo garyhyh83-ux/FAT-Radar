@@ -40,7 +40,7 @@ def test_daily_stats_upsert_seal_map_and_has_date():
                            "limit_up_count": 46, "open_count": 25})
     assert db.has_date("2026-11-11")
     assert db.seal_map()["2026-11-11"] == 0.72
-    assert db.stat_dates(10) == ["2026-11-11"]
+    assert db.trading_dates(10) == ["2026-11-11"]
 
 
 def test_replace_limit_up_is_idempotent():

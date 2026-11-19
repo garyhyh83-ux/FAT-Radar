@@ -201,8 +201,7 @@ def _build_local_archive():
         {"date": "2026-11-10", "thscode": NOISE_CODE, "open_price": 19.0, "high_price": 20.0, "low_price": 18.9, "close_price": 20.0},
         {"date": "2026-11-11", "thscode": NOISE_CODE, "open_price": 19.6, "high_price": 19.8, "low_price": 18.9, "close_price": 19.0},
     ])
-    # 两个交易日都要入 daily_stats，才能形成 (D, D1) 对
-    db.upsert_daily_stats({"date": "2026-11-10", "seal_rate": 0.5, "limit_up_count": 5, "open_count": 1})
+    # archive_eod 只给 d1 写 daily_stats；前一日 D 仅靠 limit_up_pool 进入交易日历（trading_dates 并集）
     db.upsert_daily_stats({"date": "2026-11-11", "seal_rate": 0.8, "limit_up_count": 5, "open_count": 1})
     return db
 
