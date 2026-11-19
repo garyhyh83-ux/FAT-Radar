@@ -1,6 +1,8 @@
 import fakeredis
 from app.schedulers.market_jobs import MarketJobs
 from app.storage.redis_cache import RedisCache
+from app.storage.duckdb_archive import DuckDBArchive
+from app.schedulers.market_jobs import _day_ms
 from app.models.schemas import LimitUpPoolItem
 
 
@@ -343,3 +345,71 @@ async def test_poll_dragon_tiger_caches_merged_items():
     org = next(it for it in items if it["board_type"] == "org")
     assert org["thscode"] == "002623.SZ"
     assert org["net_value"] == 88643119.62
+
+
+class ArchiveFakeClient:
+    """按 path + date_ms 分发，供 archive_eod 测试。"""
+    def __init__(self):
+        self.calls = []
+
+    async def get(self, path, **kw):
+        params = kw.get("params") or {}
+        self.calls.append((path, params))
+        if "limit-up-ladder" in path:
+            return {"window": {"date_list": ["2026-11-11", "2026-11-10"]}}
+        if "limit-up-pool" in path:
+            if params.get("date_ms") == _day_ms("2026-11-11"):
+                return {"pagination": {"total": 2}, "item": [
+                    {"thscode": "600001.SH", "name": "主线票", "limit_up_time": "09:30",
+                     "limit_up_reason": "AI", "continue_day_cnt": 2, "seal_money": 1e8},
+                    {"thscode": "600002.SH", "name": "杂毛票", "limit_up_time": "09:31",
+                     "limit_up_reason": "白酒", "continue_day_cnt": 1, "seal_money": 1e8},
+                ]}
+            if params.get("date_ms") == _day_ms("2026-11-10"):
+                return {"pagination": {"total": 1}, "item": [
+                    {"thscode": "600003.SH", "name": "昨板", "limit_up_time": "09:32",
+                     "limit_up_reason": "AI", "continue_day_cnt": 1, "seal_money": 1e8},
+                ]}
+            return {"pagination": {"total": 0}, "item": []}
+        if "limit-up-statistics" in path:
+            return {"seal_rate": 0.72, "limit_up_stock_count": 2, "open_stock_count": 1}
+        if "historical-batch" in path:
+            start = params["start"]
+            codes = params["thscodes"].split(",")
+            return {"item": [
+                {"thscode": c, "item": [
+                    {"date_ms": start, "open_price": 10.0, "high_price": 10.1,
+                     "low_price": 9.9, "close_price": 10.0},
+                    {"date_ms": start + 86_400_000, "open_price": 10.2, "high_price": 10.5,
+                     "low_price": 10.1, "close_price": 10.4},
+                ]} for c in codes
+            ]}
+        return None
+
+
+async def test_archive_eod_persists_pool_stats_bars():
+    cache = RedisCache(fakeredis.FakeRedis())
+    archive = DuckDBArchive(":memory:")
+    jobs = MarketJobs(client=ArchiveFakeClient(), cache=cache, ws=FakeWS(),
+                      cfg=None, archive=archive)
+    await jobs.archive_eod()
+
+    assert archive.pool_codes("2026-11-11") == ["600001.SH", "600002.SH"]
+    assert archive.seal_map()["2026-11-11"] == 0.72
+    bars = archive.bars_map(["2026-11-10", "2026-11-11"])
+    for c in ("600001.SH", "600002.SH", "600003.SH"):
+        assert ("2026-11-11", c) in bars   # 掉出池的 600003 也要有 D+1 日线
+        assert ("2026-11-10", c) in bars
+
+
+async def test_archive_eod_is_idempotent():
+    cache = RedisCache(fakeredis.FakeRedis())
+    archive = DuckDBArchive(":memory:")
+    client = ArchiveFakeClient()
+    jobs = MarketJobs(client=client, cache=cache, ws=FakeWS(), cfg=None, archive=archive)
+    await jobs.archive_eod()
+    calls = len(client.calls)
+    await jobs.archive_eod()
+    # 第二次仅重拉一次 ladder 以获知 d1，has_date 命中后短路，不再请求池/统计/日线
+    assert len(client.calls) == calls + 1
+    assert client.calls[-1][0] == "/api/a-share/special-data/limit-up-ladder"

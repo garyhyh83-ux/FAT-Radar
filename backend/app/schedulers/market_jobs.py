@@ -1,7 +1,7 @@
 from __future__ import annotations
 import logging
-from datetime import timedelta
-from app.core.config import Settings, detect_phase, now_cn
+from datetime import datetime, timedelta
+from app.core.config import CN_TZ, Settings, detect_phase, now_cn
 from app.storage.redis_cache import RedisCache
 from app.services.strategy_filter import classify_first_board, one_to_two_summary, evaluate_sentiment_cycle, evaluate_market_temperature
 from app.services.snapshot_diff import diff_limit_up_pool, diff_re_seal
@@ -15,11 +15,12 @@ def _is_st_name(name: str | None) -> bool:
 
 
 class MarketJobs:
-    def __init__(self, client, cache: RedisCache, ws, cfg: Settings | None):
+    def __init__(self, client, cache: RedisCache, ws, cfg: Settings | None, archive=None):
         self._client = client
         self._cache = cache
         self._ws = ws
         self._cfg = cfg or Settings()
+        self._archive = archive
 
     async def _fetch(self, path: str, **kwargs):
         try:
@@ -607,6 +608,91 @@ class MarketJobs:
         self._cache.set_json("candidate_names", first_names)
         self._cache.set_json("auction_candidates", auction_candidates)
 
+    async def _fetch_pool_all(self, date_ms: int) -> list[dict]:
+        """分页拉全指定交易日涨停池（不过滤 ST，与 backtest_v2 一致）。"""
+        all_items: list[dict] = []
+        page = 1
+        while True:
+            data = await self._fetch("/api/a-share/special-data/limit-up-pool",
+                                     params={"date_ms": date_ms, "page": page, "size": 200})
+            if not isinstance(data, dict):
+                break
+            items = data.get("item", []) or []
+            all_items.extend(items)
+            total = (data.get("pagination") or {}).get("total", 0)
+            if page * 200 >= total:
+                break
+            page += 1
+        return all_items
+
+    async def _archive_bars(self, codes: list[str], d_ms: int, d1_ms: int) -> None:
+        end_ms = d1_ms + 86_400_000
+        rows: list[dict] = []
+        for i in range(0, len(codes), 10):
+            batch = codes[i:i + 10]
+            data = await self._fetch("/api/a-share/prices/historical-batch",
+                                     params={"thscodes": ",".join(batch), "interval": "1d",
+                                             "start": d_ms, "end": end_ms, "adjust": "none"})
+            if not isinstance(data, dict):
+                continue
+            for stock in (data.get("item", []) or []):
+                if not isinstance(stock, dict):
+                    continue
+                code = stock.get("thscode")
+                for b in (stock.get("item", []) or []):
+                    if not isinstance(b, dict):
+                        continue
+                    date = _ms_to_date(b.get("date_ms"))
+                    if date is None:
+                        continue
+                    rows.append({
+                        "date": date, "thscode": code,
+                        "open_price": b.get("open_price"),
+                        "high_price": b.get("high_price"),
+                        "low_price": b.get("low_price"),
+                        "close_price": b.get("close_price"),
+                    })
+        if rows:
+            self._archive.upsert_daily_bars(rows)
+
+    async def archive_eod(self) -> None:
+        """盘后归档：当日涨停池 + 封板率 + (当日池 ∪ 前一日池) 日线。幂等可重入。"""
+        if self._archive is None:
+            return
+        ladder = await self._fetch("/api/a-share/special-data/limit-up-ladder")
+        date_list = [d for d in ((ladder or {}).get("window") or {}).get("date_list", []) if d]
+        if len(date_list) < 2:
+            return
+        d1, d = date_list[0], date_list[1]
+        if self._archive.has_date(d1):
+            return
+
+        d1_ms, d_ms = _day_ms(d1), _day_ms(d)
+
+        d1_pool = await self._fetch_pool_all(d1_ms)
+        self._archive.replace_limit_up(d1, _pool_rows(d1, d1_pool))
+
+        stats = await self._fetch("/api/a-share/special-data/limit-up-statistics",
+                                  params={"date": d1})
+        if isinstance(stats, dict):
+            self._archive.upsert_daily_stats({
+                "date": d1,
+                "seal_rate": stats.get("seal_rate"),
+                "limit_up_count": stats.get("limit_up_stock_count"),
+                "open_count": stats.get("open_stock_count"),
+            })
+
+        # 前一日池：归档优先；缺失则补归档（首次运行/漏归档自愈）
+        d_codes = self._archive.pool_codes(d)
+        if not d_codes:
+            d_pool = await self._fetch_pool_all(d_ms)
+            self._archive.replace_limit_up(d, _pool_rows(d, d_pool))
+            d_codes = [it.get("thscode") for it in d_pool if it.get("thscode")]
+        d1_codes = [it.get("thscode") for it in d1_pool if it.get("thscode")]
+
+        union = list(dict.fromkeys(d_codes + d1_codes))
+        await self._archive_bars(union, d_ms, d1_ms)
+
     async def tick_high(self) -> None:
         phase = detect_phase(now_cn())
         if phase == "auction":
@@ -631,3 +717,25 @@ def _yesterday_midnight_ms() -> int:
 def _as_model(d: dict):
     from app.models.schemas import LimitUpPoolItem
     return LimitUpPoolItem(**d)
+
+
+def _pool_rows(date: str, items: list[dict]) -> list[dict]:
+    return [{
+        "date": date,
+        "thscode": it.get("thscode"),
+        "name": it.get("name"),
+        "limit_up_time": it.get("limit_up_time"),
+        "reason": it.get("limit_up_reason"),
+        "continue_day_cnt": it.get("continue_day_cnt"),
+        "seal_money": it.get("seal_money"),
+    } for it in items if it.get("thscode")]
+
+
+def _day_ms(d: str) -> int:
+    return int(datetime.strptime(d, "%Y-%m-%d").replace(tzinfo=CN_TZ).timestamp() * 1000)
+
+
+def _ms_to_date(ms) -> str | None:
+    if not isinstance(ms, (int, float)):
+        return None
+    return datetime.fromtimestamp(ms / 1000, tz=CN_TZ).strftime("%Y-%m-%d")
