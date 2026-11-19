@@ -1,7 +1,8 @@
 import fakeredis
 from fastapi.testclient import TestClient
 from app.main import create_app
-from app.services.backtest_v2 import compute_backtest_v2, _day_ms
+from app.storage.duckdb_archive import DuckDBArchive
+from app.services.backtest_v2 import compute_backtest_v2, compute_backtest_v2_local, _day_ms
 from app.storage.redis_cache import RedisCache
 
 MAIN_CODE = "600001.SH"
@@ -178,3 +179,57 @@ def test_backtest_v2_route_caches():
     resp2 = client.get("/api/radar/backtest-v2?days=2")
     assert resp2.status_code == 200
     assert resp2.json() == body
+
+
+def _build_local_archive():
+    db = DuckDBArchive(":memory:")
+    db.replace_limit_up("2026-11-10", [
+        {"date": "2026-11-10", "thscode": MAIN_CODE, "name": "主线票",
+         "limit_up_time": "09:30", "reason": "AI", "continue_day_cnt": 3, "seal_money": 1e8},
+        {"date": "2026-11-10", "thscode": "600003.SH", "name": "填充1",
+         "limit_up_time": "09:31", "reason": "AI", "continue_day_cnt": 2, "seal_money": 1e8},
+        {"date": "2026-11-10", "thscode": "600004.SH", "name": "填充2",
+         "limit_up_time": "09:32", "reason": "机器人", "continue_day_cnt": 1, "seal_money": 1e8},
+        {"date": "2026-11-10", "thscode": "600005.SH", "name": "填充3",
+         "limit_up_time": "09:33", "reason": "算力", "continue_day_cnt": 1, "seal_money": 1e8},
+        {"date": "2026-11-10", "thscode": NOISE_CODE, "name": "杂毛票",
+         "limit_up_time": "09:34", "reason": "白酒", "continue_day_cnt": 1, "seal_money": 1e8},
+    ])
+    db.upsert_daily_bars([
+        {"date": "2026-11-10", "thscode": MAIN_CODE, "open_price": 9.8, "high_price": 10.0, "low_price": 9.7, "close_price": 10.0},
+        {"date": "2026-11-11", "thscode": MAIN_CODE, "open_price": 10.3, "high_price": 10.6, "low_price": 10.2, "close_price": 10.5},
+        {"date": "2026-11-10", "thscode": NOISE_CODE, "open_price": 19.0, "high_price": 20.0, "low_price": 18.9, "close_price": 20.0},
+        {"date": "2026-11-11", "thscode": NOISE_CODE, "open_price": 19.6, "high_price": 19.8, "low_price": 18.9, "close_price": 19.0},
+    ])
+    # 两个交易日都要入 daily_stats，才能形成 (D, D1) 对
+    db.upsert_daily_stats({"date": "2026-11-10", "seal_rate": 0.5, "limit_up_count": 5, "open_count": 1})
+    db.upsert_daily_stats({"date": "2026-11-11", "seal_rate": 0.8, "limit_up_count": 5, "open_count": 1})
+    return db
+
+
+def test_compute_backtest_v2_local_groups():
+    result = compute_backtest_v2_local(_build_local_archive(), FLOAT_CAP, days=30)
+
+    mainline = result["mainline"]
+    assert mainline["sample_count"] == 1
+    assert abs(mainline["avg_open_return"] - 0.03) < 1e-9
+    assert abs(mainline["avg_close_return"] - 0.05) < 1e-9
+    assert mainline["gap_down_ratio"] == 0.0
+    assert mainline["down_ratio"] == 0.0
+
+    noise = result["noise"]
+    assert noise["sample_count"] == 1
+    assert abs(noise["avg_open_return"] - (-0.02)) < 1e-9
+    assert abs(noise["avg_close_return"] - (-0.05)) < 1e-9
+    assert noise["gap_down_ratio"] == 1.0
+    assert noise["down_ratio"] == 1.0
+
+
+def test_compute_backtest_v2_local_by_seal():
+    result = compute_backtest_v2_local(_build_local_archive(), FLOAT_CAP, days=30)
+    by_seal = result["by_seal"]
+    strong = next(s for s in by_seal if s["label"] == "强市")
+    assert strong["days"] == 1
+    assert strong["mainline"]["sample_count"] == 1
+    assert abs(strong["mainline"]["avg_close_return"] - 0.05) < 1e-9
+    assert strong["noise"]["down_ratio"] == 1.0

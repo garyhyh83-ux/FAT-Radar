@@ -224,3 +224,76 @@ async def compute_backtest_v2(client, float_cap: dict, days: int) -> dict:
              "mainline": _agg(weak_mainline), "noise": _agg(weak_noise)},
         ],
     }
+
+
+def _accumulate(bars: dict, d: str, d1: str, codes: list[str], accs: list[dict]) -> None:
+    for code in codes:
+        b_d = bars.get((d, code))
+        b_d1 = bars.get((d1, code))
+        if not b_d or not b_d1:
+            continue
+        _record_return(accs, b_d["close"], b_d1["open"], b_d1["close"])
+
+
+def compute_backtest_v2_local(archive, float_cap: dict, days: int) -> dict:
+    """从 DuckDB 归档本地重算「主线前排 vs 杂毛首板」次日收益。
+
+    交易日历取自 daily_stats（归档每天都有），样本价格取自 daily_bars，
+    无需任何实时 API 调用。
+    """
+    dates = sorted(archive.stat_dates(days))
+    seal_map = archive.seal_map()
+
+    mainline = _new_acc()
+    noise = _new_acc()
+    strong_mainline = _new_acc()
+    strong_noise = _new_acc()
+    weak_mainline = _new_acc()
+    weak_noise = _new_acc()
+    strong_days: set[str] = set()
+    weak_days: set[str] = set()
+
+    for idx in range(len(dates) - 1):
+        d = dates[idx]
+        d1 = dates[idx + 1]
+        pool = [PoolRow(thscode=r["thscode"], limit_up_reason=r["reason"],
+                        continue_day_cnt=r["continue_day_cnt"])
+                for r in archive.pool_rows(d)]
+        if not pool:
+            continue
+        main_codes, noise_codes = _group_pool(pool, float_cap)
+
+        seal = seal_map.get(d1)
+        if seal is not None and seal >= SEAL_STRONG:
+            seg = "strong"
+            strong_days.add(d1)
+        elif seal is not None and seal >= 0:
+            seg = "weak"
+            weak_days.add(d1)
+        else:
+            seg = None
+
+        bars = archive.bars_map([d, d1])
+        main_accs = [mainline]
+        noise_accs = [noise]
+        if seg == "strong":
+            main_accs.append(strong_mainline)
+            noise_accs.append(strong_noise)
+        elif seg == "weak":
+            main_accs.append(weak_mainline)
+            noise_accs.append(weak_noise)
+
+        _accumulate(bars, d, d1, main_codes, main_accs)
+        _accumulate(bars, d, d1, noise_codes, noise_accs)
+
+    return {
+        "days": days,
+        "mainline": _agg(mainline),
+        "noise": _agg(noise),
+        "by_seal": [
+            {"label": "强市", "seal_ge": SEAL_STRONG, "days": len(strong_days),
+             "mainline": _agg(strong_mainline), "noise": _agg(strong_noise)},
+            {"label": "弱市", "seal_lt": SEAL_STRONG, "days": len(weak_days),
+             "mainline": _agg(weak_mainline), "noise": _agg(weak_noise)},
+        ],
+    }
