@@ -405,7 +405,7 @@ class MarketJobs:
             for code, cs in stock_concepts.items()
         }
 
-        top_concepts = sorted(concept_count.items(), key=lambda kv: -kv[1])[: self._cfg.main_sector_top_n]
+        top_concepts = sorted(concept_count.items(), key=lambda kv: (-kv[1], kv[0]))[: self._cfg.main_sector_top_n]
 
         # 主线：涨停家数最多且有梯队（含 2 板及以上连板）的第一个；其余支线
         mainline_thscode = None
@@ -452,7 +452,7 @@ class MarketJobs:
             for cth in (stock_concepts.get(code) or set()):
                 down_concept_count[cth] = down_concept_count.get(cth, 0) + 1
         negative_sectors = []
-        for cth, cnt in sorted(down_concept_count.items(), key=lambda kv: -kv[1])[:3]:
+        for cth, cnt in sorted(down_concept_count.items(), key=lambda kv: (-kv[1], kv[0]))[:3]:
             negative_sectors.append({
                 "name": concept_name.get(cth, cth),
                 "index_code": cth,
