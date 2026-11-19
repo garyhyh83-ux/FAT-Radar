@@ -20,3 +20,6 @@ data/
 # IDE
 .vscode/
 .idea/
+
+# 外部文档（大文件，不入库）
+llms-full.txt
