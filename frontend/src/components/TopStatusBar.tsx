@@ -8,6 +8,15 @@ function tempColor(t: number): string {
   return '#38BDF8'
 }
 
+const PHASE_LABELS: Record<string, string> = {
+  auction: '集合竞价',
+  intraday: '盘中交易',
+  lunch: '午间休市',
+  premarket: '盘前',
+  afterhours: '盘后复盘',
+  closed: '休市',
+}
+
 export default function TopStatusBar() {
   const stats = useRadarStore((s) => s.snapshot?.stats)
   const phase = useRadarStore((s) => s.snapshot?.phase)
@@ -87,7 +96,7 @@ export default function TopStatusBar() {
         </div>
       )}
       <div className="text-xs text-gray">{dateText}</div>
-      <div className="text-xs text-gray">阶段：{phase}</div>
+      <div className="text-xs text-gray">交易时段：{phase ? PHASE_LABELS[phase] ?? phase : '--'}</div>
     </div>
   )
 }

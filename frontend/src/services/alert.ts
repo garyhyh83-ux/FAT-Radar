@@ -15,7 +15,7 @@ export function initAlerts() {
   if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission()
 }
 
-const important = new Set(['NEW_LIMIT_UP', 'RE_SEAL', 'SEAL_DROP_50PCT', 'RANK_CHANGE'])
+const important = new Set(['NEW_LIMIT_UP', 'RE_SEAL', 'SEAL_DROP_50PCT'])
 
 export function alertText(e: FlashEvent, name?: string): string {
   const label = e.name || name || e.code
@@ -26,8 +26,6 @@ export function alertText(e: FlashEvent, name?: string): string {
       return `封单骤降 ${label}`
     case 'RE_SEAL':
       return `回封 ${label}`
-    case 'RANK_CHANGE':
-      return `人气飙升 ${label} ↑${e.rank_change}名`
     default:
       return `${label} ${e.event}`
   }
