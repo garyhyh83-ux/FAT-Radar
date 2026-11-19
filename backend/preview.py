@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 import fakeredis
 from fastapi import FastAPI
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from app.core.config import get_settings
+from app.core.config import get_settings, detect_phase, now_cn
 from app.core.ws_manager import ConnectionManager
 from app.clients.ths_client import ThsClient
 from app.storage.redis_cache import RedisCache
@@ -48,7 +48,9 @@ async def _populate(client: ThsClient, cache: RedisCache, settings) -> None:
         if isinstance(ladder, dict):
             date_list = (ladder.get("window") or {}).get("date_list", []) or []
             if date_list:
-                latest_ms = _day_ms(date_list[0])
+                # 盘前当天数据未生成，用上一个交易日（date_list[1]）
+                idx = 1 if detect_phase(now_cn()) == "premarket" and len(date_list) > 1 else 0
+                latest_ms = _day_ms(date_list[idx])
     except Exception:
         pass
     print("[preview] 拉取涨停/炸板池（最近交易日）...", flush=True)

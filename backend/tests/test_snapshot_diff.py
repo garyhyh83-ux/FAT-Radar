@@ -15,14 +15,14 @@ def test_new_limit_up_detected():
     prev = {"000001.SZ": _item("000001.SZ", 1e8)}
     cur = {"000001.SZ": _item("000001.SZ", 1e8), "000002.SZ": _item("000002.SZ", 2e8)}
     events = diff_limit_up_pool(prev, cur, seal_drop_pct=50.0)
-    assert events == [{"code": "000002.SZ", "event": "NEW_LIMIT_UP", "seal_money": 2e8, "reason": "x"}]
+    assert events == [{"code": "000002.SZ", "name": "x", "event": "NEW_LIMIT_UP", "seal_money": 2e8, "reason": "x"}]
 
 
 def test_seal_drop_detected():
     prev = {"000001.SZ": _item("000001.SZ", 1e8)}
     cur = {"000001.SZ": _item("000001.SZ", 4e7)}  # 跌 60%
     events = diff_limit_up_pool(prev, cur, seal_drop_pct=50.0)
-    assert events == [{"code": "000001.SZ", "event": "SEAL_DROP_50PCT", "seal_money": 4e7}]
+    assert events == [{"code": "000001.SZ", "name": "x", "event": "SEAL_DROP_50PCT", "seal_money": 4e7}]
 
 
 def test_no_event_for_small_drop():

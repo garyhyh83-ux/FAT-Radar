@@ -8,7 +8,10 @@ const flashClass: Record<string, string> = {
   red: 'animate-pulse-red',
 }
 
-export default function FlashRow({ code, name, className = '', children }: { code: string; name?: string; className?: string; children: ReactNode }) {
+export default function FlashRow({ code, name, className = '', children }: {
+  code: string; name?: string; className?: string;
+  children: ReactNode;
+}) {
   const flash = useRadarStore((s) => s.flashMap[code])
   const clearFlash = useRadarStore((s) => s.clearFlash)
   const setLensTarget = useRadarStore((s) => s.setLensTarget)
@@ -21,5 +24,12 @@ export default function FlashRow({ code, name, className = '', children }: { cod
   }, [flash, code, clearFlash])
 
   const cls = [className, flash ? flashClass[flash] : ''].filter(Boolean).join(' ')
-  return <tr onClick={() => setLensTarget(code, name ?? null)} className={`${cls} cursor-pointer hover:bg-white/5`}>{children}</tr>
+  return (
+    <tr
+      onClick={() => setLensTarget(code, name ?? null)}
+      className={`${cls} cursor-pointer hover:bg-white/5`}
+    >
+      {children}
+    </tr>
+  )
 }

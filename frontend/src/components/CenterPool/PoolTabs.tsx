@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import LimitUpTable from './LimitUpTable'
 import AuctionTable from './AuctionTable'
 import FirstBoardTable from './FirstBoardTable'
 import OneToTwoTable from './OneToTwoTable'
@@ -9,6 +10,7 @@ import DragonTigerChart from '../LeftPanel/DragonTigerChart'
 import { useRadarStore } from '../../store/useRadarStore'
 
 const tabs = [
+  { key: 'limitup', label: '涨停股', C: LimitUpTable },
   { key: 'auction', label: '09:25 竞价抢筹', C: AuctionTable },
   { key: 'first', label: '首板挖掘', C: FirstBoardTable },
   { key: 'onetwo', label: '一进二晋级', C: OneToTwoTable },
@@ -19,7 +21,7 @@ const tabs = [
 ]
 
 export default function PoolTabs() {
-  const [active, setActive] = useState('first')
+  const [active, setActive] = useState('limitup')
   const selectedSector = useRadarStore((s) => s.selectedSector)
   const setSelectedSector = useRadarStore((s) => s.setSelectedSector)
   const C = tabs.find((t) => t.key === active)!.C

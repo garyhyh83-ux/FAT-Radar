@@ -36,7 +36,8 @@ export default function PoolTable<T extends { thscode: string }>({
           </tr>
         ) : (
           table.getRowModel().rows.map((row) => (
-            <FlashRow key={row.original.thscode} code={row.original.thscode} name={(row.original as any)?.name} className={rowClassName?.(row.original)}>
+            <FlashRow key={row.original.thscode} code={row.original.thscode} name={(row.original as any)?.name}
+              className={rowClassName?.(row.original)}>
               {row.getVisibleCells().map((cell) => (
                 <td key={cell.id} className="px-2 py-1 border-t border-panel">
                   {flexRender(cell.column.columnDef.cell, cell.getContext())}

@@ -1,9 +1,11 @@
 from __future__ import annotations
 from contextlib import asynccontextmanager
+from datetime import datetime
+from zoneinfo import ZoneInfo
 import redis as redis_lib
 from fastapi import FastAPI
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from app.core.config import get_settings
+from app.core.config import get_settings, detect_phase, now_cn
 from app.core.ws_manager import ConnectionManager
 from app.clients.ths_client import ThsClient
 from app.api.routes_market import router as market_router
@@ -13,6 +15,26 @@ from app.api.ws_endpoint import router as ws_router
 from app.storage.redis_cache import RedisCache
 from app.schedulers.market_jobs import MarketJobs
 
+_CN_TZ = ZoneInfo("Asia/Shanghai")
+
+
+def _day_ms(d: str) -> int:
+    return int(datetime.strptime(d, "%Y-%m-%d").replace(tzinfo=_CN_TZ).timestamp() * 1000)
+
+
+async def _latest_trading_day_ms(client: ThsClient) -> int | None:
+    """最近交易日：盘前当天数据未生成时取上一交易日。"""
+    try:
+        ladder = await client.get("/api/a-share/special-data/limit-up-ladder")
+        if isinstance(ladder, dict):
+            date_list = (ladder.get("window") or {}).get("date_list", []) or []
+            if date_list:
+                idx = 1 if detect_phase(now_cn()) == "premarket" and len(date_list) > 1 else 0
+                return _day_ms(date_list[idx])
+    except Exception:
+        pass
+    return None
+
 
 def create_app(cache: RedisCache | None = None, start_scheduler: bool = False) -> FastAPI:
     settings = get_settings()
@@ -21,9 +43,19 @@ def create_app(cache: RedisCache | None = None, start_scheduler: bool = False) -
     async def lifespan(app: FastAPI):
         try:
             if start_scheduler:
-                scheduler = AsyncIOScheduler(timezone="Asia/Shanghai")
                 jobs = MarketJobs(client=app.state.ths, cache=app.state.cache,
                                   ws=app.state.ws_manager, cfg=settings)
+                # 冷启动：盘后/盘前先拉一遍最近交易日数据，避免空数据
+                try:
+                    await jobs.daily_dict_load()
+                    await jobs.build_full_float_cap()
+                    latest_ms = await _latest_trading_day_ms(app.state.ths)
+                    await jobs.poll_limit_up_pool(date_ms=latest_ms)
+                    await jobs.poll_break_pool(date_ms=latest_ms)
+                    await jobs.poll_mid_freq()
+                except Exception as e:
+                    print(f"[main] 冷启动填充失败: {e}", flush=True)
+                scheduler = AsyncIOScheduler(timezone="Asia/Shanghai")
                 scheduler.add_job(jobs.tick_high, "interval", seconds=settings.high_freq_seconds)
                 scheduler.add_job(jobs.tick_mid, "interval", seconds=settings.mid_freq_seconds)
                 scheduler.add_job(jobs.daily_dict_load, "cron", hour=9, minute=0)

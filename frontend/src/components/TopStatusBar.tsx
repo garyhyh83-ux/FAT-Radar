@@ -13,6 +13,7 @@ export default function TopStatusBar() {
   const phase = useRadarStore((s) => s.snapshot?.phase)
   const indexes = useRadarStore((s) => s.snapshot?.market_indexes) ?? []
   const mt = useRadarStore((s) => s.snapshot?.market_turnover)
+  const lastAlert = useRadarStore((s) => s.lastAlert)
   const now = new Date()
   const dateText = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 星期${'日一二三四五六'[now.getDay()]}`
   if (!stats) return <div className="h-12 flex items-center px-4 text-sm text-gray">{dateText}</div>
@@ -20,24 +21,34 @@ export default function TopStatusBar() {
   const diff = mt && mt.total != null && mt.prev_total != null ? mt.total - mt.prev_total : null
 
   return (
-    <div className={`h-12 flex items-center gap-5 px-4 bg-panel rounded border border-panel ${stats.seal_rate > 0.7 ? 'animate-flow-glow' : ''}`}>
+    <div className="h-12 flex items-center gap-5 px-4 bg-panel rounded border border-panel animate-flow-glow">
       <div className="flex items-center gap-2 pr-3 border-r border-panel">
-        <svg viewBox="0 0 24 24" className="w-5 h-5 text-red" fill="none" stroke="currentColor" strokeWidth="1.5">
-          <circle cx="12" cy="12" r="9" />
-          <circle cx="12" cy="12" r="4.5" />
-          <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />
-          <path d="M12 12 L19 5" />
-        </svg>
-        <span className="font-bold text-red text-sm tracking-wide">FAT-Radar</span>
+        <span className="flex items-center gap-2 rounded-md px-2 py-0.5 animate-flow-glow">
+          <svg viewBox="0 0 24 24" className="w-5 h-5 text-red" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <circle cx="12" cy="12" r="9" />
+            <circle cx="12" cy="12" r="4.5" />
+            <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />
+            <path d="M12 12 L19 5" />
+          </svg>
+          <span className="font-bold text-red text-sm tracking-wide">FAT-Radar</span>
+        </span>
       </div>
-      {indexes.map((it) => (
-        <div key={it.thscode} className="flex items-baseline gap-1">
-          <span className="text-gray text-xs">{it.name}</span>
-          <span className={`tabular text-sm ${pctColor(it.price_change_ratio_pct)}`}>
-            {it.price_change_ratio_pct > 0 ? '+' : ''}{it.price_change_ratio_pct.toFixed(2)}%
-          </span>
-        </div>
-      ))}
+      {indexes.map((it) => {
+        const pct = it.price_change_ratio_pct
+        const up = pct != null && pct > 0
+        const down = pct != null && pct < 0
+        return (
+          <div key={it.thscode} className="flex items-baseline gap-1">
+            <span className="text-gray text-xs">{it.name}</span>
+            <span className={`text-[10px] leading-none ${up ? 'text-red' : down ? 'text-green' : 'text-gray'}`}>
+              {up ? '▲' : down ? '▼' : '·'}
+            </span>
+            <span className={`tabular text-sm ${pct != null ? pctColor(pct) : 'text-gray'}`}>
+              {pct != null ? `${up ? '+' : ''}${pct.toFixed(2)}%` : '--'}
+            </span>
+          </div>
+        )
+      })}
       {mt && mt.total > 0 && (
         <div className="flex items-baseline gap-1.5 border-l border-panel pl-3">
           <span className="text-gray text-xs">两市</span>
@@ -48,20 +59,33 @@ export default function TopStatusBar() {
         </div>
       )}
       {stats.temperature != null && (
-        <div className="flex items-center gap-1.5">
-          <span className="text-gray text-xs">热度</span>
-          <div className="flex items-center">
-            <div className="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0" style={{ borderColor: tempColor(stats.temperature) }}>
-              <div className="w-2 h-2 rounded-full" style={{ background: tempColor(stats.temperature) }} />
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            <span className="text-gray text-xs">热度</span>
+            <div className="flex items-center">
+              <div className="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0" style={{ borderColor: tempColor(stats.temperature) }}>
+                <div className="w-2 h-2 rounded-full" style={{ background: tempColor(stats.temperature) }} />
+              </div>
+              <div className="h-2 w-24 bg-panel rounded-full overflow-hidden -ml-1">
+                <div className="h-full rounded-full" style={{ width: `${stats.temperature}%`, background: tempColor(stats.temperature) }} />
+              </div>
             </div>
-            <div className="h-2 w-24 bg-panel rounded-full overflow-hidden -ml-1">
-              <div className="h-full rounded-full" style={{ width: `${stats.temperature}%`, background: tempColor(stats.temperature) }} />
-            </div>
+            <span className="tabular text-xs font-bold" style={{ color: tempColor(stats.temperature) }}>{stats.temperature.toFixed(0)}°</span>
           </div>
-          <span className="tabular text-xs font-bold" style={{ color: tempColor(stats.temperature) }}>{stats.temperature.toFixed(0)}°</span>
+          {stats.seal_rate != null && stats.seal_rate < 0.55 && (
+            <span className="bg-amber/20 border border-amber text-amber px-2 py-0.5 rounded text-xs animate-breath">
+              ⚠ 分歧/退潮预警：封板率 {(stats.seal_rate * 100).toFixed(1)}%，炸板 {stats.open_stock_count ?? 0} 家
+            </span>
+          )}
         </div>
       )}
       <div className="flex-1" />
+      {lastAlert && (
+        <div className="flex items-center gap-1.5 text-xs text-amber min-w-0">
+          <span className="w-2 h-2 rounded-full bg-red animate-breath shrink-0" />
+          <span className="truncate max-w-[220px]">{lastAlert.text}</span>
+        </div>
+      )}
       <div className="text-xs text-gray">{dateText}</div>
       <div className="text-xs text-gray">阶段：{phase}</div>
     </div>

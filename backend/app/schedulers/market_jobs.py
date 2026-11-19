@@ -46,6 +46,11 @@ class MarketJobs:
             page += 1
         cur = {it["thscode"]: it for it in all_items if not it.get("is_st")}
         prev = self._cache.get_snapshot("limit_up_pool") or {}
+        # 保留上次 _compute_strategy 回填的题材，避免 tick_high 每 4s 覆盖丢失主线标注
+        for code, item in cur.items():
+            prev_concepts = (prev.get(code) or {}).get("concepts")
+            if prev_concepts:
+                item["concepts"] = prev_concepts
         prev_models = {k: _as_model(v) for k, v in prev.items()}
         cur_models = {k: _as_model(v) for k, v in cur.items()}
 
@@ -54,6 +59,7 @@ class MarketJobs:
         for ev in re_sealed:
             if ev["code"] in cur:
                 cur[ev["code"]]["resealed"] = True
+                ev["name"] = cur[ev["code"]].get("name")
         events = diff_limit_up_pool(prev_models, cur_models, self._cfg.seal_drop_pct) + re_sealed
         self._cache.set_snapshot("limit_up_pool", cur)
         if events:
@@ -68,11 +74,18 @@ class MarketJobs:
             return
         items = [it for it in (data.get("item", []) or []) if not _is_st_name(it.get("name", ""))]
         up_pool = self._cache.get_snapshot("limit_up_pool") or {}
+        prev_break = self._cache.get_snapshot("break_pool") or {}
         enriched: dict = {}
         for it in items:
             code = it.get("thscode")
             if code and code in up_pool:
                 it["limit_up_reason"] = up_pool[code].get("limit_up_reason")
+            # 保留题材（由 _compute_strategy 回填）
+            prev_concepts = (prev_break.get(code) or {}).get("concepts")
+            if not prev_concepts and code in up_pool:
+                prev_concepts = up_pool[code].get("concepts")
+            if prev_concepts:
+                it["concepts"] = prev_concepts
             enriched[code] = it
         self._cache.set_snapshot("break_pool", enriched)
 
@@ -181,7 +194,7 @@ class MarketJobs:
                     it["price_change_ratio_pct"] = pct_by_code.get(it.get("thscode"))
             self._cache.set_json("skyrocket", items)
             rank_events = [
-                {"code": it["thscode"], "event": "RANK_CHANGE", "rank_change": it["rank_change"]}
+                {"code": it["thscode"], "name": it.get("name"), "event": "RANK_CHANGE", "rank_change": it["rank_change"]}
                 for it in items
                 if isinstance(it.get("rank_change"), (int, float))
                 and not isinstance(it.get("rank_change"), bool)
@@ -196,6 +209,38 @@ class MarketJobs:
         await self.poll_dragon_tiger()
         await self.poll_news_flash()
         await self.poll_market_indexes()
+        await self.poll_hot_rank()
+
+    async def poll_hot_rank(self) -> None:
+        hot = await self._fetch("/api/a-share/special-data/hot-stock-list")
+        if not isinstance(hot, dict):
+            return
+        items = []
+        codes = []
+        for it in (hot.get("item", []) or [])[:30]:
+            code = it.get("thscode")
+            if not code:
+                continue
+            codes.append(code)
+            items.append({
+                "thscode": code,
+                "name": it.get("name"),
+                "rank": it.get("rank"),
+                "heat": it.get("heat"),
+                "rank_change": it.get("rank_change"),
+            })
+        # 补涨幅（人气榜展示名称 + 涨幅）
+        if codes:
+            snap = await self._fetch("/api/a-share/prices/snapshot",
+                                     params={"thscodes": ",".join(codes)})
+            if isinstance(snap, dict):
+                pct_by_code = {
+                    it["thscode"]: it.get("price_change_ratio_pct")
+                    for it in (snap.get("item", []) or [])
+                }
+                for it in items:
+                    it["price_change_ratio_pct"] = pct_by_code.get(it["thscode"])
+        self._cache.set_json("hot_rank", items)
 
     async def poll_dragon_tiger(self) -> None:
         data1 = await self._fetch("/api/a-share/special-data/dragon-tiger-list",
@@ -319,12 +364,13 @@ class MarketJobs:
         # 主线题材：精确概念指数映射（批量 ths-index-list-by-stock）
         codes = [it.thscode for it in items]
         board_by_code = {it.thscode: it.continue_day_cnt for it in items}
-        concept_count: dict[str, int] = {}
+        # 跌停池也一并取题材（用于各题材跌停数统计），但不参与主线计数
+        down_pool = self._cache.get_snapshot("limit_down_pool") or {}
+        all_codes = list(dict.fromkeys(codes + list(down_pool.keys())))
         concept_name: dict[str, str] = {}
-        concept_max_board: dict[str, int] = {}
         stock_concepts: dict[str, set[str]] = {}
-        for i in range(0, len(codes), 100):
-            batch = codes[i:i + 100]
+        for i in range(0, len(all_codes), 100):
+            batch = all_codes[i:i + 100]
             data = await self._fetch(
                 "/api/a-share-index/constituents/ths-index-list-by-stock",
                 params={"thscode": ",".join(batch), "type": "cn_concept"},
@@ -341,10 +387,16 @@ class MarketJobs:
                         cth = x["thscode"]
                         if is_noise_concept(x.get("name", "")):
                             continue
-                        concept_count[cth] = concept_count.get(cth, 0) + 1
                         concept_name[cth] = x.get("name", cth)
-                        concept_max_board[cth] = max(concept_max_board.get(cth, 0), board_by_code.get(code, 1))
                         stock_concepts.setdefault(code, set()).add(cth)
+
+        # 仅统计涨停股的题材（跌停股不参与主线题材计数）
+        concept_count: dict[str, int] = {}
+        concept_max_board: dict[str, int] = {}
+        for code in codes:
+            for cth in (stock_concepts.get(code) or set()):
+                concept_count[cth] = concept_count.get(cth, 0) + 1
+                concept_max_board[cth] = max(concept_max_board.get(cth, 0), board_by_code.get(code, 1))
 
         # 个股 -> 概念名列表（供前端下钻过滤）
         stock_concept_names: dict[str, list[str]] = {
@@ -391,6 +443,31 @@ class MarketJobs:
                     if s.get("index_code") in pct_by_code:
                         s["index_pct"] = pct_by_code[s["index_code"]]
         self._cache.set_json("main_sectors", sectors)
+
+        # 负反馈题材：跌停家数最多的前 3 个概念（退潮避雷）
+        down_snap = self._cache.get_snapshot("limit_down_pool") or {}
+        down_concept_count: dict[str, int] = {}
+        for code in down_snap.keys():
+            for cth in (stock_concepts.get(code) or set()):
+                down_concept_count[cth] = down_concept_count.get(cth, 0) + 1
+        negative_sectors = []
+        for cth, cnt in sorted(down_concept_count.items(), key=lambda kv: -kv[1])[:3]:
+            negative_sectors.append({
+                "name": concept_name.get(cth, cth),
+                "index_code": cth,
+                "index_pct": None,
+                "down_count": cnt,
+            })
+        neg_code_list = [s["index_code"] for s in negative_sectors if s.get("index_code")]
+        if neg_code_list:
+            neg_idx = await self._fetch("/api/a-share-index/prices/snapshot",
+                                        params={"thscodes": ",".join(neg_code_list)})
+            if isinstance(neg_idx, dict):
+                pct_by_code = {it["thscode"]: it.get("price_change_ratio_pct") for it in (neg_idx.get("item", []) or [])}
+                for s in negative_sectors:
+                    if s.get("index_code") in pct_by_code:
+                        s["index_pct"] = pct_by_code[s["index_code"]]
+        self._cache.set_json("negative_sectors", negative_sectors)
 
         # 主线题材内涨幅 > 5% 的强势股
         mainline_surge = []
@@ -447,7 +524,7 @@ class MarketJobs:
         signals.sort(key=lambda s: -s["score"])
         self._cache.set_json("first_board_signals", signals)
 
-        # 给涨停池/炸板池回填概念名（供下钻过滤）
+        # 给涨停池/炸板池/跌停池回填概念名（供下钻过滤 + 各题材跌停数统计）
         pool_snap = self._cache.get_snapshot("limit_up_pool") or {}
         for code, item in pool_snap.items():
             item["concepts"] = stock_concept_names.get(code, [])
@@ -456,6 +533,10 @@ class MarketJobs:
         for code, item in break_snap.items():
             item["concepts"] = stock_concept_names.get(code, [])
         self._cache.set_snapshot("break_pool", break_snap)
+        down_snap = self._cache.get_snapshot("limit_down_pool") or {}
+        for code, item in down_snap.items():
+            item["concepts"] = stock_concept_names.get(code, [])
+        self._cache.set_snapshot("limit_down_pool", down_snap)
 
         # 一进二汇总（晋级 + 掉队 + 晋级率）
         yesterday_first = set(self._cache.get_json("candidates") or [])

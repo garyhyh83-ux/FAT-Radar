@@ -73,3 +73,34 @@ body {
 }
 .animate-fade-in { animation: fade-in 0.2s ease-out forwards; }
 .animate-pop-in { animation: pop-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+
+/* 主线股名称红色霓虹呼吸 */
+@keyframes mainline-name {
+  0%, 100% {
+    color: rgb(255, 84, 108);
+    text-shadow: 0 0 1px rgba(255, 59, 92, 0.25);
+  }
+  50% {
+    color: rgb(255, 200, 208);
+    text-shadow:
+      0 0 6px rgba(255, 59, 92, 1),
+      0 0 16px rgba(255, 59, 92, 0.9),
+      0 0 30px rgba(255, 59, 92, 0.6);
+  }
+}
+.mainline-name {
+  animation: mainline-name 1.8s ease-in-out infinite;
+}
+
+/* 负反馈题材首名绿色霓虹呼吸 */
+@keyframes negative-glow {
+  0%, 100% {
+    box-shadow: 0 0 4px rgba(0, 208, 132, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 16px rgba(0, 208, 132, 0.9);
+  }
+}
+.negative-glow {
+  animation: negative-glow 1.8s ease-in-out infinite;
+}

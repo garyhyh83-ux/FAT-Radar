@@ -2,23 +2,24 @@ import { useEffect } from 'react'
 import { fetchSnapshot } from './services/api'
 import { connectRadarSocket } from './services/socket'
 import { initAlerts, alertOnEvents } from './services/alert'
-import { demoAnimate } from './services/demo'
 import { useRadarStore } from './store/useRadarStore'
 import TopStatusBar from './components/TopStatusBar'
-import RetreatBanner from './components/RetreatBanner'
 import SectorPanel from './components/LeftPanel/SectorPanel'
 import SentimentCycle from './components/SentimentCycle'
 import MainlineSurge from './components/LeftPanel/MainlineSurge'
 import SkyrocketList from './components/LeftPanel/SkyrocketList'
+import NegativeSectors from './components/LeftPanel/NegativeSectors'
 import NewsFlash from './components/LeftPanel/NewsFlash'
 import PoolTabs from './components/CenterPool/PoolTabs'
 import LadderTree from './components/RightInspector/LadderTree'
 import StockLens from './components/RightInspector/StockLens'
+import AlertToast from './components/AlertToast'
 
 export default function App() {
   const setSnapshot = useRadarStore((s) => s.setSnapshot)
   const applyEvents = useRadarStore((s) => s.applyEvents)
   const applyStats = useRadarStore((s) => s.applyStats)
+  const setLastAlert = useRadarStore((s) => s.setLastAlert)
 
   useEffect(() => {
     initAlerts()
@@ -28,9 +29,18 @@ export default function App() {
     fetchSnapshot().then(setSnapshot).catch(() => {})
     return connectRadarSocket((events) => {
       applyEvents(events)
-      alertOnEvents(events)
+      // 事件里只有 thscode，从快照里查股票名称用于提示
+      const snap = useRadarStore.getState().snapshot
+      const nameByCode = new Map<string, string>()
+      for (const it of snap?.limit_up_pool ?? []) nameByCode.set(it.thscode, it.name)
+      for (const it of snap?.break_pool ?? []) nameByCode.set(it.thscode, it.name)
+      for (const it of snap?.limit_down_pool ?? []) nameByCode.set(it.thscode, it.name)
+      for (const it of snap?.skyrocket ?? []) nameByCode.set(it.thscode, it.name)
+      for (const it of snap?.hot_rank ?? []) nameByCode.set(it.thscode, it.name)
+      const texts = alertOnEvents(events, (code) => nameByCode.get(code))
+      if (texts.length > 0) setLastAlert({ text: texts[texts.length - 1], ts: Date.now() })
     }, applyStats)
-  }, [setSnapshot, applyEvents, applyStats])
+  }, [setSnapshot, applyEvents, applyStats, setLastAlert])
 
   // 每 3 秒自动重拉快照，让表格数据随盘中轮询自动刷新
   useEffect(() => {
@@ -41,22 +51,19 @@ export default function App() {
   }, [setSnapshot])
 
   return (
-    <div className="min-h-screen bg-bg grid grid-cols-12 gap-2 p-2 scanlines">
+    <div className="min-h-screen bg-bg grid grid-cols-12 gap-2 p-2 content-start items-start scanlines">
       <div className="col-span-12"><TopStatusBar /></div>
-      <RetreatBanner />
       <div className="col-span-3 flex flex-col gap-2">
         <div className="flex gap-2 items-stretch">
           <SentimentCycle />
           <div className="flex-1 min-w-0"><SectorPanel /></div>
         </div>
-        <div className="grid grid-cols-2 gap-2"><MainlineSurge /><SkyrocketList /></div>
+        <div className="grid grid-cols-2 gap-2"><SkyrocketList /><MainlineSurge /></div>
+        <NegativeSectors />
       </div>
       <div className="col-span-5"><PoolTabs /></div>
       <div className="col-span-4 flex flex-col gap-2"><LadderTree /><NewsFlash /></div>
-      <button onClick={demoAnimate}
-        className="fixed bottom-4 right-4 z-50 bg-panel border border-amber text-amber px-3 py-1.5 rounded text-sm hover:bg-amber/10">
-        ▶ 演示动画
-      </button>
+      <AlertToast />
       <StockLens />
     </div>
   )

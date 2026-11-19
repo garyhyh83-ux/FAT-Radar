@@ -42,7 +42,9 @@ export interface SentimentInfo {
 }
 
 export interface MainSector { name: string; limit_up_count: number; index_pct: number | null; label?: string }
+export interface NegativeSector { name: string; index_code: string | null; index_pct: number | null; down_count: number }
 export interface SkyrocketItem { thscode: string; name: string; rank: number; rank_change: number; price_change_ratio_pct?: number | null }
+export interface HotRankItem { thscode: string; name: string; rank: number; heat: string | number | null; rank_change: number; price_change_ratio_pct?: number | null }
 
 export interface FirstBoardSignal {
   thscode: string; name: string; reason: string | null;
@@ -52,7 +54,7 @@ export interface FirstBoardSignal {
   concepts?: string[];
 }
 
-export interface FlashEvent { code: string; event: string; seal_money?: number; rank_change?: number; reason?: string | null }
+export interface FlashEvent { code: string; event: string; name?: string | null; seal_money?: number; rank_change?: number; reason?: string | null }
 export interface WsFrame { type: string; events?: FlashEvent[]; stats?: Stats }
 
 export interface DragonTigerItem {
@@ -106,8 +108,8 @@ export interface OneToTwoLaggard {
 }
 
 export interface RadarSnapshot {
-  phase: string; stats: Stats; main_sectors: MainSector[];
-  skyrocket: SkyrocketItem[]; limit_up_pool: LimitUpPoolItem[];
+  phase: string; stats: Stats; main_sectors: MainSector[]; negative_sectors: NegativeSector[];
+  skyrocket: SkyrocketItem[]; hot_rank: HotRankItem[]; limit_up_pool: LimitUpPoolItem[];
   first_board_signals: FirstBoardSignal[];
   break_pool: BreakPoolItem[]; auction: AuctionItem[];
   one_to_two: { promoted: string[]; laggards: OneToTwoLaggard[]; promotion_rate: number };
@@ -129,12 +131,13 @@ export interface LimitDownPoolItem {
   last_price: number; price_change_ratio_pct: number;
   first_limit_time: string; last_limit_time: string;
   turnover_ratio_pct: number;
+  concepts?: string[];
 }
 
 export interface MarketIndexItem {
   thscode: string; ticker: string; name: string;
-  last_price: number; price_change: number; price_change_ratio_pct: number;
-  open_price: number; high_price: number; low_price: number; prev_price: number;
+  last_price: number | null; price_change: number | null; price_change_ratio_pct: number | null;
+  open_price: number | null; high_price: number | null; low_price: number | null; prev_price: number | null;
   volume: number; turnover: number;
 }
 

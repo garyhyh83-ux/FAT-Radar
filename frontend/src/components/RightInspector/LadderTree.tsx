@@ -1,9 +1,14 @@
 import { useRadarStore } from '../../store/useRadarStore'
+import { hasConcept } from '../../utils/formatters'
 import type { LimitUpPoolItem } from '../../types/market'
 
 export default function LadderTree() {
   const pool = useRadarStore((s) => s.snapshot?.limit_up_pool) ?? []
+  const mainSectors = useRadarStore((s) => s.snapshot?.main_sectors) ?? []
   const setLensTarget = useRadarStore((s) => s.setLensTarget)
+  const mainlineName = mainSectors.find((s) => s.label === '主线')?.name ?? null
+  const isMain = (it: LimitUpPoolItem) => !!mainlineName && hasConcept(it.concepts, mainlineName)
+
   const byBoard: Record<number, LimitUpPoolItem[]> = {}
   for (const it of pool) {
     if (it.continue_day_cnt >= 2) (byBoard[it.continue_day_cnt] ??= []).push(it)
@@ -16,13 +21,17 @@ export default function LadderTree() {
         <div key={n} className="mb-2">
           <div className="text-amber text-sm font-bold">{n} 板（{items.length}）</div>
           <div className="space-y-0.5">
-            {items.map((it) => (
-              <div key={it.thscode} onClick={() => setLensTarget(it.thscode, it.name)}
-                className="flex items-baseline gap-2 px-1 py-0.5 rounded cursor-pointer hover:bg-panel/70 text-xs">
-                <span className="shrink-0 text-white">{it.name}</span>
-                <span className="text-gray truncate min-w-0">{it.limit_up_reason ?? '-'}</span>
-              </div>
-            ))}
+            {items.map((it) => {
+              const main = isMain(it)
+              return (
+                <div key={it.thscode}
+                  onClick={() => setLensTarget(it.thscode, it.name)}
+                  className="flex items-baseline gap-2 px-1 py-0.5 rounded cursor-pointer hover:bg-panel/70 text-xs">
+                  <span className={`shrink-0 ${main ? 'text-red font-medium mainline-name' : 'text-white'}`}>{it.name}</span>
+                  <span className="text-gray truncate min-w-0">{it.limit_up_reason ?? '-'}</span>
+                </div>
+              )
+            })}
           </div>
         </div>
       ))}

@@ -1,7 +1,7 @@
 import { createColumnHelper } from '@tanstack/react-table'
 import { useRadarStore } from '../../store/useRadarStore'
 import PoolTable from './PoolTable'
-import { pctColor } from '../../utils/formatters'
+import { pctColor, hasConcept } from '../../utils/formatters'
 import type { LimitDownPoolItem } from '../../types/market'
 
 const col = createColumnHelper<LimitDownPoolItem>()
@@ -14,5 +14,7 @@ const columns = [
 
 export default function LimitDownTable() {
   const pool = useRadarStore((s) => s.snapshot?.limit_down_pool) ?? []
-  return <PoolTable columns={columns} data={pool} />
+  const selectedSector = useRadarStore((s) => s.selectedSector)
+  const data = selectedSector ? pool.filter((it) => hasConcept(it.concepts, selectedSector)) : pool
+  return <PoolTable columns={columns} data={data} />
 }

@@ -13,14 +13,17 @@ export default function MarketIndexPanel() {
 
   return (
     <div className="bg-panel rounded p-3 flex items-center gap-4">
-      {indexes.map((it) => (
-        <div key={it.thscode} className="flex-1">
-          <div className="text-gray text-xs">{it.name}</div>
-          <div className={`tabular text-lg ${pctColor(it.price_change_ratio_pct)}`}>
-            {it.price_change_ratio_pct > 0 ? '+' : ''}{it.price_change_ratio_pct.toFixed(2)}%
+      {indexes.map((it) => {
+        const pct = it.price_change_ratio_pct
+        return (
+          <div key={it.thscode} className="flex-1">
+            <div className="text-gray text-xs">{it.name}</div>
+            <div className={`tabular text-lg ${pctColor(pct ?? 0)}`}>
+              {pct != null ? `${pct > 0 ? '+' : ''}${pct.toFixed(2)}%` : '-'}
+            </div>
           </div>
-        </div>
-      ))}
+        )
+      })}
       {mt && mt.total > 0 && (
         <div className="flex-1 border-l border-panel pl-4">
           <div className="text-gray text-xs">两市成交额</div>

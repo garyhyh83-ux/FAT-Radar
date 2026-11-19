@@ -11,11 +11,11 @@ def diff_limit_up_pool(
     events: list[dict] = []
     for code, item in cur.items():
         if code not in prev:
-            events.append({"code": code, "event": "NEW_LIMIT_UP", "seal_money": item.seal_money, "reason": item.limit_up_reason})
+            events.append({"code": code, "name": item.name, "event": "NEW_LIMIT_UP", "seal_money": item.seal_money, "reason": item.limit_up_reason})
         else:
             prev_seal = prev[code].seal_money
             if prev_seal > 0 and item.seal_money < prev_seal * (1 - seal_drop_pct / 100.0):
-                events.append({"code": code, "event": "SEAL_DROP_50PCT", "seal_money": item.seal_money})
+                events.append({"code": code, "name": item.name, "event": "SEAL_DROP_50PCT", "seal_money": item.seal_money})
     return events
 
 
