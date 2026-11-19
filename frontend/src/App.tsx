@@ -61,8 +61,8 @@ export default function App() {
         <div className="grid grid-cols-2 gap-2"><SkyrocketList /><MainlineSurge /></div>
         <NegativeSectors />
       </div>
-      <div className="col-span-5"><PoolTabs /></div>
-      <div className="col-span-4 flex flex-col gap-2"><LadderTree /><NewsFlash /></div>
+      <div className="col-span-6"><PoolTabs /></div>
+      <div className="col-span-3 flex flex-col gap-2"><LadderTree /><NewsFlash /></div>
       <AlertToast />
       <StockLens />
     </div>
