@@ -60,20 +60,40 @@ function Cell({ group }: { group: BacktestV2Group | null | undefined }) {
 }
 
 export default function BacktestV2Cards() {
+  const [source, setSource] = useState<'api' | 'local'>('api')
   const [data, setData] = useState<BacktestV2Response | null>(null)
 
   useEffect(() => {
     let cancelled = false
-    axios.get<BacktestV2Response>('/api/radar/backtest-v2')
+    const url = source === 'api' ? '/api/radar/backtest-v2' : '/api/radar/backtest-v2/local'
+    setData(null)
+    axios.get<BacktestV2Response>(url)
       .then(({ data }) => { if (!cancelled) setData(data) })
-      .catch(() => {})
+      .catch(() => { if (!cancelled) setData(null) })
     return () => { cancelled = true }
-  }, [])
+  }, [source])
 
   const segments = data?.by_seal
+  const isEmptyLocal = source === 'local' && data != null &&
+    (data.mainline?.sample_count ?? 0) === 0 && (data.noise?.sample_count ?? 0) === 0
 
   return (
     <div>
+      <div className="flex items-center justify-between mt-2">
+        <div className="flex rounded border border-[#2A2F3A] overflow-hidden text-xs">
+          <button type="button" onClick={() => setSource('api')}
+            className={`px-3 py-1 transition-colors ${source === 'api' ? 'bg-panel text-white' : 'text-gray hover:text-white'}`}>实时 API</button>
+          <button type="button" onClick={() => setSource('local')}
+            className={`px-3 py-1 transition-colors ${source === 'local' ? 'bg-panel text-white' : 'text-gray hover:text-white'}`}>本地归档</button>
+        </div>
+      </div>
+
+      {isEmptyLocal && (
+        <div className="mt-2 rounded border border-amber/40 bg-amber/10 px-3 py-2 text-xs text-amber">
+          归档历史积累中（部署后每日 15:10 盘后自动归档）…
+        </div>
+      )}
+
       <div className="flex gap-2 mt-2">
         <Card title="主线前排连板" color={RED} group={data?.mainline ?? null} />
         <Card title="杂毛首板" color={GREEN} group={data?.noise ?? null} />
