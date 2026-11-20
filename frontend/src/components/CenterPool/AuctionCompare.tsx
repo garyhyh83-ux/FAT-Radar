@@ -28,7 +28,6 @@ const compareColumns = [
   cmp.accessor('yesterday_seal', { header: '昨日封单', cell: (c) => sealCell(c.getValue()) }),
   cmp.accessor('diff', { header: '差异', cell: (c) => signedCell(c.getValue(), true) }),
   cmp.accessor('add_amount', { header: '加单', cell: (c) => signedCell(c.getValue()) }),
-  cmp.accessor('auction_amount', { header: '竞价成交额', cell: (c) => { const v = c.getValue(); return v != null ? formatAmount(v) : '-' } }),
   cmp.accessor('limit_up_reason', { header: '昨日涨停原因', cell: (c) => c.getValue() ?? '-' }),
 ]
 

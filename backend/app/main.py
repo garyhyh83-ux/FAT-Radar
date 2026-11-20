@@ -54,6 +54,7 @@ def create_app(cache: RedisCache | None = None, archive: DuckDBArchive | None = 
                 # 冷启动：盘后/盘前先拉一遍最近交易日数据，避免空数据
                 try:
                     await jobs.daily_dict_load()
+                    await jobs.archive_auction_seal()
                     await jobs.build_full_float_cap()
                     latest_ms = await _latest_trading_day_ms(app.state.ths)
                     await jobs.poll_limit_up_pool(date_ms=latest_ms)

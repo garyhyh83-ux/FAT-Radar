@@ -136,6 +136,11 @@ class MarketJobs:
             self._cache.set_json("auction_add_baseline_key", today)
 
         # 2 板+连板：今日封单 vs 昨日封单（DuckDB）
+        compare = await self._build_auction_compare(meta, snap, baseline)
+        self._cache.set_json("auction_seal_compare", compare)
+
+    async def _build_auction_compare(self, meta: dict, snap: dict, baseline: dict) -> list[dict]:
+        """2 板+连板候选：今日封单 vs 昨日封单（DuckDB），含 9:20 后加单。"""
         prev_date = await self._get_prev_trading_date()
         prev_seal = self._archive.auction_seal_map(prev_date) if (self._archive and prev_date) else {}
         compare = []
@@ -162,7 +167,7 @@ class MarketJobs:
                 "add_amount": add_amt,
             })
         compare.sort(key=lambda x: -(x["today_seal"] or 0))
-        self._cache.set_json("auction_seal_compare", compare)
+        return compare
 
     async def build_full_float_cap(self) -> None:
         today = now_cn().strftime("%Y-%m-%d")
@@ -408,7 +413,7 @@ class MarketJobs:
         return total
 
     async def archive_auction_seal(self) -> None:
-        """9:25 竞价终态：保存候选竞价封单金额到 DuckDB。"""
+        """9:25 竞价终态：保存候选竞价封单金额到 DuckDB，并生成封单对比。"""
         if self._archive is None:
             return
         watchlist = self._cache.get_json("auction_candidates") or []
@@ -418,6 +423,7 @@ class MarketJobs:
             return
         today = now_cn().strftime("%Y-%m-%d")
         rows = []
+        snap: dict[str, dict] = {}
         for i in range(0, len(codes), 100):
             batch = codes[i:i + 100]
             data = await self._fetch("/api/a-share/auction/snapshot",
@@ -431,17 +437,27 @@ class MarketJobs:
                 unmatched = it.get("auction_unmatched") or 0
                 price = it.get("auction_price") or 0
                 pct = it.get("auction_pct") or 0
+                seal = unmatched * price if pct >= AUCTION_LIMIT_PCT else None
+                snap[code] = {
+                    "auction_pct": pct,
+                    "auction_amount": it.get("auction_amount") or 0,
+                    "seal": seal,
+                }
                 rows.append({
                     "date": today,
                     "thscode": code,
                     "name": it.get("name", code),
-                    "seal_amount": unmatched * price if pct >= AUCTION_LIMIT_PCT else None,
+                    "seal_amount": seal,
                     "auction_pct": pct,
                     "continue_day_cnt": (meta.get(code) or {}).get("continue_day_cnt", 1),
                     "limit_up_reason": (meta.get(code) or {}).get("limit_up_reason"),
                 })
         if rows:
             self._archive.upsert_auction_seal(rows)
+
+        # 盘后/重启后用 final 数据生成封单对比（今日 vs 昨日）
+        compare = await self._build_auction_compare(meta, snap, {})
+        self._cache.set_json("auction_seal_compare", compare)
 
     async def poll_news_flash(self) -> None:
         data = await self._fetch("/api/news/flash/list",
