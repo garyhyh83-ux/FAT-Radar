@@ -33,6 +33,16 @@ class DuckDBArchive:
             )
             """
         )
+        self._conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS auction_seal (
+                date VARCHAR, thscode VARCHAR, name VARCHAR,
+                seal_amount DOUBLE, auction_pct DOUBLE,
+                continue_day_cnt INTEGER, limit_up_reason VARCHAR,
+                PRIMARY KEY (date, thscode)
+            )
+            """
+        )
 
     def append_limit_up(self, rows: list[dict]) -> None:
         self._conn.executemany(
@@ -116,6 +126,26 @@ class DuckDBArchive:
     def seal_map(self) -> dict[str, float]:
         rows = self._conn.execute("SELECT date, seal_rate FROM daily_stats").fetchall()
         return {r[0]: r[1] for r in rows if r[1] is not None}
+
+    def upsert_auction_seal(self, rows: list[dict]) -> None:
+        self._conn.executemany(
+            """
+            INSERT OR REPLACE INTO auction_seal
+            (date, thscode, name, seal_amount, auction_pct, continue_day_cnt, limit_up_reason)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            [(r["date"], r["thscode"], r["name"], r["seal_amount"], r["auction_pct"],
+              r["continue_day_cnt"], r["limit_up_reason"]) for r in rows],
+        )
+
+    def auction_seal_map(self, date: str) -> dict[str, dict]:
+        rows = self._conn.execute(
+            "SELECT thscode, name, seal_amount, auction_pct, continue_day_cnt, limit_up_reason "
+            "FROM auction_seal WHERE date = ?",
+            [date],
+        ).fetchall()
+        return {r[0]: {"name": r[1], "seal_amount": r[2], "auction_pct": r[3],
+                       "continue_day_cnt": r[4], "limit_up_reason": r[5]} for r in rows}
 
     def query(self, sql: str):
         return self._conn.execute(sql).fetchall()

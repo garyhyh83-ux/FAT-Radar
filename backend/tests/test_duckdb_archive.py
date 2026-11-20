@@ -53,3 +53,19 @@ def test_replace_limit_up_is_idempotent():
     assert db.query("SELECT COUNT(*) FROM limit_up_pool")[0][0] == 1
     assert db.pool_codes("2026-11-10") == ["600001.SH"]
     assert db.pool_rows("2026-11-10")[0]["reason"] == "AI"
+
+
+def test_auction_seal_upsert_and_map():
+    db = DuckDBArchive(":memory:")
+    db.upsert_auction_seal([
+        {"date": "2026-11-20", "thscode": "600001.SH", "name": "主线票",
+         "seal_amount": 1.5e8, "auction_pct": 10.0, "continue_day_cnt": 2, "limit_up_reason": "AI"},
+    ])
+    db.upsert_auction_seal([  # 覆盖同 (date, thscode)
+        {"date": "2026-11-20", "thscode": "600001.SH", "name": "主线票",
+         "seal_amount": 2e8, "auction_pct": 9.5, "continue_day_cnt": 2, "limit_up_reason": "AI"},
+    ])
+    m = db.auction_seal_map("2026-11-20")
+    assert m["600001.SH"]["seal_amount"] == 2e8
+    assert m["600001.SH"]["limit_up_reason"] == "AI"
+    assert db.query("SELECT COUNT(*) FROM auction_seal")[0][0] == 1
