@@ -41,7 +41,7 @@ function makeCompareColumns(maxBoard: number) {
     cmp.accessor('today_seal', { header: '今日封单', cell: (c) => sealCell(c.getValue()) }),
     cmp.accessor('yesterday_seal', { header: '昨日封单', cell: (c) => sealCell(c.getValue()) }),
     cmp.accessor('diff', { header: '差异', cell: (c) => signedCell(c.getValue(), true) }),
-    cmp.accessor('add_amount', { header: '9:25加单', cell: (c) => signedCell(c.getValue()) }),
+    cmp.accessor('add_amount', { header: '9:20加单', cell: (c) => signedCell(c.getValue()) }),
     cmp.accessor('limit_up_reason', { header: '昨日涨停原因', cell: (c) => c.getValue() ?? '-' }),
   ]
 }
