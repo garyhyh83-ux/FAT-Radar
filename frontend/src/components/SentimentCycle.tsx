@@ -19,13 +19,9 @@ const ARCS = [
 export default function SentimentCycle() {
   const sentiment = useRadarStore((s) => s.snapshot?.stats?.sentiment)
   const stats = useRadarStore((s) => s.snapshot?.stats)
+  const y = useRadarStore((s) => s.snapshot?.yesterday_stats)
   if (!sentiment || !stats) return null
-  const promos = [
-    { label: '1→2', v: stats.promotion_rates['1to2'] },
-    { label: '2→3', v: stats.promotion_rates['2to3'] },
-    { label: '3→4', v: stats.promotion_rates['3to4'] },
-    { label: '5+', v: stats.promotion_rates['5plus'] },
-  ]
+
   const curColor = COLORS[sentiment.phase] ?? '#FF3B5C'
   const curArc = ARCS.find((a) => a.phase === sentiment.phase) ?? ARCS[0]
 
@@ -64,18 +60,11 @@ export default function SentimentCycle() {
           {sentiment.advice}
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-x-2 gap-y-1 mt-3">
-        <div className="text-xs">涨停 <span className="tabular text-red">{stats.limit_up_stock_count}</span></div>
-        <div className="text-xs">炸板 <span className="tabular text-amber">{stats.open_stock_count}</span></div>
-        <div className="text-xs">跌停 <span className="tabular text-green">{stats.limit_down_stock_count}</span></div>
-        <div className="text-xs">封板率 <span className="tabular text-red">{formatPct(stats.seal_rate)}</span></div>
-      </div>
-      <div className="flex flex-wrap gap-1 mt-2">
-        {promos.map((p) => {
-          const v = p.v ?? 0
-          const cls = v >= 0.4 ? 'text-red animate-breath' : v < 0.2 ? 'text-gray' : 'text-amber'
-          return <span key={p.label} className={`px-1.5 py-0.5 rounded-full bg-panel text-[10px] ${cls}`}>{p.label} <span className="tabular">{formatPct(v)}</span></span>
-        })}
+      <div className="grid grid-cols-2 gap-x-2 gap-y-1 mt-3 text-xs">
+        <div>涨停 <span className="tabular text-red font-bold">{stats.limit_up_stock_count}</span>{y?.limit_up_stock_count != null && <span className="text-gray text-[10px]"> 昨{y.limit_up_stock_count}</span>}</div>
+        <div>炸板 <span className="tabular text-amber font-bold">{stats.open_stock_count}</span>{y?.open_stock_count != null && <span className="text-gray text-[10px]"> 昨{y.open_stock_count}</span>}</div>
+        <div>跌停 <span className="tabular text-green font-bold">{stats.limit_down_stock_count}</span>{y?.limit_down_stock_count != null && <span className="text-gray text-[10px]"> 昨{y.limit_down_stock_count}</span>}</div>
+        <div>封板率 <span className="tabular text-red font-bold">{formatPct(stats.seal_rate)}</span>{y?.seal_rate != null && <span className="text-gray text-[10px]"> 昨{formatPct(y.seal_rate)}</span>}</div>
       </div>
     </div>
   )

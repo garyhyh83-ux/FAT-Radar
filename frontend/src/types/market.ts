@@ -54,6 +54,13 @@ export interface SentimentInfo {
   seal_rate: number; max_board: number; jinjia_rate: number; break_rate: number;
 }
 
+export interface YesterdayStats {
+  seal_rate: number | null;
+  limit_up_stock_count: number | null;
+  open_stock_count: number | null;
+  limit_down_stock_count: number | null;
+}
+
 export interface MainSector { name: string; limit_up_count: number; index_pct: number | null; label?: string }
 export interface NegativeSector { name: string; index_code: string | null; index_pct: number | null; down_count: number }
 export interface SkyrocketItem { thscode: string; name: string; rank: number; rank_change: number; price_change_ratio_pct?: number | null }
@@ -121,7 +128,7 @@ export interface OneToTwoLaggard {
 }
 
 export interface RadarSnapshot {
-  phase: string; stats: Stats; main_sectors: MainSector[]; negative_sectors: NegativeSector[];
+  phase: string; stats: Stats; yesterday_stats?: YesterdayStats; main_sectors: MainSector[]; negative_sectors: NegativeSector[];
   skyrocket: SkyrocketItem[]; hot_rank: HotRankItem[]; limit_up_pool: LimitUpPoolItem[];
   first_board_signals: FirstBoardSignal[];
   break_pool: BreakPoolItem[]; auction: AuctionItem[];

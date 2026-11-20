@@ -20,6 +20,7 @@ async def snapshot(cache: RedisCache = Depends(get_cache)):
     return {
         "phase": detect_phase(now_cn()),
         "stats": cache.get_json("stats") or {},
+        "yesterday_stats": cache.get_json("yesterday_stats") or {},
         "main_sectors": cache.get_json("main_sectors") or [],
         "negative_sectors": cache.get_json("negative_sectors") or [],
         "skyrocket": cache.get_json("skyrocket") or [],

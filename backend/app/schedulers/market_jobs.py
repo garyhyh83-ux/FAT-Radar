@@ -254,6 +254,7 @@ class MarketJobs:
         await self.poll_news_flash()
         await self.poll_market_indexes()
         await self.poll_hot_rank()
+        await self.poll_yesterday_stats()
 
     async def poll_hot_rank(self) -> None:
         hot = await self._fetch("/api/a-share/special-data/hot-stock-list")
@@ -285,6 +286,30 @@ class MarketJobs:
                 for it in items:
                     it["price_change_ratio_pct"] = pct_by_code.get(it["thscode"])
         self._cache.set_json("hot_rank", items)
+
+    async def poll_yesterday_stats(self) -> None:
+        """每日一次：拉前一交易日情绪统计，供市场情绪今日/昨日对比。"""
+        today = now_cn().strftime("%Y-%m-%d")
+        if self._cache.get_json("yesterday_stats_date") == today:
+            return
+        prev_date = await self._get_prev_trading_date()
+        if not prev_date:
+            return
+        y = {"seal_rate": None, "limit_up_stock_count": None,
+             "open_stock_count": None, "limit_down_stock_count": None}
+        stats = await self._fetch("/api/a-share/special-data/limit-up-statistics",
+                                  params={"date": prev_date})
+        if isinstance(stats, dict):
+            y["seal_rate"] = stats.get("seal_rate")
+            y["limit_up_stock_count"] = stats.get("limit_up_stock_count")
+            y["open_stock_count"] = stats.get("open_stock_count")
+        down = await self._fetch("/api/a-share/special-data/limit-down-pool",
+                                 params={"date_ms": _day_ms(prev_date), "page": 1, "size": 200})
+        if isinstance(down, dict):
+            items = [it for it in (down.get("item", []) or []) if not _is_st_name(it.get("name", ""))]
+            y["limit_down_stock_count"] = len(items)
+        self._cache.set_json("yesterday_stats", y)
+        self._cache.set_json("yesterday_stats_date", today)
 
     async def poll_dragon_tiger(self) -> None:
         data1 = await self._fetch("/api/a-share/special-data/dragon-tiger-list",
