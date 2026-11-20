@@ -1,7 +1,7 @@
 import { createColumnHelper } from '@tanstack/react-table'
 import { useRadarStore } from '../../store/useRadarStore'
 import PoolTable from './PoolTable'
-import { formatAmount } from '../../utils/formatters'
+import { formatAmount, pctColor } from '../../utils/formatters'
 import type { AuctionSealCompareItem, FirstBoardOneLineItem } from '../../types/market'
 
 const cmp = createColumnHelper<AuctionSealCompareItem>()
@@ -20,16 +20,31 @@ function signedCell(v: number | null, bold = false) {
   )
 }
 
-const compareColumns = [
-  cmp.accessor('name', { header: '名称' }),
-  cmp.accessor('continue_day_cnt', { header: '连板', cell: (c) => { const v = c.getValue(); return v != null ? `${v + 1}板` : '-' } }),
-  cmp.accessor('auction_pct', { header: '竞价涨幅', cell: (c) => { const v = c.getValue(); return v != null ? `${v.toFixed(2)}%` : '-' } }),
-  cmp.accessor('today_seal', { header: '今日封单', cell: (c) => sealCell(c.getValue()) }),
-  cmp.accessor('yesterday_seal', { header: '昨日封单', cell: (c) => sealCell(c.getValue()) }),
-  cmp.accessor('diff', { header: '差异', cell: (c) => signedCell(c.getValue(), true) }),
-  cmp.accessor('add_amount', { header: '加单', cell: (c) => signedCell(c.getValue()) }),
-  cmp.accessor('limit_up_reason', { header: '昨日涨停原因', cell: (c) => c.getValue() ?? '-' }),
-]
+function makeCompareColumns(maxBoard: number) {
+  return [
+    cmp.accessor('name', {
+      header: '名称',
+      cell: (c) => {
+        const isLeader = maxBoard > 0 && c.row.original.continue_day_cnt === maxBoard
+        return <span className={isLeader ? 'text-red font-bold' : ''}>{c.getValue()}</span>
+      },
+    }),
+    cmp.accessor('continue_day_cnt', { header: '连板', cell: (c) => { const v = c.getValue(); return v != null ? `${v + 1}板` : '-' } }),
+    cmp.accessor('auction_pct', {
+      header: '竞价涨幅',
+      cell: (c) => {
+        const v = c.getValue()
+        if (v == null) return <span className="text-gray">-</span>
+        return <span className={`tabular ${pctColor(v)}`}>{v > 0 ? '+' : ''}{v.toFixed(2)}%</span>
+      },
+    }),
+    cmp.accessor('today_seal', { header: '今日封单', cell: (c) => sealCell(c.getValue()) }),
+    cmp.accessor('yesterday_seal', { header: '昨日封单', cell: (c) => sealCell(c.getValue()) }),
+    cmp.accessor('diff', { header: '差异', cell: (c) => signedCell(c.getValue(), true) }),
+    cmp.accessor('add_amount', { header: '9:25加单', cell: (c) => signedCell(c.getValue()) }),
+    cmp.accessor('limit_up_reason', { header: '昨日涨停原因', cell: (c) => c.getValue() ?? '-' }),
+  ]
+}
 
 const oneLineColumns = [
   one.accessor('name', { header: '名称' }),
@@ -41,6 +56,8 @@ const oneLineColumns = [
 export default function AuctionCompare() {
   const compare = useRadarStore((s) => s.snapshot?.auction_seal_compare) ?? []
   const oneLine = useRadarStore((s) => s.snapshot?.first_board_one_line) ?? []
+  const maxBoard = Math.max(0, ...compare.map((c) => c.continue_day_cnt))
+  const compareColumns = makeCompareColumns(maxBoard)
   return (
     <div className="flex flex-col gap-3">
       <div>

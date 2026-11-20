@@ -457,8 +457,9 @@ class MarketJobs:
         if rows:
             self._archive.upsert_auction_seal(rows)
 
-        # 盘后/重启后用 final 数据生成封单对比（今日 vs 昨日）
-        compare = await self._build_auction_compare(meta, snap, {})
+        # 盘后/重启后用 final 数据生成封单对比（今日 vs 昨日）；9:25 加单读 9:20 基线
+        baseline = self._cache.get_json("auction_add_baseline") or {}
+        compare = await self._build_auction_compare(meta, snap, baseline)
         self._cache.set_json("auction_seal_compare", compare)
 
     async def poll_news_flash(self) -> None:
