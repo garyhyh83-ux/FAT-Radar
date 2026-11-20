@@ -35,9 +35,9 @@ export default function SentimentCycle() {
       <div className="flex-1 flex flex-col items-center justify-center">
         <svg viewBox="0 0 100 100" className="w-36 h-36">
           {/* 缓慢旋转的虚线装饰环 */}
-          <circle cx="50" cy="50" r="42" fill="none" stroke="#1E2530" strokeWidth="1"
-            strokeDasharray="2 3" className="animate-spin-slow" />
-          <circle cx="50" cy="50" r="33" fill="none" stroke="#1E2530" strokeWidth="0.5" />
+          <circle cx="50" cy="50" r="42" fill="none" stroke="#FFB800" strokeWidth="1.6" strokeOpacity="0.75"
+            strokeDasharray="3 4" className="animate-spin-slow" />
+          <circle cx="50" cy="50" r="33" fill="none" stroke="#2A3342" strokeWidth="0.5" />
           {ARCS.map((d) => {
             const isCur = d.phase === sentiment.phase
             return (
