@@ -11,7 +11,7 @@ const columns = [
     header: '所属概念',
     cell: (c) => {
       const v = c.getValue()
-      return v && v.length > 0 ? v.join('、') : '-'
+      return v && v.length > 0 ? v[0] : '-'
     },
   }),
   col.accessor('price_change_ratio_pct', { header: '跌幅', cell: (c) => <span className={pctColor(c.getValue())}>{c.getValue().toFixed(2)}%</span> }),
