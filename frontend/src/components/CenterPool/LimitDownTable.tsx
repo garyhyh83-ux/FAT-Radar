@@ -7,6 +7,13 @@ import type { LimitDownPoolItem } from '../../types/market'
 const col = createColumnHelper<LimitDownPoolItem>()
 const columns = [
   col.accessor('name', { header: '名称' }),
+  col.accessor('concepts', {
+    header: '所属概念',
+    cell: (c) => {
+      const v = c.getValue()
+      return v && v.length > 0 ? v.join('、') : '-'
+    },
+  }),
   col.accessor('price_change_ratio_pct', { header: '跌幅', cell: (c) => <span className={pctColor(c.getValue())}>{c.getValue().toFixed(2)}%</span> }),
   col.accessor('first_limit_time', { header: '首次跌停' }),
   col.accessor('turnover_ratio_pct', { header: '换手率', cell: (c) => `${c.getValue().toFixed(2)}%` }),
