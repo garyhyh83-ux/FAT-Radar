@@ -17,7 +17,7 @@ export default function NewsFlash() {
       {items.length === 0 ? (
         <div className="text-gray text-xs">暂无快讯</div>
       ) : (
-        <div>
+        <div className="overflow-y-auto max-h-[320px]">
           {items.map((f) => (
             <a key={f.id} href={f.url} target="_blank" rel="noreferrer"
               className="block border-t border-panel py-1.5 hover:opacity-80">

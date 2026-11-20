@@ -26,7 +26,7 @@ export default function SectorPanel() {
   // 主线红色不变，其余题材按名次区分颜色：第二琥珀、第三青蓝
   function accent(i: number, isMain: boolean) {
     if (isMain) return {
-      card: 'bg-gradient-to-br from-red/25 via-red/10 to-transparent border border-red/40 shadow-[0_0_12px_rgba(255,59,92,0.35)]',
+      card: 'bg-gradient-to-br from-red/25 via-red/10 to-transparent border border-red/40 animate-flow-glow',
       name: 'text-red mainline-name',
       count: 'text-red glow-red',
       bar: 'bg-gradient-to-r from-red to-amber',
