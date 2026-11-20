@@ -2,6 +2,19 @@ import { useRadarStore } from '../../store/useRadarStore'
 import { hasConcept, formatPct } from '../../utils/formatters'
 import type { LimitUpPoolItem } from '../../types/market'
 
+// 连板数 -> 晋级率键：2板对应 1→2，3板对应 2→3，4板对应 3→4，5板及以上对应 5+
+const PROMO_KEY: Record<number, string> = {
+  2: '1to2',
+  3: '2to3',
+  4: '3to4',
+}
+
+function promoColor(v: number): string {
+  if (v >= 0.4) return 'text-red animate-breath'
+  if (v < 0.2) return 'text-gray'
+  return 'text-amber'
+}
+
 export default function LadderTree() {
   const pool = useRadarStore((s) => s.snapshot?.limit_up_pool) ?? []
   const mainSectors = useRadarStore((s) => s.snapshot?.main_sectors) ?? []
@@ -16,44 +29,37 @@ export default function LadderTree() {
   }
   const boards = Object.entries(byBoard).sort((a, b) => Number(b[0]) - Number(a[0]))
 
-  const promos = [
-    { label: '1→2', v: stats?.promotion_rates?.['1to2'] },
-    { label: '2→3', v: stats?.promotion_rates?.['2to3'] },
-    { label: '3→4', v: stats?.promotion_rates?.['3to4'] },
-    { label: '5+', v: stats?.promotion_rates?.['5plus'] },
-  ]
-
   return (
     <div className="bg-panel rounded p-3">
       <h2 className="text-sm font-bold mb-2 text-red">连板天梯</h2>
-      {boards.map(([n, items]) => (
-        <div key={n} className="mb-2">
-          <div className="text-amber text-sm font-bold">{n} 板（{items.length}）</div>
-          <div className="space-y-0.5">
-            {items.map((it) => {
-              const main = isMain(it)
-              return (
-                <div key={it.thscode}
-                  onClick={() => setLensTarget(it.thscode, it.name)}
-                  className="flex items-baseline gap-2 px-1 py-0.5 rounded cursor-pointer hover:bg-panel/70 text-xs">
-                  <span className={`shrink-0 ${main ? 'text-red font-medium mainline-name' : 'text-white'}`}>{it.name}</span>
-                  <span className="text-gray truncate min-w-0">{it.limit_up_reason ?? '-'}</span>
-                </div>
-              )
-            })}
+      {boards.map(([n, items]) => {
+        const boardNum = Number(n)
+        const promoKey = boardNum >= 5 ? '5plus' : PROMO_KEY[boardNum]
+        const promoRate = promoKey ? stats?.promotion_rates?.[promoKey] : undefined
+        return (
+          <div key={n} className="mb-2">
+            <div className="text-amber text-sm font-bold">
+              {n} 板（{items.length}）
+              {promoRate != null && (
+                <span className={`ml-1.5 text-xs font-normal ${promoColor(promoRate)}`}>晋级率：{formatPct(promoRate)}</span>
+              )}
+            </div>
+            <div className="space-y-0.5">
+              {items.map((it) => {
+                const main = isMain(it)
+                return (
+                  <div key={it.thscode}
+                    onClick={() => setLensTarget(it.thscode, it.name)}
+                    className="flex items-baseline gap-2 px-1 py-0.5 rounded cursor-pointer hover:bg-panel/70 text-xs">
+                    <span className={`shrink-0 ${main ? 'text-red font-medium mainline-name' : 'text-white'}`}>{it.name}</span>
+                    <span className="text-gray truncate min-w-0">{it.limit_up_reason ?? '-'}</span>
+                  </div>
+                )
+              })}
+            </div>
           </div>
-        </div>
-      ))}
-      <div className="mt-2 pt-2 border-t border-panel">
-        <div className="text-gray text-xs mb-1">连板晋级率</div>
-        <div className="flex flex-wrap gap-1">
-          {promos.map((p) => {
-            const v = p.v ?? 0
-            const cls = v >= 0.4 ? 'text-red animate-breath' : v < 0.2 ? 'text-gray' : 'text-amber'
-            return <span key={p.label} className={`px-1.5 py-0.5 rounded-full bg-panel text-[10px] ${cls}`}>{p.label} <span className="tabular">{formatPct(v)}</span></span>
-          })}
-        </div>
-      </div>
+        )
+      })}
     </div>
   )
 }
