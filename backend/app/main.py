@@ -24,6 +24,12 @@ def _day_ms(d: str) -> int:
     return int(datetime.strptime(d, "%Y-%m-%d").replace(tzinfo=_CN_TZ).timestamp() * 1000)
 
 
+def _ms_to_date(ms: int | None) -> str | None:
+    if ms is None:
+        return None
+    return datetime.fromtimestamp(ms / 1000, tz=_CN_TZ).strftime("%Y-%m-%d")
+
+
 async def _latest_trading_day_ms(client: ThsClient) -> int | None:
     """最近交易日：盘前当天数据未生成时取上一交易日。"""
     try:
@@ -57,9 +63,10 @@ def create_app(cache: RedisCache | None = None, archive: DuckDBArchive | None = 
                     await jobs.archive_auction_seal()
                     await jobs.build_full_float_cap()
                     latest_ms = await _latest_trading_day_ms(app.state.ths)
+                    display_date = _ms_to_date(latest_ms)
                     await jobs.poll_limit_up_pool(date_ms=latest_ms)
                     await jobs.poll_break_pool(date_ms=latest_ms)
-                    await jobs.poll_mid_freq()
+                    await jobs.poll_mid_freq(date=display_date)
                 except Exception as e:
                     print(f"[main] 冷启动填充失败: {e}", flush=True)
                 scheduler = AsyncIOScheduler(timezone="Asia/Shanghai")

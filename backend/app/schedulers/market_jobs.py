@@ -207,14 +207,17 @@ class MarketJobs:
         self._cache.set_json("float_cap", cap)
         self._cache.set_json("float_cap_date", today)
 
-    async def poll_mid_freq(self) -> None:
-        down = await self._fetch("/api/a-share/special-data/limit-down-pool",
-                                 params={"page": 1, "size": 200})
+    async def poll_mid_freq(self, date: str | None = None) -> None:
+        down_params = {"page": 1, "size": 200}
+        if date:
+            down_params["date_ms"] = _day_ms(date)
+        down = await self._fetch("/api/a-share/special-data/limit-down-pool", params=down_params)
         if isinstance(down, dict):
             down_items = [it for it in (down.get("item", []) or []) if not _is_st_name(it.get("name", ""))]
             self._cache.set_json("limit_down_count", len(down_items))
             self._cache.set_snapshot("limit_down_pool", {it["thscode"]: it for it in down_items})
-        stats = await self._fetch("/api/a-share/special-data/limit-up-statistics")
+        stats = await self._fetch("/api/a-share/special-data/limit-up-statistics",
+                                  params={"date": date} if date else {})
         if isinstance(stats, dict):
             new_stats = self._to_stats(stats)
             new_stats["sentiment"] = evaluate_sentiment_cycle(new_stats)
