@@ -41,7 +41,7 @@ export default function LadderTree() {
             <div className="text-amber text-sm font-bold">
               {n} 板（{items.length}）
               {promoRate != null && (
-                <span className={`ml-1.5 text-xs font-normal ${promoColor(promoRate)}`}>晋级率：{formatPct(promoRate)}</span>
+                <span className="ml-1.5 text-xs font-normal text-gray">晋级率：<span className={promoColor(promoRate)}>{formatPct(promoRate)}</span></span>
               )}
             </div>
             <div className="space-y-0.5">
