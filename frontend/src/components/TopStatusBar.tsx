@@ -26,6 +26,13 @@ const PHASE_COLORS: Record<string, string> = {
   closed: 'text-gray',
 }
 
+const INDEX_SHORT_NAMES: Record<string, string> = {
+  '000001.SH': '沪指',
+  '399001.SZ': '深指',
+  '399006.SZ': '创业',
+  '000688.SH': '科创',
+}
+
 export default function TopStatusBar() {
   const stats = useRadarStore((s) => s.snapshot?.stats)
   const phase = useRadarStore((s) => s.snapshot?.phase)
@@ -57,7 +64,7 @@ export default function TopStatusBar() {
         const down = pct != null && pct < 0
         return (
           <div key={it.thscode} className="flex items-baseline gap-1">
-            <span className="text-gray text-xs">{it.name}</span>
+            <span className="text-gray text-xs">{INDEX_SHORT_NAMES[it.thscode] ?? it.name}</span>
             <span className={`text-[10px] leading-none ${up ? 'text-red' : down ? 'text-green' : 'text-gray'}`}>
               {up ? '▲' : down ? '▼' : '·'}
             </span>
