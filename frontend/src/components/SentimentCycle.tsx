@@ -10,10 +10,10 @@ const COLORS: Record<string, string> = {
 
 // 顺时针：冰点期(顶) → 发酵期(右) → 高潮期(底) → 退潮期(左)
 const ARCS = [
-  { phase: '冰点期', arc: 'M 50 20 A 30 30 0 0 1 80 50', arrow: '80,57 74,50 86,50' },
-  { phase: '发酵期', arc: 'M 80 50 A 30 30 0 0 1 50 80', arrow: '43,80 50,74 50,86' },
-  { phase: '高潮期', arc: 'M 50 80 A 30 30 0 0 1 20 50', arrow: '20,43 14,50 26,50' },
-  { phase: '退潮期', arc: 'M 20 50 A 30 30 0 0 1 50 20', arrow: '57,20 50,14 50,26' },
+  { phase: '冰点期', arc: 'M 50 20 A 30 30 0 0 1 80 50', dot: [80, 50], arrow: '80,57 74,50 86,50' },
+  { phase: '发酵期', arc: 'M 80 50 A 30 30 0 0 1 50 80', dot: [50, 80], arrow: '43,80 50,74 50,86' },
+  { phase: '高潮期', arc: 'M 50 80 A 30 30 0 0 1 20 50', dot: [20, 50], arrow: '20,43 14,50 26,50' },
+  { phase: '退潮期', arc: 'M 20 50 A 30 30 0 0 1 50 20', dot: [50, 20], arrow: '57,20 50,14 50,26' },
 ]
 
 export default function SentimentCycle() {
@@ -26,26 +26,43 @@ export default function SentimentCycle() {
     { label: '3→4', v: stats.promotion_rates['3to4'] },
     { label: '5+', v: stats.promotion_rates['5plus'] },
   ]
+  const curColor = COLORS[sentiment.phase] ?? '#FF3B5C'
+  const curArc = ARCS.find((a) => a.phase === sentiment.phase) ?? ARCS[0]
+
   return (
-    <div className="bg-panel rounded p-3 w-44 flex flex-col shrink-0">
+    <div className="bg-panel rounded p-3 w-56 flex flex-col shrink-0">
       <h2 className="text-sm font-bold mb-2 text-amber">市场情绪</h2>
       <div className="flex-1 flex flex-col items-center justify-center">
-        <svg viewBox="0 0 100 100" className="w-28 h-28">
+        <svg viewBox="0 0 100 100" className="w-36 h-36">
+          {/* 缓慢旋转的虚线装饰环 */}
+          <circle cx="50" cy="50" r="42" fill="none" stroke="#1E2530" strokeWidth="1"
+            strokeDasharray="2 3" className="animate-spin-slow" />
+          <circle cx="50" cy="50" r="33" fill="none" stroke="#1E2530" strokeWidth="0.5" />
           {ARCS.map((d) => {
             const isCur = d.phase === sentiment.phase
             return (
-              <g key={d.phase} opacity={isCur ? 1 : 0.15} className={isCur ? 'animate-breath' : ''}>
-                <path d={d.arc} stroke={COLORS[d.phase]} strokeWidth="7" fill="none" strokeLinecap="round" />
-                <polygon points={d.arrow} fill={COLORS[d.phase]} />
+              <g key={d.phase} opacity={isCur ? 1 : 0.25}>
+                {isCur && (
+                  <path d={d.arc} stroke={COLORS[d.phase]} strokeWidth="13" fill="none"
+                    strokeLinecap="round" opacity="0.22" />
+                )}
+                <path d={d.arc} stroke={COLORS[d.phase]} strokeWidth={isCur ? 7 : 5} fill="none" strokeLinecap="round" />
+                <polygon points={d.arrow} fill={COLORS[d.phase]} opacity={isCur ? 1 : 0.5} />
               </g>
             )
           })}
+          {/* 当前相位发光圆点 */}
+          <circle cx={curArc.dot[0]} cy={curArc.dot[1]} r="3.5" fill={curColor} className="animate-breath" />
+          <circle cx={curArc.dot[0]} cy={curArc.dot[1]} r="6" fill="none" stroke={curColor} strokeWidth="1" opacity="0.5" className="animate-breath" />
           <text x="50" y="53" textAnchor="middle" dominantBaseline="middle"
-            fill={COLORS[sentiment.phase]} fontSize="13" fontWeight="bold">
+            fill={curColor} fontSize="15" fontWeight="bold">
             {sentiment.phase}
           </text>
         </svg>
-        <div className="text-[10px] text-gray text-center mt-1 leading-tight">{sentiment.advice}</div>
+        <div className="mt-2 px-2.5 py-1.5 rounded-lg border text-sm font-bold text-center leading-snug"
+          style={{ color: curColor, borderColor: curColor, background: `${curColor}1A`, boxShadow: `0 0 14px ${curColor}40` }}>
+          {sentiment.advice}
+        </div>
       </div>
       <div className="grid grid-cols-2 gap-x-2 gap-y-1 mt-3">
         <div className="text-xs">涨停 <span className="tabular text-red">{stats.limit_up_stock_count}</span></div>

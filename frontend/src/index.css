@@ -104,3 +104,13 @@ body {
 .negative-glow {
   animation: negative-glow 1.8s ease-in-out infinite;
 }
+
+/* 情绪周期图：缓慢旋转装饰环 */
+@keyframes spin-slow {
+  to { transform: rotate(360deg); }
+}
+.animate-spin-slow {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: spin-slow 24s linear infinite;
+}
