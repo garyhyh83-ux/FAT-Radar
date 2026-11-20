@@ -22,13 +22,13 @@ function signedCell(v: number | null, bold = false) {
 
 const compareColumns = [
   cmp.accessor('name', { header: '名称' }),
-  cmp.accessor('continue_day_cnt', { header: '连板', cell: (c) => `${c.getValue() + 1}板` }),
-  cmp.accessor('auction_pct', { header: '竞价涨幅', cell: (c) => `${c.getValue().toFixed(2)}%` }),
+  cmp.accessor('continue_day_cnt', { header: '连板', cell: (c) => { const v = c.getValue(); return v != null ? `${v + 1}板` : '-' } }),
+  cmp.accessor('auction_pct', { header: '竞价涨幅', cell: (c) => { const v = c.getValue(); return v != null ? `${v.toFixed(2)}%` : '-' } }),
   cmp.accessor('today_seal', { header: '今日封单', cell: (c) => sealCell(c.getValue()) }),
   cmp.accessor('yesterday_seal', { header: '昨日封单', cell: (c) => sealCell(c.getValue()) }),
   cmp.accessor('diff', { header: '差异', cell: (c) => signedCell(c.getValue(), true) }),
   cmp.accessor('add_amount', { header: '加单', cell: (c) => signedCell(c.getValue()) }),
-  cmp.accessor('auction_amount', { header: '竞价成交额', cell: (c) => formatAmount(c.getValue()) }),
+  cmp.accessor('auction_amount', { header: '竞价成交额', cell: (c) => { const v = c.getValue(); return v != null ? formatAmount(v) : '-' } }),
   cmp.accessor('limit_up_reason', { header: '昨日涨停原因', cell: (c) => c.getValue() ?? '-' }),
 ]
 
