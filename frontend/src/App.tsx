@@ -51,9 +51,9 @@ export default function App() {
   }, [setSnapshot])
 
   return (
-    <div className="min-h-screen bg-bg grid grid-cols-12 gap-2 p-2 content-start items-start scanlines">
+    <div className="h-screen bg-bg grid grid-cols-12 grid-rows-[auto_1fr] gap-2 p-2 overflow-hidden scanlines">
       <div className="col-span-12"><TopStatusBar /></div>
-      <div className="col-span-3 flex flex-col gap-2">
+      <div className="col-span-3 flex flex-col gap-2 min-h-0 overflow-y-auto">
         <div className="flex gap-2 items-stretch">
           <SentimentCycle />
           <div className="flex-1 min-w-0"><SectorPanel /></div>
@@ -61,8 +61,8 @@ export default function App() {
         <div className="grid grid-cols-2 gap-2"><SkyrocketList /><MainlineSurge /></div>
         <NegativeSectors />
       </div>
-      <div className="col-span-6"><PoolTabs /></div>
-      <div className="col-span-3 flex flex-col gap-2"><LadderTree /><NewsFlash /></div>
+      <div className="col-span-6 min-h-0"><PoolTabs /></div>
+      <div className="col-span-3 flex flex-col gap-2 min-h-0 overflow-y-auto"><LadderTree /><NewsFlash /></div>
       <AlertToast />
       <StockLens />
     </div>
