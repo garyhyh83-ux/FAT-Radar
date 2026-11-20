@@ -16,6 +16,8 @@ def _is_st_name(name: str | None) -> bool:
 
 # 竞价涨停近似阈值（主板 10%；20% 板也覆盖）
 AUCTION_LIMIT_PCT = 9.8
+# auction_unmatched（竞价未匹配量）单位为手，1 手 = 100 股
+AUCTION_LOT = 100
 
 
 class MarketJobs:
@@ -124,7 +126,7 @@ class MarketJobs:
                 snap[code] = {
                     "auction_pct": pct,
                     "auction_amount": it.get("auction_amount") or 0,
-                    "seal": unmatched * price if pct >= AUCTION_LIMIT_PCT else None,
+                    "seal": unmatched * AUCTION_LOT * price if pct >= AUCTION_LIMIT_PCT else None,
                 }
         self._cache.set_json("float_cap", cap)
 
@@ -437,7 +439,7 @@ class MarketJobs:
                 unmatched = it.get("auction_unmatched") or 0
                 price = it.get("auction_price") or 0
                 pct = it.get("auction_pct") or 0
-                seal = unmatched * price if pct >= AUCTION_LIMIT_PCT else None
+                seal = unmatched * AUCTION_LOT * price if pct >= AUCTION_LIMIT_PCT else None
                 snap[code] = {
                     "auction_pct": pct,
                     "auction_amount": it.get("auction_amount") or 0,

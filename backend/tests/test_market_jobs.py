@@ -487,7 +487,7 @@ async def test_archive_auction_seal_computes_seal_amount():
     await jobs.archive_auction_seal()
     today = now_cn().strftime("%Y-%m-%d")
     m = archive.auction_seal_map(today)
-    assert m["600001.SH"]["seal_amount"] == 10000  # 1000 × 10.0
+    assert m["600001.SH"]["seal_amount"] == 1_000_000  # 1000手 × 100股 × 10.0
     assert m["600001.SH"]["limit_up_reason"] == "AI"
     assert m["600002.SH"]["continue_day_cnt"] == 1
 
@@ -532,9 +532,9 @@ async def test_poll_auction_compares_2plus_board_seal():
     by_code = {c["thscode"]: c for c in compare}
     assert "600001.SH" in by_code       # 2板+
     assert "600002.SH" not in by_code   # 1板不显示
-    assert by_code["600001.SH"]["today_seal"] == 15000   # 1500 × 10
+    assert by_code["600001.SH"]["today_seal"] == 1_500_000   # 1500手 × 100股 × 10
     assert by_code["600001.SH"]["yesterday_seal"] == 1e8
-    assert by_code["600001.SH"]["diff"] == 15000 - 1e8
+    assert by_code["600001.SH"]["diff"] == 1_500_000 - 1e8
     assert by_code["600001.SH"]["limit_up_reason"] == "AI"
     assert by_code["600001.SH"]["auction_pct"] == 10.0
     assert by_code["600001.SH"]["auction_amount"] == 15000
