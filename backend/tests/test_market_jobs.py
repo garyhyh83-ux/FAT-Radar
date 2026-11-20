@@ -490,3 +490,49 @@ async def test_archive_auction_seal_computes_seal_amount():
     assert m["600001.SH"]["seal_amount"] == 10000  # 1000 × 10.0
     assert m["600001.SH"]["limit_up_reason"] == "AI"
     assert m["600002.SH"]["continue_day_cnt"] == 1
+
+
+class CompareAuctionClient:
+    """竞价快照（今日封单）+ 指数日线（前日日期）。"""
+    async def get(self, path, **kw):
+        params = kw.get("params") or {}
+        if "auction/snapshot" in path:
+            codes = params["thscodes"].split(",")
+            return {"item": [
+                {"thscode": c, "name": "x", "auction_price": 10.0,
+                 "auction_unmatched": 1500, "auction_pct": 10.0}
+                for c in codes
+            ]}
+        if "historical-batch" in path:
+            today = now_cn()
+            prev = (today - timedelta(days=1)).strftime("%Y-%m-%d")
+            prev2 = (today - timedelta(days=2)).strftime("%Y-%m-%d")
+            return {"item": [{"thscode": "000001.SH", "item": [
+                {"date_ms": _day_ms(prev2), "turnover": 1e12},
+                {"date_ms": _day_ms(prev), "turnover": 1.1e12},
+            ]}]}
+        return None
+
+
+async def test_poll_auction_compares_2plus_board_seal():
+    cache = RedisCache(fakeredis.FakeRedis())
+    archive = DuckDBArchive(":memory:")
+    prev = (now_cn() - timedelta(days=1)).strftime("%Y-%m-%d")
+    archive.upsert_auction_seal([
+        {"date": prev, "thscode": "600001.SH", "name": "x",
+         "seal_amount": 1e8, "auction_pct": 10.0, "continue_day_cnt": 1, "limit_up_reason": "AI"},
+    ])
+    cache.set_json("auction_candidates", [
+        {"thscode": "600001.SH", "name": "x", "continue_day_cnt": 2, "limit_up_reason": "AI"},
+        {"thscode": "600002.SH", "name": "y", "continue_day_cnt": 1, "limit_up_reason": "白酒"},
+    ])
+    jobs = MarketJobs(client=CompareAuctionClient(), cache=cache, ws=FakeWS(), cfg=None, archive=archive)
+    await jobs.poll_auction()
+    compare = cache.get_json("auction_seal_compare")
+    by_code = {c["thscode"]: c for c in compare}
+    assert "600001.SH" in by_code       # 2板+
+    assert "600002.SH" not in by_code   # 1板不显示
+    assert by_code["600001.SH"]["today_seal"] == 15000   # 1500 × 10
+    assert by_code["600001.SH"]["yesterday_seal"] == 1e8
+    assert by_code["600001.SH"]["diff"] == 15000 - 1e8
+    assert by_code["600001.SH"]["limit_up_reason"] == "AI"

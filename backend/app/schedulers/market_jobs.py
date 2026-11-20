@@ -92,41 +92,52 @@ class MarketJobs:
 
     async def poll_auction(self, stage: str = "live") -> None:
         watchlist = self._cache.get_json("auction_candidates") or []
-        board_by_code = {w["thscode"]: w.get("continue_day_cnt", 1) for w in watchlist if w.get("thscode")}
+        meta = {w["thscode"]: w for w in watchlist if w.get("thscode")}
+        codes = list(meta.keys())
+        if not codes:
+            return
 
-        # 昨日首板 -> 一进二；昨日二板及以上不显示
-        label_by_code: dict[str, str] = {}
-        for code, cnt in board_by_code.items():
-            if cnt == 1:
-                label_by_code[code] = "一进二"
-
-        # 首板竞价：竞价机会中昨日未涨停的
-        opp = await self._fetch("/api/a-share/special-data/auction-stock-opportunities",
-                                params={"market": "a_share", "exclude_st": "true", "page": 1, "size": 20})
-        if isinstance(opp, dict):
-            for it in (opp.get("item", []) or []):
-                code = it.get("thscode")
-                if code and code not in board_by_code:
-                    label_by_code[code] = "首板竞价"
-
-        codes = list(label_by_code.keys())
-        auction = self._cache.get_snapshot("auction") or {}
         cap = self._cache.get_json("float_cap") or {}
+        today_seal: dict[str, float] = {}
         for i in range(0, len(codes), 100):
             batch = codes[i:i + 100]
             data = await self._fetch("/api/a-share/auction/snapshot",
                                      params={"thscodes": ",".join(batch), "stage": stage})
             if not isinstance(data, dict):
                 continue
-            items = data.get("item", []) or []
-            for it in items:
+            for it in (data.get("item", []) or []):
                 code = it.get("thscode")
-                it["board_label"] = label_by_code.get(code, "一进二")
-                auction[code] = it
-                if "float_market_cap" in it:
-                    cap[code] = it["float_market_cap"]
-        self._cache.set_snapshot("auction", auction)
+                if not code:
+                    continue
+                mc = it.get("float_market_cap")
+                if mc is not None:
+                    cap[code] = mc
+                unmatched = it.get("auction_unmatched") or 0
+                price = it.get("auction_price") or 0
+                today_seal[code] = unmatched * price
         self._cache.set_json("float_cap", cap)
+
+        # 2 板+连板：今日封单 vs 昨日封单（DuckDB）
+        prev_date = await self._get_prev_trading_date()
+        prev_seal = self._archive.auction_seal_map(prev_date) if (self._archive and prev_date) else {}
+        compare = []
+        for code, w in meta.items():
+            if (w.get("continue_day_cnt") or 1) < 2:
+                continue
+            today = today_seal.get(code)
+            prev = (prev_seal.get(code) or {}).get("seal_amount")
+            diff = (today - prev) if (today is not None and prev is not None) else None
+            compare.append({
+                "thscode": code,
+                "name": w.get("name", code),
+                "continue_day_cnt": w.get("continue_day_cnt", 1),
+                "limit_up_reason": w.get("limit_up_reason"),
+                "today_seal": today,
+                "yesterday_seal": prev,
+                "diff": diff,
+            })
+        compare.sort(key=lambda x: -(x["today_seal"] or 0))
+        self._cache.set_json("auction_seal_compare", compare)
 
     async def build_full_float_cap(self) -> None:
         today = now_cn().strftime("%Y-%m-%d")
@@ -585,6 +596,20 @@ class MarketJobs:
                 signals.append(sig)
         signals.sort(key=lambda s: -s["score"])
         self._cache.set_json("first_board_signals", signals)
+
+        # 首板一字封单（开盘即涨停且未开板）
+        first_board_one_line = [
+            {"thscode": it.thscode, "name": it.name,
+             "reason": it.limit_up_reason,
+             "seal_money": it.seal_money,
+             "limit_up_time": it.limit_up_time}
+            for it in items
+            if it.continue_day_cnt == 1
+            and (it.limit_up_time or "99:99") <= "09:30"
+            and (it.open_times or 0) == 0
+        ]
+        first_board_one_line.sort(key=lambda x: -(x["seal_money"] or 0))
+        self._cache.set_json("first_board_one_line", first_board_one_line)
 
         # 给涨停池/炸板池/跌停池回填概念名（供下钻过滤 + 各题材跌停数统计）
         pool_snap = self._cache.get_snapshot("limit_up_pool") or {}
