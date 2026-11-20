@@ -21,7 +21,9 @@ const tabs = [
 ]
 
 export default function PoolTabs() {
-  const [active, setActive] = useState('limitup')
+  const now = new Date()
+  const before930 = now.getHours() < 9 || (now.getHours() === 9 && now.getMinutes() < 30)
+  const [active, setActive] = useState(before930 ? 'auction' : 'limitup')
   const selectedSector = useRadarStore((s) => s.selectedSector)
   const setSelectedSector = useRadarStore((s) => s.setSelectedSector)
   const C = tabs.find((t) => t.key === active)!.C

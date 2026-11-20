@@ -14,6 +14,10 @@ def _is_st_name(name: str | None) -> bool:
     return "ST" in (name or "").upper()
 
 
+# 竞价涨停近似阈值（主板 10%；20% 板也覆盖）
+AUCTION_LIMIT_PCT = 9.8
+
+
 class MarketJobs:
     def __init__(self, client, cache: RedisCache, ws, cfg: Settings | None, archive=None):
         self._client = client
@@ -97,8 +101,10 @@ class MarketJobs:
         if not codes:
             return
 
+        now = now_cn()
+        today = now.strftime("%Y-%m-%d")
         cap = self._cache.get_json("float_cap") or {}
-        today_seal: dict[str, float] = {}
+        snap: dict[str, dict] = {}
         for i in range(0, len(codes), 100):
             batch = codes[i:i + 100]
             data = await self._fetch("/api/a-share/auction/snapshot",
@@ -112,10 +118,22 @@ class MarketJobs:
                 mc = it.get("float_market_cap")
                 if mc is not None:
                     cap[code] = mc
+                pct = it.get("auction_pct") or 0
                 unmatched = it.get("auction_unmatched") or 0
                 price = it.get("auction_price") or 0
-                today_seal[code] = unmatched * price
+                snap[code] = {
+                    "auction_pct": pct,
+                    "auction_amount": it.get("auction_amount") or 0,
+                    "seal": unmatched * price if pct >= AUCTION_LIMIT_PCT else None,
+                }
         self._cache.set_json("float_cap", cap)
+
+        # 9:20 后竞价加单基线（不可撤单后，加单代表主力真实进攻）
+        baseline = self._cache.get_json("auction_add_baseline") or {}
+        if now.strftime("%H:%M") >= "09:20" and self._cache.get_json("auction_add_baseline_key") != today:
+            baseline = {c: s["seal"] for c, s in snap.items() if s["seal"] is not None}
+            self._cache.set_json("auction_add_baseline", baseline)
+            self._cache.set_json("auction_add_baseline_key", today)
 
         # 2 板+连板：今日封单 vs 昨日封单（DuckDB）
         prev_date = await self._get_prev_trading_date()
@@ -124,17 +142,24 @@ class MarketJobs:
         for code, w in meta.items():
             if (w.get("continue_day_cnt") or 1) < 2:
                 continue
-            today = today_seal.get(code)
+            s = snap.get(code)
+            if not s:
+                continue
             prev = (prev_seal.get(code) or {}).get("seal_amount")
-            diff = (today - prev) if (today is not None and prev is not None) else None
+            diff = (s["seal"] - prev) if (s["seal"] is not None and prev is not None) else None
+            base = baseline.get(code)
+            add_amt = (s["seal"] - base) if (s["seal"] is not None and base is not None) else None
             compare.append({
                 "thscode": code,
                 "name": w.get("name", code),
                 "continue_day_cnt": w.get("continue_day_cnt", 1),
                 "limit_up_reason": w.get("limit_up_reason"),
-                "today_seal": today,
+                "auction_pct": s["auction_pct"],
+                "auction_amount": s["auction_amount"],
+                "today_seal": s["seal"],
                 "yesterday_seal": prev,
                 "diff": diff,
+                "add_amount": add_amt,
             })
         compare.sort(key=lambda x: -(x["today_seal"] or 0))
         self._cache.set_json("auction_seal_compare", compare)
@@ -319,12 +344,18 @@ class MarketJobs:
         # 前日同时刻成交额（半小时桶对齐）
         prev_curve = (self._cache.get_json(f"turnover_curve:{prev_date}") or {}) if prev_date else {}
         prev_total = prev_curve.get(bucket)
+        same_time = prev_total is not None
+
+        # 兜底：无前日同刻曲线时，用前日全天成交额
+        if prev_total is None and prev_date:
+            prev_total = await self._prev_day_full_turnover(prev_date)
 
         ratio = (total / prev_total - 1) if prev_total else None
         self._cache.set_json("market_turnover", {
             "total": total,
             "prev_total": prev_total,
             "prev_date": prev_date,
+            "same_time": same_time,
             "ratio": ratio,
         })
 
@@ -357,6 +388,25 @@ class MarketJobs:
             self._cache.set_json("market_prev_date_key", today)
         return prev
 
+    async def _prev_day_full_turnover(self, prev_date: str) -> float | None:
+        """前一交易日全天两市成交额（上证+深证），按 prev_date 缓存。"""
+        cached = self._cache.get_json("market_prev_full")
+        if self._cache.get_json("market_prev_full_date") == prev_date and cached is not None:
+            return cached
+        prev_ms = _day_ms(prev_date)
+        hist = await self._fetch("/api/a-share-index/prices/historical-batch",
+                                 params={"thscodes": "000001.SH,399001.SZ", "interval": "1d",
+                                         "start": prev_ms, "end": prev_ms + 86400000})
+        total = 0.0
+        if isinstance(hist, dict):
+            for grp in (hist.get("item", []) or []):
+                bars = grp.get("item", []) or []
+                if bars:
+                    total += bars[-1].get("turnover") or 0
+        self._cache.set_json("market_prev_full", total)
+        self._cache.set_json("market_prev_full_date", prev_date)
+        return total
+
     async def archive_auction_seal(self) -> None:
         """9:25 竞价终态：保存候选竞价封单金额到 DuckDB。"""
         if self._archive is None:
@@ -380,12 +430,13 @@ class MarketJobs:
                     continue
                 unmatched = it.get("auction_unmatched") or 0
                 price = it.get("auction_price") or 0
+                pct = it.get("auction_pct") or 0
                 rows.append({
                     "date": today,
                     "thscode": code,
                     "name": it.get("name", code),
-                    "seal_amount": unmatched * price,
-                    "auction_pct": it.get("auction_pct"),
+                    "seal_amount": unmatched * price if pct >= AUCTION_LIMIT_PCT else None,
+                    "auction_pct": pct,
                     "continue_day_cnt": (meta.get(code) or {}).get("continue_day_cnt", 1),
                     "limit_up_reason": (meta.get(code) or {}).get("limit_up_reason"),
                 })

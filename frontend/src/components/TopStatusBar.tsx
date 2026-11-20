@@ -72,7 +72,7 @@ export default function TopStatusBar() {
           <span className="text-gray text-xs">两市</span>
           <span className="tabular text-sm text-red">{formatYi(mt.total)}</span>
           {diff != null && (
-            <span className="text-[10px] text-gray">较昨同时 <span className={`tabular ${diff >= 0 ? 'text-red' : 'text-green'}`}>{diff >= 0 ? '+' : ''}{formatYi(diff)}</span></span>
+            <span className="text-[10px] text-gray">{mt.same_time ? '较昨同时' : '较上日'} <span className={`tabular ${diff >= 0 ? 'text-red' : 'text-green'}`}>{diff >= 0 ? '+' : ''}{formatYi(diff)}</span></span>
           )}
         </div>
       )}
@@ -90,12 +90,12 @@ export default function TopStatusBar() {
             </div>
             <span className="tabular text-xs font-bold" style={{ color: tempColor(stats.temperature) }}>{stats.temperature.toFixed(0)}°</span>
           </div>
-          {stats.seal_rate != null && stats.seal_rate < 0.55 && (
-            <span className="bg-amber/20 border border-amber text-amber px-2 py-0.5 rounded text-xs animate-breath">
-              ⚠ 分歧/退潮预警：封板率 {(stats.seal_rate * 100).toFixed(1)}%，炸板 {stats.open_stock_count ?? 0} 家
-            </span>
-          )}
         </div>
+      )}
+      {stats.seal_rate != null && stats.seal_rate < 0.55 && (
+        <span className="bg-amber/20 border border-amber text-amber px-2 py-0.5 rounded text-xs animate-breath shrink-0">
+          ⚠ 分歧/退潮预警：封板率 {(stats.seal_rate * 100).toFixed(1)}%，炸板 {stats.open_stock_count ?? 0} 家
+        </span>
       )}
       <div className="flex-1" />
       {lastAlert && (

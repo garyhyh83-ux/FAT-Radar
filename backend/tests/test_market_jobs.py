@@ -500,7 +500,7 @@ class CompareAuctionClient:
             codes = params["thscodes"].split(",")
             return {"item": [
                 {"thscode": c, "name": "x", "auction_price": 10.0,
-                 "auction_unmatched": 1500, "auction_pct": 10.0}
+                 "auction_unmatched": 1500, "auction_pct": 10.0, "auction_amount": 15000}
                 for c in codes
             ]}
         if "historical-batch" in path:
@@ -536,3 +536,5 @@ async def test_poll_auction_compares_2plus_board_seal():
     assert by_code["600001.SH"]["yesterday_seal"] == 1e8
     assert by_code["600001.SH"]["diff"] == 15000 - 1e8
     assert by_code["600001.SH"]["limit_up_reason"] == "AI"
+    assert by_code["600001.SH"]["auction_pct"] == 10.0
+    assert by_code["600001.SH"]["auction_amount"] == 15000

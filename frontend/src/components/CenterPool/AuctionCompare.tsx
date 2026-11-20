@@ -11,23 +11,24 @@ function sealCell(v: number | null) {
   return v != null ? formatAmount(v) : '-'
 }
 
+function signedCell(v: number | null, bold = false) {
+  if (v == null) return <span className="text-gray">-</span>
+  return (
+    <span className={`tabular ${bold ? 'font-bold ' : ''}${v >= 0 ? 'text-red' : 'text-green'}`}>
+      {v >= 0 ? '+' : '-'}{formatAmount(Math.abs(v))}
+    </span>
+  )
+}
+
 const compareColumns = [
   cmp.accessor('name', { header: '名称' }),
-  cmp.accessor('continue_day_cnt', { header: '连板', cell: (c) => `${c.getValue()}板` }),
+  cmp.accessor('continue_day_cnt', { header: '连板', cell: (c) => `${c.getValue() + 1}板` }),
+  cmp.accessor('auction_pct', { header: '竞价涨幅', cell: (c) => `${c.getValue().toFixed(2)}%` }),
   cmp.accessor('today_seal', { header: '今日封单', cell: (c) => sealCell(c.getValue()) }),
   cmp.accessor('yesterday_seal', { header: '昨日封单', cell: (c) => sealCell(c.getValue()) }),
-  cmp.accessor('diff', {
-    header: '差异',
-    cell: (c) => {
-      const d = c.getValue()
-      if (d == null) return <span className="text-gray">-</span>
-      return (
-        <span className={`tabular font-bold ${d >= 0 ? 'text-red' : 'text-green'}`}>
-          {d >= 0 ? '+' : '-'}{formatAmount(Math.abs(d))}
-        </span>
-      )
-    },
-  }),
+  cmp.accessor('diff', { header: '差异', cell: (c) => signedCell(c.getValue(), true) }),
+  cmp.accessor('add_amount', { header: '加单', cell: (c) => signedCell(c.getValue()) }),
+  cmp.accessor('auction_amount', { header: '竞价成交额', cell: (c) => formatAmount(c.getValue()) }),
   cmp.accessor('limit_up_reason', { header: '昨日涨停原因', cell: (c) => c.getValue() ?? '-' }),
 ]
 

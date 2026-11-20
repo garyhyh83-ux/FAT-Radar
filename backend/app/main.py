@@ -46,6 +46,9 @@ def create_app(cache: RedisCache | None = None, archive: DuckDBArchive | None = 
     async def lifespan(app: FastAPI):
         try:
             if start_scheduler:
+                if app.state.archive is None:
+                    Path(settings.duckdb_path).parent.mkdir(parents=True, exist_ok=True)
+                    app.state.archive = DuckDBArchive(settings.duckdb_path)
                 jobs = MarketJobs(client=app.state.ths, cache=app.state.cache,
                                   ws=app.state.ws_manager, cfg=settings, archive=app.state.archive)
                 # 冷启动：盘后/盘前先拉一遍最近交易日数据，避免空数据
@@ -83,9 +86,6 @@ def create_app(cache: RedisCache | None = None, archive: DuckDBArchive | None = 
     app.state.cache = cache
     app.state.ws_manager = ConnectionManager()
     app.state.ths = ThsClient(api_key=settings.ths_api_key, base_url=settings.ths_base_url)
-    if archive is None and start_scheduler:
-        Path(settings.duckdb_path).parent.mkdir(parents=True, exist_ok=True)
-        archive = DuckDBArchive(settings.duckdb_path)
     app.state.archive = archive
     app.include_router(market_router)
     app.include_router(ws_router)

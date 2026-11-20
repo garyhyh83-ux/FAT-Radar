@@ -30,7 +30,9 @@ export interface AuctionItem {
 export interface AuctionSealCompareItem {
   thscode: string; name: string;
   continue_day_cnt: number; limit_up_reason: string | null;
+  auction_pct: number; auction_amount: number;
   today_seal: number | null; yesterday_seal: number | null; diff: number | null;
+  add_amount: number | null;
 }
 
 export interface FirstBoardOneLineItem {
@@ -156,4 +158,5 @@ export interface MarketIndexItem {
 
 export interface MarketTurnover {
   total: number; prev_total: number; ratio: number | null;
+  same_time?: boolean;
 }
