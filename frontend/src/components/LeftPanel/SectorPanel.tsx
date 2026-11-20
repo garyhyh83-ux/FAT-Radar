@@ -78,7 +78,7 @@ export default function SectorPanel() {
                 <span className="text-[10px] text-gray">家</span>
                 {pulse >= 2 && <span className="ml-auto text-amber text-[10px] animate-breath">+{pulse}板</span>}
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 min-h-4">
                 <div className="flex-1 h-1 rounded-full bg-black/40 overflow-hidden">
                   <div className={`h-full rounded-full ${c.bar}`}
                     style={{ width: `${widthPct}%` }} />
