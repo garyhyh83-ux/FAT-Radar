@@ -20,8 +20,8 @@ const PHASE_LABELS: Record<string, string> = {
 const PHASE_COLORS: Record<string, string> = {
   auction: 'text-amber',
   intraday: 'text-red',
-  lunch: 'text-gray',
-  premarket: 'text-cyan-300',
+  lunch: 'text-cyan-300',
+  premarket: 'text-sky-400',
   afterhours: 'text-green',
   closed: 'text-gray',
 }
