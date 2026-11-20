@@ -27,6 +27,17 @@ export interface AuctionItem {
   board_label?: string;
 }
 
+export interface AuctionSealCompareItem {
+  thscode: string; name: string;
+  continue_day_cnt: number; limit_up_reason: string | null;
+  today_seal: number | null; yesterday_seal: number | null; diff: number | null;
+}
+
+export interface FirstBoardOneLineItem {
+  thscode: string; name: string; reason: string | null;
+  seal_money: number; limit_up_time: string;
+}
+
 export interface Stats {
   seal_rate: number; open_stock_count: number;
   limit_up_stock_count: number; limit_down_stock_count: number;
@@ -112,6 +123,8 @@ export interface RadarSnapshot {
   skyrocket: SkyrocketItem[]; hot_rank: HotRankItem[]; limit_up_pool: LimitUpPoolItem[];
   first_board_signals: FirstBoardSignal[];
   break_pool: BreakPoolItem[]; auction: AuctionItem[];
+  auction_seal_compare: AuctionSealCompareItem[];
+  first_board_one_line: FirstBoardOneLineItem[];
   one_to_two: { promoted: string[]; laggards: OneToTwoLaggard[]; promotion_rate: number };
   ladder: unknown[];
   dragon_tiger: DragonTigerItem[];

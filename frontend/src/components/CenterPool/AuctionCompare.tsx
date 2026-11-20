@@ -1,0 +1,56 @@
+import { createColumnHelper } from '@tanstack/react-table'
+import { useRadarStore } from '../../store/useRadarStore'
+import PoolTable from './PoolTable'
+import { formatAmount } from '../../utils/formatters'
+import type { AuctionSealCompareItem, FirstBoardOneLineItem } from '../../types/market'
+
+const cmp = createColumnHelper<AuctionSealCompareItem>()
+const one = createColumnHelper<FirstBoardOneLineItem>()
+
+function sealCell(v: number | null) {
+  return v != null ? formatAmount(v) : '-'
+}
+
+const compareColumns = [
+  cmp.accessor('name', { header: '名称' }),
+  cmp.accessor('continue_day_cnt', { header: '连板', cell: (c) => `${c.getValue()}板` }),
+  cmp.accessor('today_seal', { header: '今日封单', cell: (c) => sealCell(c.getValue()) }),
+  cmp.accessor('yesterday_seal', { header: '昨日封单', cell: (c) => sealCell(c.getValue()) }),
+  cmp.accessor('diff', {
+    header: '差异',
+    cell: (c) => {
+      const d = c.getValue()
+      if (d == null) return <span className="text-gray">-</span>
+      return (
+        <span className={`tabular font-bold ${d >= 0 ? 'text-red' : 'text-green'}`}>
+          {d >= 0 ? '+' : '-'}{formatAmount(Math.abs(d))}
+        </span>
+      )
+    },
+  }),
+  cmp.accessor('limit_up_reason', { header: '昨日涨停原因', cell: (c) => c.getValue() ?? '-' }),
+]
+
+const oneLineColumns = [
+  one.accessor('name', { header: '名称' }),
+  one.accessor('reason', { header: '题材', cell: (c) => c.getValue() ?? '-' }),
+  one.accessor('seal_money', { header: '封单额', cell: (c) => formatAmount(c.getValue()) }),
+  one.accessor('limit_up_time', { header: '封板时间' }),
+]
+
+export default function AuctionCompare() {
+  const compare = useRadarStore((s) => s.snapshot?.auction_seal_compare) ?? []
+  const oneLine = useRadarStore((s) => s.snapshot?.first_board_one_line) ?? []
+  return (
+    <div className="flex flex-col gap-3">
+      <div>
+        <h2 className="text-sm font-bold mb-2 text-amber">2板+连板竞价封单对比</h2>
+        <PoolTable columns={compareColumns} data={compare} />
+      </div>
+      <div>
+        <h2 className="text-sm font-bold mb-2 text-green">今日首板一字封单</h2>
+        <PoolTable columns={oneLineColumns} data={oneLine} />
+      </div>
+    </div>
+  )
+}
