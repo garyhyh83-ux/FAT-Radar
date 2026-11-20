@@ -303,11 +303,7 @@ class MarketJobs:
         self._cache.set_json(f"turnover_curve:{today}", curve)
 
         # 前一交易日日期：每日确定一次并缓存
-        prev_date = self._cache.get_json("market_prev_date")
-        if self._cache.get_json("market_prev_date_key") != today:
-            prev_date = await self._resolve_prev_trading_date()
-            self._cache.set_json("market_prev_date", prev_date)
-            self._cache.set_json("market_prev_date_key", today)
+        prev_date = await self._get_prev_trading_date()
 
         # 前日同时刻成交额（半小时桶对齐）
         prev_curve = (self._cache.get_json(f"turnover_curve:{prev_date}") or {}) if prev_date else {}
@@ -339,6 +335,51 @@ class MarketJobs:
         today = now.strftime("%Y-%m-%d")
         earlier = [d for d in dates if d < today]
         return max(earlier) if earlier else None
+
+    async def _get_prev_trading_date(self) -> str | None:
+        """前一交易日日期，每日解析一次并缓存。"""
+        today = now_cn().strftime("%Y-%m-%d")
+        prev = self._cache.get_json("market_prev_date")
+        if self._cache.get_json("market_prev_date_key") != today:
+            prev = await self._resolve_prev_trading_date()
+            self._cache.set_json("market_prev_date", prev)
+            self._cache.set_json("market_prev_date_key", today)
+        return prev
+
+    async def archive_auction_seal(self) -> None:
+        """9:25 竞价终态：保存候选竞价封单金额到 DuckDB。"""
+        if self._archive is None:
+            return
+        watchlist = self._cache.get_json("auction_candidates") or []
+        meta = {w["thscode"]: w for w in watchlist if w.get("thscode")}
+        codes = list(meta.keys())
+        if not codes:
+            return
+        today = now_cn().strftime("%Y-%m-%d")
+        rows = []
+        for i in range(0, len(codes), 100):
+            batch = codes[i:i + 100]
+            data = await self._fetch("/api/a-share/auction/snapshot",
+                                     params={"thscodes": ",".join(batch), "stage": "final"})
+            if not isinstance(data, dict):
+                continue
+            for it in (data.get("item", []) or []):
+                code = it.get("thscode")
+                if not code:
+                    continue
+                unmatched = it.get("auction_unmatched") or 0
+                price = it.get("auction_price") or 0
+                rows.append({
+                    "date": today,
+                    "thscode": code,
+                    "name": it.get("name", code),
+                    "seal_amount": unmatched * price,
+                    "auction_pct": it.get("auction_pct"),
+                    "continue_day_cnt": (meta.get(code) or {}).get("continue_day_cnt", 1),
+                    "limit_up_reason": (meta.get(code) or {}).get("limit_up_reason"),
+                })
+        if rows:
+            self._archive.upsert_auction_seal(rows)
 
     async def poll_news_flash(self) -> None:
         data = await self._fetch("/api/news/flash/list",
@@ -623,6 +664,7 @@ class MarketJobs:
                 "thscode": code,
                 "name": it.get("name", code),
                 "continue_day_cnt": it.get("continue_day_cnt", 1),
+                "limit_up_reason": it.get("limit_up_reason"),
             })
         self._cache.set_json("candidates", first_codes)
         self._cache.set_json("candidate_names", first_names)

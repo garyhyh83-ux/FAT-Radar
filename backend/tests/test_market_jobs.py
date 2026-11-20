@@ -461,3 +461,32 @@ async def test_resolve_prev_trading_date():
     today = now_cn()
     prev = (today - timedelta(days=1)).strftime("%Y-%m-%d")
     assert await jobs._resolve_prev_trading_date() == prev
+
+
+class AuctionSealClient:
+    async def get(self, path, **kw):
+        params = kw.get("params") or {}
+        if "auction/snapshot" in path:
+            codes = params["thscodes"].split(",")
+            return {"item": [
+                {"thscode": c, "name": "x", "auction_price": 10.0,
+                 "auction_unmatched": 1000, "auction_pct": 10.0}
+                for c in codes
+            ]}
+        return None
+
+
+async def test_archive_auction_seal_computes_seal_amount():
+    cache = RedisCache(fakeredis.FakeRedis())
+    archive = DuckDBArchive(":memory:")
+    cache.set_json("auction_candidates", [
+        {"thscode": "600001.SH", "name": "x", "continue_day_cnt": 2, "limit_up_reason": "AI"},
+        {"thscode": "600002.SH", "name": "y", "continue_day_cnt": 1, "limit_up_reason": "白酒"},
+    ])
+    jobs = MarketJobs(client=AuctionSealClient(), cache=cache, ws=FakeWS(), cfg=None, archive=archive)
+    await jobs.archive_auction_seal()
+    today = now_cn().strftime("%Y-%m-%d")
+    m = archive.auction_seal_map(today)
+    assert m["600001.SH"]["seal_amount"] == 10000  # 1000 × 10.0
+    assert m["600001.SH"]["limit_up_reason"] == "AI"
+    assert m["600002.SH"]["continue_day_cnt"] == 1
