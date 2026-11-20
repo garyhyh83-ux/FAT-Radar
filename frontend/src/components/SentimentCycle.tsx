@@ -61,10 +61,14 @@ export default function SentimentCycle() {
         </div>
       </div>
       <div className="grid grid-cols-2 gap-x-2 gap-y-1 mt-3 text-xs">
-        <div>涨停 <span className="tabular text-red font-bold">{stats.limit_up_stock_count}</span>{y?.limit_up_stock_count != null && <span className="text-gray text-[10px]"> 昨{y.limit_up_stock_count}</span>}</div>
-        <div>炸板 <span className="tabular text-amber font-bold">{stats.open_stock_count}</span>{y?.open_stock_count != null && <span className="text-gray text-[10px]"> 昨{y.open_stock_count}</span>}</div>
-        <div>跌停 <span className="tabular text-green font-bold">{stats.limit_down_stock_count}</span>{y?.limit_down_stock_count != null && <span className="text-gray text-[10px]"> 昨{y.limit_down_stock_count}</span>}</div>
-        <div>封板率 <span className="tabular text-red font-bold">{formatPct(stats.seal_rate)}</span>{y?.seal_rate != null && <span className="text-gray text-[10px]"> 昨{formatPct(y.seal_rate)}</span>}</div>
+        <div>涨停 <span className="tabular text-red font-bold">{stats.limit_up_stock_count}</span>
+          <div className="text-gray text-[10px] leading-tight">昨 {y?.limit_up_stock_count ?? '-'}</div></div>
+        <div>炸板 <span className="tabular text-amber font-bold">{stats.open_stock_count}</span>
+          <div className="text-gray text-[10px] leading-tight">昨 {y?.open_stock_count ?? '-'}</div></div>
+        <div>跌停 <span className="tabular text-green font-bold">{stats.limit_down_stock_count}</span>
+          <div className="text-gray text-[10px] leading-tight">昨 {y?.limit_down_stock_count ?? '-'}</div></div>
+        <div>封板率 <span className="tabular text-red font-bold">{formatPct(stats.seal_rate)}</span>
+          <div className="text-gray text-[10px] leading-tight">昨 {y?.seal_rate != null ? formatPct(y.seal_rate) : '-'}</div></div>
       </div>
     </div>
   )
