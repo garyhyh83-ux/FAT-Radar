@@ -49,7 +49,7 @@ export default function StockLens() {
   return (
     <>
       <div className="fixed inset-0 z-40 bg-black/40 animate-fade-in" onClick={close} />
-      <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[600px] bg-panel rounded-xl border-2 border-[#A855F7] shadow-2xl max-h-[75vh] overflow-auto p-4 animate-pop-in">
+      <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[600px] bg-panel rounded-xl border-2 border-[#A855F7] shadow-[0_0_16px_rgba(168,85,247,0.7),0_0_42px_rgba(168,85,247,0.35)] max-h-[75vh] overflow-auto p-4 animate-pop-in">
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-sm font-bold text-amber">个股透视镜</h2>
         <button onClick={close}
