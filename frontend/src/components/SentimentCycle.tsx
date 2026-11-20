@@ -2,7 +2,7 @@ import { useRadarStore } from '../store/useRadarStore'
 import { formatPct } from '../utils/formatters'
 
 const COLORS: Record<string, string> = {
-  '冰点期': '#6B7280',
+  '冰点期': '#38BDF8',
   '发酵期': '#FFB800',
   '高潮期': '#FF3B5C',
   '退潮期': '#00D084',
@@ -59,8 +59,8 @@ export default function SentimentCycle() {
             {sentiment.phase}
           </text>
         </svg>
-        <div className="mt-2 px-2.5 py-1.5 rounded-lg border text-sm font-bold text-center leading-snug"
-          style={{ color: curColor, borderColor: curColor, background: `${curColor}1A`, boxShadow: `0 0 14px ${curColor}40` }}>
+        <div className="mt-2 px-3 py-2 rounded-lg border-2 text-sm font-bold text-center leading-snug"
+          style={{ color: curColor, borderColor: curColor, background: `${curColor}22`, boxShadow: `0 0 20px ${curColor}66` }}>
           {sentiment.advice}
         </div>
       </div>
