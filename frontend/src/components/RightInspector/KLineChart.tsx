@@ -42,10 +42,9 @@ function pct(v: number | null | undefined): string {
 }
 
 const RANGE_OPTIONS: { key: 'all' | number; label: string }[] = [
-  { key: 'all', label: '全部' },
-  { key: 30, label: '30日' },
   { key: 90, label: '90日' },
   { key: 180, label: '180日' },
+  { key: 'all', label: '全部' },
 ]
 
 export default function KLineChart({ thscode, name, onClose }: { thscode: string; name?: string; onClose: () => void }) {
