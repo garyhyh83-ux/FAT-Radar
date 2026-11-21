@@ -50,36 +50,32 @@ export default function LadderMatrix() {
         </span>
       </div>
 
-      {/* 连板天梯矩阵（横向：板位为行、日期为列，过去→现在，日期在下方） */}
-      <div className="overflow-x-auto">
-        <table className="border-collapse">
-          <tbody>
-            {levelRows.map(({ level, counts }) => (
-              <tr key={level}>
-                <td className="text-[10px] text-gray pr-2 whitespace-nowrap sticky left-0 bg-panel">{level}</td>
-                {counts.map((c, i) => (
-                  <td key={i} className="p-[1px]">
-                    <div className="w-[18px] h-[18px] flex items-center justify-center rounded-[3px] text-[9px] font-bold tabular"
-                      style={{ background: c > 0 ? HAS : EMPTY, color: c > 0 ? '#fff' : 'transparent' }}>
-                      {c > 0 ? c : ''}
-                    </div>
-                  </td>
-                ))}
-              </tr>
-            ))}
-            {/* 底部日期行（过去 → 现在） */}
-            <tr>
-              <td className="sticky left-0 bg-panel" />
-              {dates.map((d) => (
-                <td key={d} className="p-[1px] align-bottom">
-                  <div className="h-9 flex justify-center items-end pb-0.5">
-                    <span className="[writing-mode:vertical-rl] text-[9px] text-gray whitespace-nowrap leading-none">{fmtDate(d)}</span>
-                  </div>
-                </td>
+      {/* 连板天梯矩阵（横向铺满：高位板在上、日期为列过去→现在，日期在下方，长方形格） */}
+      <div className="flex flex-col gap-[2px]">
+        {levelRows.map(({ level, counts }) => (
+          <div key={level} className="flex items-center gap-[2px]">
+            <div className="w-9 shrink-0 text-[10px] text-gray text-right pr-1">{level}</div>
+            <div className="flex-1 flex gap-[2px]">
+              {counts.map((c, i) => (
+                <div key={i} className="flex-1 h-[16px] flex items-center justify-center rounded-[2px] text-[9px] font-bold tabular"
+                  style={{ background: c > 0 ? HAS : EMPTY, color: c > 0 ? '#fff' : 'transparent' }}>
+                  {c > 0 ? c : ''}
+                </div>
               ))}
-            </tr>
-          </tbody>
-        </table>
+            </div>
+          </div>
+        ))}
+        {/* 底部日期行（过去 → 现在） */}
+        <div className="flex items-center gap-[2px]">
+          <div className="w-9 shrink-0" />
+          <div className="flex-1 flex gap-[2px]">
+            {dates.map((d) => (
+              <div key={d} className="flex-1 flex justify-center items-end h-7">
+                <span className="[writing-mode:vertical-rl] text-[9px] text-gray whitespace-nowrap leading-none">{fmtDate(d)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
 
       <div className="text-[10px] text-gray">数据源：同花顺金融数据 API · 连板天梯近 30 交易日 · 非投资建议</div>
