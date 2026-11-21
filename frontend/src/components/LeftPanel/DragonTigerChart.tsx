@@ -290,30 +290,32 @@ export default function DragonTigerChart() {
 
       {/* 概念流向图 + 排行 */}
       <div className="grid grid-cols-[2.2fr_0.8fr] gap-2">
-        <div className="border border-[#3E6DB5] bg-panel rounded">
-          <div className="px-3 py-2 border-b border-panel">
+        <div className="border border-[#3E6DB5] bg-panel rounded flex flex-col h-[408px]">
+          <div className="px-3 py-2 border-b border-panel shrink-0">
             <div className="text-xs text-[#EAF2FF] font-medium">概念净额流向</div>
             <div className="text-[10px] text-gray">¥ 流向各概念 · 上为净流入、下为净流出 · 线宽随金额</div>
           </div>
-          <div className="h-[360px]">
+          <div className="flex-1 min-h-0">
             <FlowDiagram concepts={shownConcepts} />
           </div>
         </div>
-        <div className="border border-[#3E6DB5] bg-panel rounded overflow-auto max-h-[360px]">
-          <div className="px-3 py-2 border-b border-panel sticky top-0 bg-panel">
+        <div className="border border-[#3E6DB5] bg-panel rounded flex flex-col h-[408px]">
+          <div className="px-3 py-2 border-b border-panel shrink-0">
             <div className="text-xs text-[#EAF2FF] font-medium">净流向排行</div>
           </div>
-          {shownConcepts.map((c, i) => (
-            <button key={c.name} type="button" onClick={() => setSelIdx(i)}
-              className={`w-full text-left px-3 py-2 border-b border-panel flex items-center gap-2 ${i === selIdx ? 'bg-panel/60' : 'hover:bg-panel/30'}`}>
-              <span style={{ color: c.end >= 0 ? UP : DOWN }}>{c.end >= 0 ? '↗' : '↘'}</span>
-              <span className="flex-1 min-w-0">
-                <span className="text-xs text-[#EAF2EB] block truncate">{c.name}</span>
-                <span className="text-[9px] text-gray block truncate">机构 {signedYi(c.org)} · 游资 {signedYi(c.hot)}</span>
-              </span>
-              <span className="text-xs font-bold tabular" style={{ color: c.end >= 0 ? UP : DOWN }}>{signedYi(c.end)}</span>
-            </button>
-          ))}
+          <div className="flex-1 min-h-0 overflow-auto">
+            {shownConcepts.map((c, i) => (
+              <button key={c.name} type="button" onClick={() => setSelIdx(i)}
+                className={`w-full text-left px-3 py-2 border-b border-panel flex items-center gap-2 ${i === selIdx ? 'bg-panel/60' : 'hover:bg-panel/30'}`}>
+                <span style={{ color: c.end >= 0 ? UP : DOWN }}>{c.end >= 0 ? '↗' : '↘'}</span>
+                <span className="flex-1 min-w-0">
+                  <span className="text-xs text-[#EAF2EB] block truncate">{c.name}</span>
+                  <span className="text-[9px] text-gray block truncate">机构 {signedYi(c.org)} · 游资 {signedYi(c.hot)}</span>
+                </span>
+                <span className="text-xs font-bold tabular" style={{ color: c.end >= 0 ? UP : DOWN }}>{signedYi(c.end)}</span>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
