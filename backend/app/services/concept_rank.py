@@ -1,6 +1,8 @@
 from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
+from app.services.tsi import compute_tsi, aggregate_concept_stats
+
 _BATCH = 50
 _CN_TZ = timezone(timedelta(hours=8))
 
@@ -33,7 +35,7 @@ async def fetch_concept_rank(client, cache) -> list[dict]:
         pct = q.get("price_change_ratio_pct")
         st = stats.get(thscode, {})
         lu = st.get("lu", 0)
-        tsi = _compute_tsi(lu, st.get("seal", 0.0), st.get("board", 0), st.get("break", 0), amplification.get(thscode))
+        tsi = compute_tsi(lu, st.get("seal", 0.0), st.get("board", 0), st.get("break", 0), amplification.get(thscode))
         concepts.append({
             "thscode": thscode,
             "name": it.get("name"),
@@ -73,17 +75,6 @@ async def fetch_concept_stocks(client, thscode: str) -> list[dict]:
         })
     stocks.sort(key=lambda s: -(s["price_change_ratio_pct"] if s["price_change_ratio_pct"] is not None else -1e9))
     return stocks
-
-
-def _compute_tsi(lu: int, seal_sum: float, max_board: int, break_count: int, amplification: float | None) -> float:
-    """题材强度指数：广度 30% + 封单 30% + 量能 25% + 身位 15% - 炸板惩罚。"""
-    s_breadth = min(100.0, lu * 15.0 + max(0, max_board - 1) * 5.0)
-    s_seal = min(100.0, (seal_sum / 1e8) * 20.0)
-    s_volume = min(100.0, max(0.0, (amplification or 0.0)) * 50.0)
-    s_position = min(100.0, max_board * 20.0)
-    p_break = min(30.0, break_count * 10.0)
-    tsi = 0.30 * s_breadth + 0.30 * s_seal + 0.25 * s_volume + 0.15 * s_position - p_break
-    return round(max(0.0, tsi), 1)
 
 
 async def _batch_snapshot(client, codes: list[str], path: str) -> dict:

@@ -4,7 +4,8 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from app.models.schemas import LimitUpPoolItem
-from app.services.sector_aggregator import aggregate_sectors, split_reason
+from app.services.sector_aggregator import aggregate_sectors, is_noise_concept, split_reason
+from app.services.tsi import aggregate_concept_stats, concept_tsi
 
 CN = ZoneInfo("Asia/Shanghai")
 MAX_CAP = 5_000_000_000.0   # 50 亿
@@ -60,6 +61,66 @@ def _group_pool(items, float_cap: dict) -> tuple[list[str], list[str]]:
         elif it.continue_day_cnt == 1 and cap > MIN_NOISE_CAP and not in_mainline:
             noise_codes.append(it.thscode)
     return main_codes, noise_codes
+
+
+def _group_pool_tsi(items, float_cap: dict, stock_concepts: dict, tsi_map: dict) -> tuple[list[str], list[str]]:
+    """按 TSI 主线 Top3 + 连板数 + 市值分组。"""
+    top3 = {c for c, _ in sorted(tsi_map.items(), key=lambda kv: -kv[1])[:3]}
+    main_codes: list[str] = []
+    noise_codes: list[str] = []
+    for it in items:
+        cap = float_cap.get(it.thscode)
+        if cap is None:
+            continue
+        in_mainline = bool((stock_concepts.get(it.thscode) or set()) & top3)
+        if it.continue_day_cnt >= 3 and cap < MAX_CAP and in_mainline:
+            main_codes.append(it.thscode)
+        elif it.continue_day_cnt == 1 and cap > MIN_NOISE_CAP and not in_mainline:
+            noise_codes.append(it.thscode)
+    return main_codes, noise_codes
+
+
+async def _fetch_day_concepts(client, items, date_ms) -> tuple[dict, dict]:
+    """回测某日：拉炸板池 + 反查概念，计算 TSI。返回 (stock_concepts, tsi_map)。"""
+    break_codes: set[str] = set()
+    try:
+        bp = await client.get("/api/a-share/special-data/limit-break-pool",
+                              params={"date_ms": date_ms, "page": 1, "size": 200})
+        if isinstance(bp, dict):
+            for it in (bp.get("item") or []):
+                if it.get("thscode"):
+                    break_codes.add(it["thscode"])
+    except Exception:
+        pass
+
+    codes = [it.thscode for it in items]
+    all_codes = list(dict.fromkeys(codes + list(break_codes)))
+    stock_concepts: dict[str, set[str]] = {}
+    for i in range(0, len(all_codes), 100):
+        batch = all_codes[i:i + 100]
+        try:
+            data = await client.get(
+                "/api/a-share-index/constituents/ths-index-list-by-stock",
+                params={"thscode": ",".join(batch), "type": "cn_concept"},
+            )
+        except Exception:
+            continue
+        if isinstance(data, dict):
+            for entry in (data.get("item") or []):
+                code = entry.get("thscode")
+                if not code:
+                    continue
+                cs = set()
+                for x in (entry.get("index_list") or []):
+                    if isinstance(x, dict) and x.get("thscode") and not is_noise_concept(x.get("name", "")):
+                        cs.add(x["thscode"])
+                stock_concepts[code] = cs
+
+    lu_detail = {it.thscode: {"board": it.continue_day_cnt or 1,
+                              "seal": it.max_seal_money or it.seal_money or 0} for it in items}
+    stats = aggregate_concept_stats(lu_detail, break_codes, stock_concepts)
+    tsi_map = concept_tsi(stats)  # 量能=0（回测不拉历史成交额）
+    return stock_concepts, tsi_map
 
 
 def _record_return(accs: list[dict], close_d, open_d1, close_d1) -> None:
@@ -199,7 +260,8 @@ async def compute_backtest_v2(client, float_cap: dict, days: int) -> dict:
 
         items = [LimitUpPoolItem(**it) for it in raw_items
                  if isinstance(it, dict) and it.get("thscode")]
-        main_codes, noise_codes = _group_pool(items, float_cap)
+        stock_concepts, tsi_map = await _fetch_day_concepts(client, items, d_ms)
+        main_codes, noise_codes = _group_pool_tsi(items, float_cap, stock_concepts, tsi_map)
 
         main_accs = [mainline]
         noise_accs = [noise]

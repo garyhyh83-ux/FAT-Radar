@@ -6,6 +6,7 @@ from app.storage.redis_cache import RedisCache
 from app.services.strategy_filter import classify_first_board, one_to_two_summary, evaluate_sentiment_cycle, evaluate_market_temperature
 from app.services.snapshot_diff import diff_limit_up_pool, diff_re_seal
 from app.services.sector_aggregator import is_noise_concept
+from app.services.tsi import aggregate_concept_stats, concept_tsi
 
 logger = logging.getLogger(__name__)
 
@@ -626,13 +627,12 @@ class MarketJobs:
                         concept_name[cth] = x.get("name", cth)
                         stock_concepts.setdefault(code, set()).add(cth)
 
-        # 仅统计涨停股的题材（跌停股不参与主线题材计数）
-        concept_count: dict[str, int] = {}
-        concept_max_board: dict[str, int] = {}
-        for code in codes:
-            for cth in (stock_concepts.get(code) or set()):
-                concept_count[cth] = concept_count.get(cth, 0) + 1
-                concept_max_board[cth] = max(concept_max_board.get(cth, 0), board_by_code.get(code, 1))
+        # 题材强度指数 TSI：广度 + 封单 + 身位 - 炸板（量能=0，调度器不拉历史成交额）
+        seal_by_code = {it.thscode: (it.max_seal_money or it.seal_money or 0) for it in items}
+        break_codes = set((self._cache.get_snapshot("break_pool") or {}).keys())
+        lu_detail = {code: {"board": board_by_code.get(code, 1), "seal": seal_by_code.get(code, 0)} for code in codes}
+        concept_stats = aggregate_concept_stats(lu_detail, break_codes, stock_concepts)
+        concept_tsi_map = concept_tsi(concept_stats)
 
         # 个股 -> 概念名列表（供前端下钻过滤）
         stock_concept_names: dict[str, list[str]] = {
@@ -640,13 +640,15 @@ class MarketJobs:
             for code, cs in stock_concepts.items()
         }
 
-        top_concepts = sorted(concept_count.items(), key=lambda kv: (-kv[1], kv[0]))[: self._cfg.main_sector_top_n]
+        top_concepts = sorted(concept_tsi_map.items(), key=lambda kv: (-kv[1], kv[0]))[: self._cfg.main_sector_top_n]
 
-        # 主线：涨停家数最多且有梯队（含 2 板及以上连板）的第一个；其余支线
+        # 主线：TSI 最高且有梯队（含 2 板及以上连板）的第一个；其余支线
         mainline_thscode = None
         sectors = []
-        for c, n in top_concepts:
-            has_ladder = concept_max_board.get(c, 1) >= 2
+        for c, tsi_score in top_concepts:
+            st = concept_stats.get(c, {})
+            n = st.get("lu", 0)
+            has_ladder = st.get("board", 1) >= 2
             label = "支线"
             if mainline_thscode is None and has_ladder:
                 label = "主线"
@@ -654,6 +656,7 @@ class MarketJobs:
             sectors.append({
                 "name": concept_name.get(c, c),
                 "limit_up_count": n,
+                "tsi": tsi_score,
                 "index_code": c,
                 "index_pct": None,
                 "label": label,

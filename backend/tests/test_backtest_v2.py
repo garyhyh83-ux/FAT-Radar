@@ -76,6 +76,18 @@ class BacktestV2FakeClient:
                 for c in params["thscodes"].split(",")
             ]
             return {"item": item}
+        if "limit-break-pool" in path:
+            return {"pagination": {"total": 0}, "item": []}
+        if "ths-index-list-by-stock" in path:
+            reason_by_code = {it["thscode"]: it["limit_up_reason"] for it in POOL_ITEMS}
+            concept_code = {"AI": "886001.TI", "机器人": "886002.TI", "算力": "886003.TI", "白酒": "886004.TI"}
+            item = []
+            for c in params["thscode"].split(","):
+                reason = reason_by_code.get(c)
+                index_list = [{"thscode": concept_code[reason], "name": reason, "type": "cn_concept"}] \
+                    if reason and reason in concept_code else []
+                item.append({"thscode": c, "index_list": index_list})
+            return {"item": item}
         return None
 
 
