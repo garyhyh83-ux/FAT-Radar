@@ -167,7 +167,10 @@ export default function KLineChart({ thscode }: { thscode: string }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="text-sm font-bold text-amber">前复权日K · 成交量</div>
+        <div className="flex items-center gap-2">
+          <span className="w-[3px] h-[14px] bg-amber rounded-sm" />
+          <span className="text-sm font-bold text-amber">前复权日K · 成交量</span>
+        </div>
         <div className="flex rounded border border-[#2A2F3A] overflow-hidden text-xs">
           {RANGE_OPTIONS.map((r) => (
             <button key={r.label} onClick={() => setRange(r.key)}

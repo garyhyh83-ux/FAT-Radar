@@ -84,7 +84,10 @@ export default function StockLens() {
 
           {/* 右：透视镜 */}
           <div className="min-w-0 overflow-auto pr-1 border-l border-[#3E6DB5] pl-4">
-            <div className="text-sm font-bold text-amber mb-2">个股透视镜</div>
+            <div className="flex items-center gap-2 mb-2">
+              <span className="w-[3px] h-[14px] bg-amber rounded-sm" />
+              <span className="text-sm font-bold text-amber">个股透视镜</span>
+            </div>
             {lens && (
               <div className="text-xs">
                 {monitor && (
@@ -95,7 +98,7 @@ export default function StockLens() {
 
                 <div className="space-y-3">
                   <div>
-                    <div className="text-amber font-semibold mb-1">题材概念</div>
+                    <div className="text-white font-bold mb-1">题材概念</div>
                     <div className="flex flex-wrap gap-1">
                       {concepts.map((c: any) => (
                         <span key={c.thscode}
@@ -109,7 +112,7 @@ export default function StockLens() {
 
                   {industries.length > 0 && (
                     <div>
-                      <div className="text-amber font-semibold mb-1">行业</div>
+                      <div className="text-white font-bold mb-1">行业</div>
                       <div className="flex flex-wrap gap-1">
                         {industries.map((c: any) => (
                           <span key={c.thscode} className="px-1.5 py-0.5 rounded bg-panel text-gray">{c.name}</span>
@@ -119,7 +122,7 @@ export default function StockLens() {
                   )}
 
                   <div>
-                    <div className="text-amber font-semibold mb-1">异动解读</div>
+                    <div className="text-white font-bold mb-1">异动解读</div>
                     {anomaly ? (
                       <>
                         <div className="text-red font-medium">{anomaly.tag_name}</div>
@@ -139,7 +142,7 @@ export default function StockLens() {
 
                   {dtItem && (
                     <div>
-                      <div className="text-amber font-semibold mb-1">龙虎榜（{dt.trade_date}）</div>
+                      <div className="text-white font-bold mb-1">龙虎榜（{dt.trade_date}）</div>
                       {dtItem.org_net_value != null ? (
                         <div className={dtItem.org_net_value >= 0 ? 'text-red' : 'text-green'}>
                           机构净{dtItem.org_net_value >= 0 ? '买' : '卖'} {formatAmount(Math.abs(dtItem.org_net_value))}
@@ -154,7 +157,7 @@ export default function StockLens() {
                   )}
 
                   <div>
-                    <div className="text-amber font-semibold mb-1">人气排名</div>
+                    <div className="text-white font-bold mb-1">人气排名</div>
                     <div className="space-y-0.5">
                       <div>
                         飙升榜{' '}
