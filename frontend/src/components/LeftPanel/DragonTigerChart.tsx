@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import * as echarts from 'echarts'
 import axios from 'axios'
-import type { DragonTigerFlowData } from '../../types/market'
+import type { DragonTigerFlowData, DragonTigerFlowConcept } from '../../types/market'
 
 const UP = '#FF5B68'
 const DOWN = '#24C7A5'
@@ -40,6 +40,13 @@ function topFlowStocks(stocks: { name: string; net: number }[]) {
   return [...pos, ...neg]
 }
 
+// Top5 净流入概念 + Top5 净流出概念（共 10 个）
+function topConcepts(concepts: DragonTigerFlowConcept[]) {
+  const pos = concepts.filter((c) => c.end >= 0).slice(0, 5)
+  const neg = concepts.filter((c) => c.end < 0).slice(0, 5)
+  return [...pos, ...neg]
+}
+
 export default function DragonTigerChart() {
   const [days, setDays] = useState(5)
   const [board, setBoard] = useState<Board>('all')
@@ -75,6 +82,7 @@ export default function DragonTigerChart() {
   const valuesKey: 'values' | 'org_values' | 'hot_values' =
     board === 'org' ? 'org_values' : board === 'hot' ? 'hot_values' : 'values'
   const dates = data?.trade_dates ?? []
+  const shownConcepts = topConcepts(concepts)
 
   useEffect(() => {
     // 图表容器在数据加载后才渲染，故在此懒初始化
@@ -82,9 +90,9 @@ export default function DragonTigerChart() {
     if (sankeyRef.current && !sankeyC.current) sankeyC.current = echarts.init(sankeyRef.current)
     if (barsRef.current && !barsC.current) barsC.current = echarts.init(barsRef.current)
 
-    if (!data || concepts.length === 0) return
-    const idx = Math.min(selIdx, concepts.length - 1)
-    const sel = concepts[idx]
+    if (!data || shownConcepts.length === 0) return
+    const idx = Math.min(selIdx, shownConcepts.length - 1)
+    const sel = shownConcepts[idx]
 
     lineC.current?.setOption({
       backgroundColor: 'transparent',
@@ -109,7 +117,7 @@ export default function DragonTigerChart() {
         textStyle: { color: TEXT, fontSize: 11 },
         valueFormatter: (v: any) => yi(Number(v)),
       },
-      series: concepts.map((c, i) => ({
+      series: shownConcepts.map((c, i) => ({
         type: 'line',
         name: c.name,
         data: c[valuesKey].map((v) => v / 1e8),
@@ -195,7 +203,7 @@ export default function DragonTigerChart() {
   const top5 = concepts.slice(0, 5).reduce((a, c) => a + Math.abs(c.end), 0)
   const totalAbs = concepts.reduce((a, c) => a + Math.abs(c.end), 0)
   const top5Ratio = totalAbs > 0 ? (top5 / totalAbs * 100).toFixed(1) + '%' : '--'
-  const sel = concepts[Math.min(selIdx, concepts.length - 1)]
+  const sel = shownConcepts[Math.min(selIdx, shownConcepts.length - 1)]
 
   return (
     <div className="flex flex-col gap-2.5">
@@ -256,7 +264,7 @@ export default function DragonTigerChart() {
           <div className="px-3 py-2 border-b border-panel sticky top-0 bg-panel">
             <div className="text-xs text-[#EAF2FF] font-medium">区间净流向排行</div>
           </div>
-          {concepts.map((c, i) => (
+          {shownConcepts.map((c, i) => (
             <button key={c.name} type="button" onClick={() => setSelIdx(i)}
               className={`w-full text-left px-3 py-2 border-b border-panel flex items-center gap-2 ${i === selIdx ? 'bg-panel/60' : 'hover:bg-panel/30'}`}>
               <span className={`text-sm ${c.end >= 0 ? '' : ''}`} style={{ color: c.end >= 0 ? UP : DOWN }}>{c.end >= 0 ? '↗' : '↘'}</span>
