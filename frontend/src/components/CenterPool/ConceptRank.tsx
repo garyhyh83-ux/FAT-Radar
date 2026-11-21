@@ -50,12 +50,18 @@ export default function ConceptRank() {
           </div>
           <div className="text-[10px] text-gray mt-0.5">按涨跌幅降序 · 共 {concepts.length} 个概念</div>
         </div>
+        <div className="flex items-center gap-2 px-3 py-1 border-b border-panel text-[10px] text-gray shrink-0">
+          <span className="flex-1">概念</span>
+          <span className="w-8 text-right">涨停</span>
+          <span className="w-16 text-right">涨跌幅</span>
+        </div>
         <div className="flex-1 overflow-auto">
           {concepts.map((c) => (
             <button key={c.thscode} onClick={() => setSelected(c)}
-              className={`w-full text-left px-3 py-1.5 flex items-center justify-between gap-2 border-b border-panel ${selected?.thscode === c.thscode ? 'bg-panel/60' : 'hover:bg-panel/30'}`}>
-              <span className="text-xs text-[#E5E7EB] truncate">{c.name}</span>
-              <span className="text-xs font-bold tabular shrink-0" style={{ color: pctColor(c.price_change_ratio_pct) }}>{fmtPct(c.price_change_ratio_pct)}</span>
+              className={`w-full text-left px-3 py-1.5 flex items-center gap-2 border-b border-panel ${selected?.thscode === c.thscode ? 'bg-panel/60' : 'hover:bg-panel/30'}`}>
+              <span className="text-xs text-[#E5E7EB] truncate flex-1">{c.name}</span>
+              <span className="text-xs tabular text-amber w-8 text-right shrink-0">{c.limit_up_count ?? 0}</span>
+              <span className="text-xs font-bold tabular w-16 text-right shrink-0" style={{ color: pctColor(c.price_change_ratio_pct) }}>{fmtPct(c.price_change_ratio_pct)}</span>
             </button>
           ))}
           {concepts.length === 0 && <div className="text-gray text-sm p-3">加载中…</div>}

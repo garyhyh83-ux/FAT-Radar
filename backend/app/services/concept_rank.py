@@ -4,7 +4,7 @@ _BATCH = 50
 
 
 async def fetch_concept_rank(client) -> list[dict]:
-    """所有 A 股概念指数，按涨跌幅降序。"""
+    """所有 A 股概念指数，按涨跌幅降序，附涨停家数。"""
     catalog = await client.get(
         "/api/a-share-index/catalog/ths-index-list", params={"tag": "cn_concept"}
     )
@@ -14,6 +14,7 @@ async def fetch_concept_rank(client) -> list[dict]:
 
     codes = [it.get("thscode") for it in items if it.get("thscode")]
     quotes = await _batch_snapshot(client, codes, "/api/a-share-index/prices/snapshot")
+    limit_up_count = await _limit_up_count_by_concept(client)
 
     concepts = []
     for it in items:
@@ -25,6 +26,7 @@ async def fetch_concept_rank(client) -> list[dict]:
             "name": it.get("name"),
             "price_change_ratio_pct": pct,
             "last_price": q.get("last_price"),
+            "limit_up_count": limit_up_count.get(thscode, 0),
         })
     concepts.sort(key=lambda c: -(c["price_change_ratio_pct"] if c["price_change_ratio_pct"] is not None else -1e9))
     return concepts
@@ -67,3 +69,48 @@ async def _batch_snapshot(client, codes: list[str], path: str) -> dict:
                 if q.get("thscode"):
                     out[q["thscode"]] = q
     return out
+
+
+async def _limit_up_count_by_concept(client) -> dict:
+    """涨停池（最近交易日）→ 个股反查概念，聚合每个概念 thscode 的涨停家数。"""
+    # 最近交易日
+    cal = await client.get("/api/a-share/calendar/trading-days")
+    date_ms = None
+    if isinstance(cal, dict):
+        cal_items = cal.get("item") or []
+        if cal_items:
+            date_ms = cal_items[-1].get("date_ms")
+    if not date_ms:
+        return {}
+
+    codes = []
+    page = 1
+    while True:
+        data = await client.get(
+            "/api/a-share/special-data/limit-up-pool",
+            params={"date_ms": date_ms, "page": page, "size": 200,
+                    "sort_field": "continue_day_cnt", "sort_dir": "desc"},
+        )
+        if not isinstance(data, dict):
+            break
+        items = data.get("item") or []
+        codes.extend(it.get("thscode") for it in items if it.get("thscode"))
+        total = (data.get("pagination") or {}).get("total", 0)
+        if not items or page * 200 >= total:
+            break
+        page += 1
+
+    count: dict[str, int] = {}
+    for i in range(0, len(codes), 100):
+        chunk = codes[i:i + 100]
+        data = await client.get(
+            "/api/a-share-index/constituents/ths-index-list-by-stock",
+            params={"thscode": ",".join(chunk), "type": "cn_concept"},
+        )
+        if isinstance(data, dict):
+            for item in (data.get("item") or []):
+                for idx in (item.get("index_list") or []):
+                    code = idx.get("thscode")
+                    if code:
+                        count[code] = count.get(code, 0) + 1
+    return count
