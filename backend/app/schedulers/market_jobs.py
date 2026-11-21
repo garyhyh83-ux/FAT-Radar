@@ -382,6 +382,12 @@ class MarketJobs:
             page += 1
         self._cache.set_json("abnormal_monitor", [it for it in all_items if not _is_convertible_bond(it)])
 
+    async def poll_concept_rank(self) -> None:
+        """概念板块 TSI：后台预计算，前端秒开。"""
+        from app.services.concept_rank import fetch_concept_rank
+        concepts = await fetch_concept_rank(self._client, self._cache)
+        self._cache.set_json("concept_rank", concepts, ttl=600)
+
     async def poll_abnormal_history(self) -> None:
         """异动监控历史（近一月异动，拉全 state=history 后按 30 天过滤）。"""
         all_items = []

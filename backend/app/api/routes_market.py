@@ -99,6 +99,6 @@ async def concept_stocks(request: Request, thscode: str):
     cached = cache.get_json(key)
     if cached is not None:
         return cached
-    stocks = await fetch_concept_stocks(request.app.state.ths, thscode)
+    stocks = await fetch_concept_stocks(request.app.state.ths, thscode, cache)
     cache.set_json(key, stocks, ttl=300)
     return stocks

@@ -48,7 +48,7 @@ async def fetch_concept_rank(client, cache) -> list[dict]:
     return concepts
 
 
-async def fetch_concept_stocks(client, thscode: str) -> list[dict]:
+async def fetch_concept_stocks(client, thscode: str, cache) -> list[dict]:
     """某概念指数当前成分股，按涨跌幅降序，附连板数（0=非涨停，1=首板，N=N板）。"""
     data = await client.get(
         "/api/a-share-index/constituents/ths-stock-list", params={"thscode": thscode}
@@ -59,8 +59,8 @@ async def fetch_concept_stocks(client, thscode: str) -> list[dict]:
 
     codes = [it.get("thscode") for it in items if it.get("thscode")]
     quotes = await _batch_snapshot(client, codes, "/api/a-share/prices/snapshot")
-    board_map = await _limit_up_board_map(client)
-    limit_down_codes = await _limit_down_codes(client)
+    board_map = await _limit_up_board_map(client, cache)
+    limit_down_codes = await _limit_down_codes(client, cache)
 
     stocks = []
     for it in items:
@@ -133,8 +133,12 @@ async def _latest_date_ms(client) -> int | None:
     return None
 
 
-async def _limit_down_codes(client) -> set[str]:
-    """跌停池 → thscode 集合。"""
+async def _limit_down_codes(client, cache) -> set[str]:
+    """跌停池 → thscode 集合（缓存 60s，跨概念共享）。"""
+    key = "concept_limit_down_codes"
+    cached = cache.get_json(key)
+    if cached is not None:
+        return set(cached)
     date_ms = await _latest_date_ms(client)
     if not date_ms:
         return set()
@@ -155,11 +159,16 @@ async def _limit_down_codes(client) -> set[str]:
         if not items or page * 200 >= total:
             break
         page += 1
+    cache.set_json(key, list(codes), ttl=60)
     return codes
 
 
-async def _limit_up_board_map(client) -> dict:
-    """涨停池（最近交易日）→ {stock_thscode: 连板数}。"""
+async def _limit_up_board_map(client, cache) -> dict:
+    """涨停池（最近交易日）→ {stock_thscode: 连板数}（缓存 60s，跨概念共享）。"""
+    key = "concept_limit_up_board"
+    cached = cache.get_json(key)
+    if cached is not None:
+        return cached
     date_ms = await _latest_date_ms(client)
     if not date_ms:
         return {}
@@ -182,6 +191,7 @@ async def _limit_up_board_map(client) -> dict:
         if not items or page * 200 >= total:
             break
         page += 1
+    cache.set_json(key, board_map, ttl=60)
     return board_map
 
 
