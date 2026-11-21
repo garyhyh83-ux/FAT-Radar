@@ -281,7 +281,7 @@ export default function DragonTigerChart() {
           ['游资净额', signedYi(s.hot_money_net_value), s.hot_money_net_value >= 0 ? UP : DOWN],
           ['Top5集中度', top5Ratio, ''],
         ].map(([label, value, color]) => (
-          <div key={label as string} className="px-3 py-2 rounded-lg border border-[#3E6DB5] bg-[#12263A]">
+          <div key={label as string} className="px-3 py-2 rounded-lg border border-[#4A6488] bg-[#12263A]">
             <div className="text-[11px] text-gray">{label}</div>
             <div className="text-base font-bold tabular" style={{ color: (color as string) || TEXT }}>{value}</div>
           </div>
@@ -290,7 +290,7 @@ export default function DragonTigerChart() {
 
       {/* 概念流向图 + 排行 */}
       <div className="grid grid-cols-[2.2fr_0.8fr] gap-2">
-        <div className="border border-[#3E6DB5] bg-panel rounded flex flex-col h-[408px]">
+        <div className="border border-[#4A6488] bg-panel rounded flex flex-col h-[408px]">
           <div className="px-3 py-2 border-b border-panel shrink-0">
             <div className="text-xs text-[#EAF2FF] font-medium">概念净额流向</div>
             <div className="text-[10px] text-gray">¥ 流向各概念 · 上为净流入、下为净流出 · 线宽随金额</div>
@@ -299,7 +299,7 @@ export default function DragonTigerChart() {
             <FlowDiagram concepts={shownConcepts} />
           </div>
         </div>
-        <div className="border border-[#3E6DB5] bg-panel rounded flex flex-col h-[408px]">
+        <div className="border border-[#4A6488] bg-panel rounded flex flex-col h-[408px]">
           <div className="px-3 py-2 border-b border-panel shrink-0">
             <div className="text-xs text-[#EAF2FF] font-medium">净流向排行</div>
           </div>
@@ -321,7 +321,7 @@ export default function DragonTigerChart() {
 
       {/* 资金路径 + 个股贡献 */}
       <div className="grid grid-cols-2 gap-2">
-        <div className="border border-[#3E6DB5] bg-panel rounded">
+        <div className="border border-[#4A6488] bg-panel rounded">
           <div className="px-3 py-2 border-b border-panel">
             <div className="text-xs text-[#EAF2FF] font-medium">机构 / 游资 / 其他 → 概念 → 股票</div>
             <div className="text-[10px] text-gray">{sel?.name} · 资金路径</div>
@@ -330,7 +330,7 @@ export default function DragonTigerChart() {
             <TopologyDiagram concept={sel} />
           </div>
         </div>
-        <div className="border border-[#3E6DB5] bg-panel rounded">
+        <div className="border border-[#4A6488] bg-panel rounded">
           <div className="px-3 py-2 border-b border-panel">
             <div className="text-xs text-[#EAF2FF] font-medium">所选概念个股贡献</div>
             <div className="text-[10px] text-gray">Top5 净流入 + Top5 净流出 · 亿元</div>
