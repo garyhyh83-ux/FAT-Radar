@@ -1,6 +1,8 @@
 from __future__ import annotations
+from datetime import datetime, timedelta, timezone
 
 _BATCH = 50
+_CN_TZ = timezone(timedelta(hours=8))
 
 
 async def fetch_concept_rank(client) -> list[dict]:
@@ -14,6 +16,8 @@ async def fetch_concept_rank(client) -> list[dict]:
 
     codes = [it.get("thscode") for it in items if it.get("thscode")]
     quotes = await _batch_snapshot(client, codes, "/api/a-share-index/prices/snapshot")
+    current_turnover = {c: (quotes.get(c) or {}).get("turnover") or 0 for c in codes}
+    amplification = await _turnover_amplification(client, codes, current_turnover)
     stats = await _concept_stats(client)
 
     concepts = []
@@ -23,7 +27,7 @@ async def fetch_concept_rank(client) -> list[dict]:
         pct = q.get("price_change_ratio_pct")
         st = stats.get(thscode, {})
         lu = st.get("lu", 0)
-        tsi = _compute_tsi(lu, st.get("seal", 0.0), st.get("board", 0), st.get("break", 0), pct)
+        tsi = _compute_tsi(lu, st.get("seal", 0.0), st.get("board", 0), st.get("break", 0), amplification.get(thscode))
         concepts.append({
             "thscode": thscode,
             "name": it.get("name"),
@@ -65,11 +69,11 @@ async def fetch_concept_stocks(client, thscode: str) -> list[dict]:
     return stocks
 
 
-def _compute_tsi(lu: int, seal_sum: float, max_board: int, break_count: int, idx_pct: float | None) -> float:
+def _compute_tsi(lu: int, seal_sum: float, max_board: int, break_count: int, amplification: float | None) -> float:
     """题材强度指数：广度 30% + 封单 30% + 量能 25% + 身位 15% - 炸板惩罚。"""
     s_breadth = min(100.0, lu * 15.0 + max(0, max_board - 1) * 5.0)
     s_seal = min(100.0, (seal_sum / 1e8) * 20.0)
-    s_volume = min(100.0, max(0.0, (idx_pct or 0.0)) * 20.0)
+    s_volume = min(100.0, max(0.0, (amplification or 0.0)) * 50.0)
     s_position = min(100.0, max_board * 20.0)
     p_break = min(30.0, break_count * 10.0)
     tsi = 0.30 * s_breadth + 0.30 * s_seal + 0.25 * s_volume + 0.15 * s_position - p_break
@@ -86,6 +90,34 @@ async def _batch_snapshot(client, codes: list[str], path: str) -> dict:
                 if q.get("thscode"):
                     out[q["thscode"]] = q
     return out
+
+
+async def _turnover_amplification(client, codes: list[str], current_turnover: dict) -> dict:
+    """概念指数成交额放大倍数 = 今日成交额 / 前 5 个交易日均额。"""
+    now = datetime.now(_CN_TZ)
+    end_ms = int(now.timestamp() * 1000)
+    start_ms = int((now - timedelta(days=30)).timestamp() * 1000)
+
+    amp_map: dict[str, float] = {}
+    for i in range(0, len(codes), 10):
+        chunk = codes[i:i + 10]
+        data = await client.get(
+            "/api/a-share-index/prices/historical-batch",
+            params={"thscodes": ",".join(chunk), "interval": "1d", "start": start_ms, "end": end_ms},
+        )
+        if not isinstance(data, dict):
+            continue
+        for group in (data.get("item") or []):
+            thscode = group.get("thscode")
+            bars = group.get("item") or []
+            if not thscode or len(bars) < 6:
+                continue
+            prev = [b.get("turnover") or 0 for b in bars[-6:-1]]
+            avg_prev = sum(prev) / len(prev) if prev else 0
+            cur = current_turnover.get(thscode) or 0
+            if avg_prev > 0 and cur > 0:
+                amp_map[thscode] = cur / avg_prev
+    return amp_map
 
 
 async def _latest_date_ms(client) -> int | None:
