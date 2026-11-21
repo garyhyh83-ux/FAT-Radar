@@ -27,6 +27,8 @@ export default function LadderMatrix() {
 
   const { trade_date, limit_up_count, max_board, board_level_counts, max_board_trend, matrix } = data
   const trendMax = Math.max(1, ...max_board_trend.map((t) => t.max_board ?? 0))
+  const dates = matrix.rows.map((r) => r.date)
+  const levelRows = matrix.levels.map((level, li) => ({ level, counts: matrix.rows.map((r) => r.counts[li]) }))
 
   return (
     <div className="space-y-3">
@@ -54,22 +56,22 @@ export default function LadderMatrix() {
         </div>
       </div>
 
-      {/* 连板天梯矩阵 */}
-      <div className="overflow-auto">
+      {/* 连板天梯矩阵（横向：板位为行、日期为列） */}
+      <div className="overflow-x-auto">
         <table className="border-collapse">
           <thead>
             <tr>
-              <th className="text-[10px] text-gray font-normal text-left pr-2 pb-1 sticky left-0 bg-panel">日期</th>
-              {matrix.levels.map((l) => (
-                <th key={l} className="text-[10px] text-gray font-normal px-1 pb-1">{l}</th>
+              <th className="text-[10px] text-gray font-normal text-left pr-2 pb-1 sticky left-0 bg-panel">板位</th>
+              {dates.map((d) => (
+                <th key={d} className="text-[9px] text-gray font-normal px-1 pb-1 whitespace-nowrap">{fmtDate(d)}</th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {matrix.rows.map((r) => (
-              <tr key={r.date}>
-                <td className="text-[10px] text-gray pr-2 whitespace-nowrap">{fmtDate(r.date)}</td>
-                {r.counts.map((c, i) => (
+            {levelRows.map(({ level, counts }) => (
+              <tr key={level}>
+                <td className="text-[10px] text-gray pr-2 whitespace-nowrap sticky left-0 bg-panel">{level}</td>
+                {counts.map((c, i) => (
                   <td key={i} className="p-[1px]">
                     <div className="w-[18px] h-[18px] flex items-center justify-center rounded-[3px] text-[9px] font-bold tabular"
                       style={{ background: c > 0 ? HAS : EMPTY, color: c > 0 ? '#fff' : 'transparent' }}>
