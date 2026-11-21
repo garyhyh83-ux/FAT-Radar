@@ -21,6 +21,8 @@ const BOARDS: { key: Board; label: string }[] = [
 const RANGES: { days: number; label: string }[] = [
   { days: 1, label: '当天' },
   { days: 5, label: '5日' },
+  { days: 10, label: '10日' },
+  { days: 20, label: '20日' },
 ]
 
 function yi(v: number): string {
