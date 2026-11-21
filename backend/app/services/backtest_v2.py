@@ -40,6 +40,7 @@ class PoolRow:
     thscode: str
     limit_up_reason: str | None
     continue_day_cnt: int
+    seal_money: float
 
 
 def _group_pool(items, float_cap: dict) -> tuple[list[str], list[str]]:
@@ -319,11 +320,21 @@ def compute_backtest_v2_local(archive, float_cap: dict, days: int) -> dict:
         d = dates[idx]
         d1 = dates[idx + 1]
         pool = [PoolRow(thscode=r["thscode"], limit_up_reason=r["reason"],
-                        continue_day_cnt=r["continue_day_cnt"])
+                        continue_day_cnt=r["continue_day_cnt"], seal_money=r["seal_money"] or 0)
                 for r in archive.pool_rows(d)]
         if not pool:
             continue
-        main_codes, noise_codes = _group_pool(pool, float_cap)
+        stock_concepts = archive.stock_concepts_map(d)
+        if stock_concepts:
+            # TSI 口径（归档有概念映射/炸板池时）
+            break_codes = set(archive.break_codes(d))
+            lu_detail = {it.thscode: {"board": it.continue_day_cnt or 1, "seal": it.seal_money or 0} for it in pool}
+            stats = aggregate_concept_stats(lu_detail, break_codes, stock_concepts)
+            tsi_map = concept_tsi(stats)
+            main_codes, noise_codes = _group_pool_tsi(pool, float_cap, stock_concepts, tsi_map)
+        else:
+            # 归档初期无概念映射：降级词频
+            main_codes, noise_codes = _group_pool(pool, float_cap)
 
         seal = seal_map.get(d1)
         if seal is not None and seal >= SEAL_STRONG:

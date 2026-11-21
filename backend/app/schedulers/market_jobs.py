@@ -944,6 +944,29 @@ class MarketJobs:
                 d_codes = [it.get("thscode") for it in d_pool if it.get("thscode")]
         d1_codes = [it.get("thscode") for it in d1_pool if it.get("thscode")]
 
+        # D1 炸板池 + 个股->概念映射（供本地回测 TSI 口径）
+        break_codes = []
+        bp = await self._fetch("/api/a-share/special-data/limit-break-pool",
+                               params={"date_ms": d1_ms, "page": 1, "size": 200})
+        if isinstance(bp, dict):
+            break_codes = [it.get("thscode") for it in (bp.get("item") or []) if it.get("thscode")]
+        self._archive.replace_break_pool(d1, break_codes)
+
+        concept_rows: list[tuple[str, str]] = []
+        for i in range(0, len(d1_codes), 100):
+            batch = d1_codes[i:i + 100]
+            data = await self._fetch("/api/a-share-index/constituents/ths-index-list-by-stock",
+                                     params={"thscode": ",".join(batch), "type": "cn_concept"})
+            if isinstance(data, dict):
+                for entry in (data.get("item") or []):
+                    code = entry.get("thscode")
+                    if not code:
+                        continue
+                    for x in (entry.get("index_list") or []):
+                        if isinstance(x, dict) and x.get("thscode") and not is_noise_concept(x.get("name", "")):
+                            concept_rows.append((code, x["thscode"]))
+        self._archive.replace_stock_concepts(d1, concept_rows)
+
         union = list(dict.fromkeys(d_codes + d1_codes))
         await self._archive_bars(union, d_ms, d1_ms)
 

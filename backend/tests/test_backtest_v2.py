@@ -215,6 +215,15 @@ def _build_local_archive():
     ])
     # archive_eod 只给 d1 写 daily_stats；前一日 D 仅靠 limit_up_pool 进入交易日历（trading_dates 并集）
     db.upsert_daily_stats({"date": "2026-11-11", "seal_rate": 0.8, "limit_up_count": 5, "open_count": 1})
+    # 炸板池 + 个股->概念映射（供本地回测 TSI 口径）
+    db.replace_break_pool("2026-11-10", [])
+    db.replace_stock_concepts("2026-11-10", [
+        (MAIN_CODE, "886001.TI"),    # AI
+        ("600003.SH", "886001.TI"),  # AI
+        ("600004.SH", "886002.TI"),  # 机器人
+        ("600005.SH", "886003.TI"),  # 算力
+        (NOISE_CODE, "886004.TI"),   # 白酒
+    ])
     return db
 
 

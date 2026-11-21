@@ -43,6 +43,22 @@ class DuckDBArchive:
             )
             """
         )
+        self._conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS break_pool (
+                date VARCHAR, thscode VARCHAR,
+                PRIMARY KEY (date, thscode)
+            )
+            """
+        )
+        self._conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS stock_concepts (
+                date VARCHAR, thscode VARCHAR, concept VARCHAR,
+                PRIMARY KEY (date, thscode, concept)
+            )
+            """
+        )
 
     def append_limit_up(self, rows: list[dict]) -> None:
         self._conn.executemany(
@@ -101,11 +117,37 @@ class DuckDBArchive:
 
     def pool_rows(self, date: str) -> list[dict]:
         rows = self._conn.execute(
-            "SELECT thscode, name, reason, continue_day_cnt FROM limit_up_pool WHERE date = ?",
+            "SELECT thscode, name, reason, continue_day_cnt, seal_money FROM limit_up_pool WHERE date = ?",
             [date],
         ).fetchall()
         return [{"thscode": r[0], "name": r[1], "reason": r[2],
-                 "continue_day_cnt": r[3]} for r in rows]
+                 "continue_day_cnt": r[3], "seal_money": r[4]} for r in rows]
+
+    def replace_break_pool(self, date: str, codes: list[str]) -> None:
+        """按交易日幂等重建炸板池。"""
+        self._conn.execute("DELETE FROM break_pool WHERE date = ?", [date])
+        if codes:
+            self._conn.executemany("INSERT INTO break_pool VALUES (?, ?)", [(date, c) for c in codes])
+
+    def replace_stock_concepts(self, date: str, rows: list[tuple[str, str]]) -> None:
+        """按交易日幂等重建个股->概念映射。rows: [(thscode, concept), ...]"""
+        self._conn.execute("DELETE FROM stock_concepts WHERE date = ?", [date])
+        if rows:
+            self._conn.executemany(
+                "INSERT INTO stock_concepts VALUES (?, ?, ?)", [(date, r[0], r[1]) for r in rows])
+
+    def break_codes(self, date: str) -> list[str]:
+        rows = self._conn.execute("SELECT thscode FROM break_pool WHERE date = ?", [date]).fetchall()
+        return [r[0] for r in rows]
+
+    def stock_concepts_map(self, date: str) -> dict[str, set[str]]:
+        rows = self._conn.execute(
+            "SELECT thscode, concept FROM stock_concepts WHERE date = ?", [date]
+        ).fetchall()
+        m: dict[str, set[str]] = {}
+        for r in rows:
+            m.setdefault(r[0], set()).add(r[1])
+        return m
 
     def pool_codes(self, date: str) -> list[str]:
         rows = self._conn.execute(
