@@ -19,6 +19,11 @@ function isSevere(it: AbnormalMonitorItem): boolean {
   return it.monitor_type === 1 || it.monitor_type === 2
 }
 
+function isConvertibleBond(it: AbnormalMonitorItem): boolean {
+  const ticker = (it.thscode || '').split('.')[0]
+  return ticker.startsWith('11') || ticker.startsWith('12') || (it.name || '').includes('转债')
+}
+
 function Stat({ label, value, color }: { label: string; value: number; color: string }) {
   return (
     <div className="rounded-lg border border-[#2A2F3A] bg-panel px-4 py-3">
@@ -35,6 +40,7 @@ function tagColor(tag: string): string {
 }
 
 function MonitorTable({ items }: { items: AbnormalMonitorItem[] }) {
+  const setLensTarget = useRadarStore((s) => s.setLensTarget)
   return (
     <div className="rounded-lg border border-[#2A2F3A] bg-panel overflow-hidden">
       <table className="w-full text-sm">
@@ -52,7 +58,8 @@ function MonitorTable({ items }: { items: AbnormalMonitorItem[] }) {
             const ongoing = it.end_date_ms == null
             return (
               <tr key={it.thscode ?? `${it.name}-${it.start_date_ms}`}
-                className="border-b border-[#1A1F2A] last:border-0 hover:bg-[#0F141D]">
+                onClick={() => it.thscode && setLensTarget(it.thscode, it.name)}
+                className="border-b border-[#1A1F2A] last:border-0 hover:bg-[#0F141D] cursor-pointer">
                 <td className="px-4 py-2.5">
                   <div className="font-medium" style={{ color: TEXT }}>{it.name ?? '—'}</div>
                   <div className="text-[10px] text-gray tabular">{it.thscode ?? ''}</div>
@@ -86,6 +93,7 @@ function MonitorTable({ items }: { items: AbnormalMonitorItem[] }) {
 }
 
 function AnomalySection({ items }: { items: AnomalyAnalysisItem[] }) {
+  const setLensTarget = useRadarStore((s) => s.setLensTarget)
   if (items.length === 0) return null
   return (
     <div className="rounded-lg border border-[#2A2F3A] bg-panel overflow-hidden">
@@ -100,7 +108,8 @@ function AnomalySection({ items }: { items: AnomalyAnalysisItem[] }) {
         {items.map((it, i) => {
           const c = tagColor(it.tag_name)
           return (
-            <div key={it.thscode ?? i} className="px-4 py-2.5 flex items-start gap-3 hover:bg-[#0F141D]">
+            <div key={it.thscode ?? i} onClick={() => it.thscode && setLensTarget(it.thscode, it.stock_name)}
+              className="px-4 py-2.5 flex items-start gap-3 hover:bg-[#0F141D] cursor-pointer">
               <div className="min-w-0 shrink-0" style={{ width: 90 }}>
                 <div className="text-[13px] font-medium truncate" style={{ color: TEXT }}>{it.stock_name}</div>
                 <div className="text-[10px] text-gray tabular truncate">{it.thscode}</div>
@@ -136,7 +145,7 @@ export default function AbnormalMonitor() {
     .filter((it) => it.start_date_ms >= monthAgo)
     .sort((a, b) => b.start_date_ms - a.start_date_ms)
 
-  const items = view === 'current' ? current : monthItems
+  const items = (view === 'current' ? current : monthItems).filter((it) => !isConvertibleBond(it))
 
   const severeCount = items.filter(isSevere).length
   const keyCount = items.length - severeCount

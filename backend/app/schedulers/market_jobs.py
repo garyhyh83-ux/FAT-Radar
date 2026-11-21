@@ -14,6 +14,12 @@ def _is_st_name(name: str | None) -> bool:
     return "ST" in (name or "").upper()
 
 
+def _is_convertible_bond(it: dict) -> bool:
+    """可转债（ticker 以 11/12 开头，或名称含"转债"）。"""
+    ticker = (it.get("thscode") or "").split(".")[0]
+    return ticker.startswith("11") or ticker.startswith("12") or "转债" in (it.get("name") or "")
+
+
 # 竞价涨停近似阈值（主板 10%；20% 板也覆盖）
 AUCTION_LIMIT_PCT = 9.8
 # auction_unmatched（竞价未匹配量）单位为手，1 手 = 100 股
@@ -373,7 +379,7 @@ class MarketJobs:
             if not (data.get("pagination") or {}).get("has_next"):
                 break
             page += 1
-        self._cache.set_json("abnormal_monitor", all_items)
+        self._cache.set_json("abnormal_monitor", [it for it in all_items if not _is_convertible_bond(it)])
 
     async def poll_abnormal_history(self) -> None:
         """异动监控历史（近一月异动，拉全 state=history 后按 30 天过滤）。"""
@@ -391,7 +397,8 @@ class MarketJobs:
             page += 1
         month_ago_ms = int((now_cn() - timedelta(days=30)).timestamp() * 1000)
         recent = [it for it in all_items
-                  if isinstance(it, dict) and (it.get("start_date_ms") or 0) >= month_ago_ms]
+                  if isinstance(it, dict) and not _is_convertible_bond(it)
+                  and (it.get("start_date_ms") or 0) >= month_ago_ms]
         self._cache.set_json("abnormal_monitor_history", recent)
 
     async def poll_anomaly_analysis(self) -> None:
