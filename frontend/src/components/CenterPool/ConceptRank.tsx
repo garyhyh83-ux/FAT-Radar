@@ -15,6 +15,12 @@ function pctColor(v: number | null): string {
   return v >= 0 ? RED : GREEN
 }
 
+function boardLabel(cnt: number | undefined): string {
+  if (!cnt || cnt <= 0) return '—'
+  if (cnt === 1) return '首板'
+  return `${cnt}板`
+}
+
 export default function ConceptRank() {
   const [concepts, setConcepts] = useState<ConceptRankItem[]>([])
   const [selected, setSelected] = useState<ConceptRankItem | null>(null)
@@ -60,7 +66,7 @@ export default function ConceptRank() {
             <button key={c.thscode} onClick={() => setSelected(c)}
               className={`w-full text-left px-3 py-1.5 flex items-center gap-2 border-b border-panel ${selected?.thscode === c.thscode ? 'bg-panel/60' : 'hover:bg-panel/30'}`}>
               <span className="text-xs text-[#E5E7EB] truncate flex-1">{c.name}</span>
-              <span className="text-xs tabular text-amber w-8 text-right shrink-0">{c.limit_up_count ?? 0}</span>
+              <span className="text-xs tabular text-amber w-8 text-right shrink-0">{c.limit_up_count && c.limit_up_count > 0 ? c.limit_up_count : '—'}</span>
               <span className="text-xs font-bold tabular w-16 text-right shrink-0" style={{ color: pctColor(c.price_change_ratio_pct) }}>{fmtPct(c.price_change_ratio_pct)}</span>
             </button>
           ))}
@@ -77,12 +83,19 @@ export default function ConceptRank() {
           </div>
           <div className="text-[10px] text-gray mt-0.5">关联个股按涨跌幅降序 · 共 {stocks.length} 只 · 点击看透视镜</div>
         </div>
+        <div className="flex items-center gap-2 px-3 py-1 border-b border-panel text-[10px] text-gray shrink-0">
+          <span className="flex-1">个股</span>
+          <span className="w-14 text-right">现价</span>
+          <span className="w-10 text-right">连板</span>
+          <span className="w-16 text-right">涨跌幅</span>
+        </div>
         <div className="flex-1 overflow-auto">
           {stocks.map((s) => (
             <button key={s.thscode} onClick={() => setLensTarget(s.thscode, s.name)}
-              className="w-full text-left px-3 py-1.5 flex items-center justify-between gap-2 border-b border-panel hover:bg-panel/30">
-              <span className="text-xs text-[#E5E7EB] truncate">{s.name}</span>
-              <span className="text-xs tabular text-gray shrink-0">{s.last_price != null ? s.last_price.toFixed(2) : '—'}</span>
+              className="w-full text-left px-3 py-1.5 flex items-center gap-2 border-b border-panel hover:bg-panel/30">
+              <span className="text-xs text-[#E5E7EB] truncate flex-1">{s.name}</span>
+              <span className="text-xs tabular text-gray w-14 text-right shrink-0">{s.last_price != null ? s.last_price.toFixed(2) : '—'}</span>
+              <span className={`text-xs tabular w-10 text-right shrink-0 ${(s.board_cnt ?? 0) > 0 ? 'text-amber font-bold' : 'text-gray'}`}>{boardLabel(s.board_cnt)}</span>
               <span className="text-xs font-bold tabular w-16 text-right shrink-0" style={{ color: pctColor(s.price_change_ratio_pct) }}>{fmtPct(s.price_change_ratio_pct)}</span>
             </button>
           ))}

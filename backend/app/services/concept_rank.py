@@ -33,7 +33,7 @@ async def fetch_concept_rank(client) -> list[dict]:
 
 
 async def fetch_concept_stocks(client, thscode: str) -> list[dict]:
-    """某概念指数当前成分股，按涨跌幅降序。"""
+    """某概念指数当前成分股，按涨跌幅降序，附连板数（0=非涨停，1=首板，N=N板）。"""
     data = await client.get(
         "/api/a-share-index/constituents/ths-stock-list", params={"thscode": thscode}
     )
@@ -43,6 +43,7 @@ async def fetch_concept_stocks(client, thscode: str) -> list[dict]:
 
     codes = [it.get("thscode") for it in items if it.get("thscode")]
     quotes = await _batch_snapshot(client, codes, "/api/a-share/prices/snapshot")
+    board_map = await _limit_up_board_map(client)
 
     stocks = []
     for it in items:
@@ -54,6 +55,7 @@ async def fetch_concept_stocks(client, thscode: str) -> list[dict]:
             "name": it.get("name"),
             "price_change_ratio_pct": pct,
             "last_price": q.get("last_price"),
+            "board_cnt": board_map.get(thscode, 0),
         })
     stocks.sort(key=lambda s: -(s["price_change_ratio_pct"] if s["price_change_ratio_pct"] is not None else -1e9))
     return stocks
@@ -71,9 +73,8 @@ async def _batch_snapshot(client, codes: list[str], path: str) -> dict:
     return out
 
 
-async def _limit_up_count_by_concept(client) -> dict:
-    """涨停池（最近交易日）→ 个股反查概念，聚合每个概念 thscode 的涨停家数。"""
-    # 最近交易日
+async def _limit_up_board_map(client) -> dict:
+    """涨停池（最近交易日）→ {stock_thscode: 连板数}。"""
     cal = await client.get("/api/a-share/calendar/trading-days")
     date_ms = None
     if isinstance(cal, dict):
@@ -83,7 +84,7 @@ async def _limit_up_count_by_concept(client) -> dict:
     if not date_ms:
         return {}
 
-    codes = []
+    board_map: dict[str, int] = {}
     page = 1
     while True:
         data = await client.get(
@@ -94,11 +95,20 @@ async def _limit_up_count_by_concept(client) -> dict:
         if not isinstance(data, dict):
             break
         items = data.get("item") or []
-        codes.extend(it.get("thscode") for it in items if it.get("thscode"))
+        for it in items:
+            if it.get("thscode"):
+                board_map[it["thscode"]] = it.get("continue_day_cnt") or 0
         total = (data.get("pagination") or {}).get("total", 0)
         if not items or page * 200 >= total:
             break
         page += 1
+    return board_map
+
+
+async def _limit_up_count_by_concept(client) -> dict:
+    """涨停池 → 个股反查概念，聚合每个概念 thscode 的涨停家数。"""
+    board_map = await _limit_up_board_map(client)
+    codes = list(board_map.keys())
 
     count: dict[str, int] = {}
     for i in range(0, len(codes), 100):
