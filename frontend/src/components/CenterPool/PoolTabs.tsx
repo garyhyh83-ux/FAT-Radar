@@ -2,7 +2,7 @@ import { useState } from 'react'
 import LimitUpTable from './LimitUpTable'
 import AuctionCompare from './AuctionCompare'
 import FirstBoardTable from './FirstBoardTable'
-import OneToTwoTable from './OneToTwoTable'
+import HotTopics from './HotTopics'
 import BreakPoolTable from './BreakPoolTable'
 import LimitDownTable from './LimitDownTable'
 import BacktestPanel from '../BacktestPanel'
@@ -13,7 +13,7 @@ const tabs = [
   { key: 'limitup', label: '涨停股', C: LimitUpTable },
   { key: 'auction', label: '竞价封单', C: AuctionCompare },
   { key: 'first', label: '首板挖掘', C: FirstBoardTable },
-  { key: 'onetwo', label: '一进二晋级', C: OneToTwoTable },
+  { key: 'hot', label: '一眼热点', C: HotTopics },
   { key: 'break', label: '炸板监控', C: BreakPoolTable },
   { key: 'limitdown', label: '跌停', C: LimitDownTable },
   { key: 'backtest', label: '复盘', C: BacktestPanel },

@@ -258,6 +258,7 @@ class MarketJobs:
         await self.poll_market_indexes()
         await self.poll_hot_rank()
         await self.poll_yesterday_stats()
+        await self.poll_hot_topics()
 
     async def poll_hot_rank(self) -> None:
         hot = await self._fetch("/api/a-share/special-data/hot-stock-list")
@@ -289,6 +290,22 @@ class MarketJobs:
                 for it in items:
                     it["price_change_ratio_pct"] = pct_by_code.get(it["thscode"])
         self._cache.set_json("hot_rank", items)
+
+    async def poll_hot_topics(self) -> None:
+        """热门深度专题（一眼热点）。"""
+        data = await self._fetch("/api/news/topic/hot-list",
+                                 params={"tab_id": 1, "limit": 10})
+        if not isinstance(data, dict):
+            return
+        items = [{
+            "id": it.get("id"),
+            "title": it.get("title"),
+            "cover": it.get("cover"),
+            "url": it.get("url"),
+            "pin_label": it.get("pin_label") or "",
+            "important_flag": it.get("important_flag") or 0,
+        } for it in (data.get("items") or [])]
+        self._cache.set_json("hot_topics", items)
 
     async def poll_yesterday_stats(self) -> None:
         """每日一次：拉前一交易日情绪统计，供市场情绪今日/昨日对比。"""

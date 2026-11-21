@@ -88,6 +88,11 @@ export interface NewsFlashItem {
   url: string; create_time_ms: number | null;
 }
 
+export interface HotTopicItem {
+  id: string; title: string; cover: string | null;
+  url: string; pin_label: string; important_flag: number;
+}
+
 export interface BacktestPoint {
   date: string
   seal_rate: number | null
@@ -138,6 +143,7 @@ export interface RadarSnapshot {
   ladder: unknown[];
   dragon_tiger: DragonTigerItem[];
   news_flash: NewsFlashItem[];
+  hot_topics: HotTopicItem[];
   mainline_surge: MainlineSurgeItem[];
   limit_down_pool: LimitDownPoolItem[];
   market_indexes: MarketIndexItem[];
