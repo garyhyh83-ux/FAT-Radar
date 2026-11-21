@@ -25,7 +25,7 @@ export default function ConceptRank() {
   const [concepts, setConcepts] = useState<ConceptRankItem[]>([])
   const [selected, setSelected] = useState<ConceptRankItem | null>(null)
   const [stocks, setStocks] = useState<ConceptRankItem[]>([])
-  const [sortBy, setSortBy] = useState<'pct' | 'tsi'>('pct')
+  const [sortBy, setSortBy] = useState<'pct' | 'tsi'>('tsi')
   const setLensTarget = useRadarStore((s) => s.setLensTarget)
 
   const sortedConcepts = [...concepts].sort((a, b) =>
