@@ -376,7 +376,7 @@ class MarketJobs:
         self._cache.set_json("abnormal_monitor", all_items)
 
     async def poll_abnormal_history(self) -> None:
-        """异动监控历史（近一月异动用，拉全 state=history）。"""
+        """异动监控历史（近一月异动，拉全 state=history 后按 30 天过滤）。"""
         all_items = []
         page = 1
         while True:
@@ -389,7 +389,10 @@ class MarketJobs:
             if not (data.get("pagination") or {}).get("has_next"):
                 break
             page += 1
-        self._cache.set_json("abnormal_monitor_history", all_items)
+        month_ago_ms = int((now_cn() - timedelta(days=30)).timestamp() * 1000)
+        recent = [it for it in all_items
+                  if isinstance(it, dict) and (it.get("start_date_ms") or 0) >= month_ago_ms]
+        self._cache.set_json("abnormal_monitor_history", recent)
 
     async def poll_anomaly_analysis(self) -> None:
         """当日个股异动解读（快速拉升/大涨等，作接近异动信号）。"""
