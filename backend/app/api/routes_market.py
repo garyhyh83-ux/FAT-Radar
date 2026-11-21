@@ -1,10 +1,14 @@
 from __future__ import annotations
+from pathlib import Path
 from fastapi import APIRouter, Depends, Request
 from app.core.config import detect_phase, now_cn
 from app.storage.redis_cache import RedisCache
 from app.services.dragon_tiger_flow import compute_dragon_tiger_flow
+from app.services.ladder_matrix import compute_ladder_matrix
 
 router = APIRouter()
+
+_DUMP_DIR = Path(__file__).resolve().parent.parent.parent / "data"
 
 
 def get_cache(request: Request) -> RedisCache:
@@ -54,4 +58,17 @@ async def dragon_tiger_flow(request: Request, days: int = 20):
         return cached
     result = await compute_dragon_tiger_flow(request.app.state.ths, days)
     cache.set_json(key, result, ttl=3600)
+    return result
+
+
+@router.get("/api/radar/ladder-matrix")
+async def ladder_matrix(request: Request):
+    """连板天梯矩阵 + 涨停池统计（近 30 日连板梯队）。"""
+    cache = request.app.state.cache
+    key = "ladder_matrix"
+    cached = cache.get_json(key)
+    if cached is not None:
+        return cached
+    result = await compute_ladder_matrix(request.app.state.ths, _DUMP_DIR)
+    cache.set_json(key, result, ttl=1800)
     return result

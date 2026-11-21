@@ -167,6 +167,17 @@ export interface OneToTwoLaggard {
   thscode: string; name: string; price_change_ratio_pct: number | null;
 }
 
+export interface LadderMatrixRow { date: string; counts: number[] }
+export interface LadderMatrixData {
+  trade_date: string | null;
+  limit_up_count: number;
+  max_board: number | null;
+  board_level_counts: { level: number; count: number }[];
+  max_board_trend: { date: string; max_board: number | null }[];
+  matrix: { levels: string[]; rows: LadderMatrixRow[] };
+  pool_items: { name: string | null; continue_day_cnt: number | null; limit_up_reason: string | null }[];
+}
+
 export interface RadarSnapshot {
   phase: string; stats: Stats; yesterday_stats?: YesterdayStats; main_sectors: MainSector[]; negative_sectors: NegativeSector[];
   skyrocket: SkyrocketItem[]; hot_rank: HotRankItem[]; limit_up_pool: LimitUpPoolItem[];

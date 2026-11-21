@@ -3,6 +3,7 @@ import * as echarts from 'echarts'
 import axios from 'axios'
 import type { BacktestResponse } from '../types/market'
 import BacktestV2Cards from './BacktestV2Cards'
+import LadderMatrix from './LadderMatrix'
 
 const RED = '#FF3B5C'
 const GREEN = '#00D084'
@@ -121,6 +122,7 @@ export default function BacktestPanel() {
         )}
       </div>
       <BacktestV2Cards />
+      <LadderMatrix />
     </div>
   )
 }
