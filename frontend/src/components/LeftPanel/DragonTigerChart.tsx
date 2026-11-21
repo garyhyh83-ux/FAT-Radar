@@ -99,15 +99,75 @@ function FlowDiagram({ concepts }: { concepts: DragonTigerFlowConcept[] }) {
   )
 }
 
+// 机构/游资/其他 → 概念 → 股票 拓扑图（三源框 + 中间概念框 + 右侧股票框，宽曲线连线）
+function TopologyDiagram({ concept }: { concept: DragonTigerFlowConcept | undefined }) {
+  if (!concept) return null
+  const other = concept.end - concept.org - concept.hot
+  const sources = [
+    { name: '机构', value: concept.org, color: '#4C8DFF' },
+    { name: '游资', value: concept.hot, color: '#FF8A34' },
+    { name: '其他', value: other, color: '#91A5BC' },
+  ]
+  const stocks = topFlowStocks(concept.stocks).sort((a, b) => b.net - a.net)
+
+  const W = 520, H = 360
+  const srcX = 8, srcW = 116, srcH = 38
+  const srcYc = [72, 180, 288]
+  const cx = 250, cy = H / 2
+  const cHalfW = 76, cHalfH = 26
+  const cLeft = cx - cHalfW, cRight = cx + cHalfW
+  const stkX = 404, stkW = 112, stkH = 18
+
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-full">
+      {/* 源 → 概念 宽曲线 */}
+      {sources.map((s, i) => {
+        const sy = srcYc[i]
+        const d = `M ${srcX + srcW} ${sy} C ${cLeft - 34} ${sy}, ${cLeft - 34} ${cy}, ${cLeft} ${cy}`
+        return <path key={s.name} d={d} fill="none" stroke={s.color} strokeWidth={3 + Math.min(11, Math.abs(s.value) / 1e8)} opacity={0.45} />
+      })}
+      {/* 概念 → 股票 曲线 */}
+      {stocks.map((s, i) => {
+        const sy = 20 + i * ((H - 40) / Math.max(1, stocks.length - 1))
+        const d = `M ${cRight} ${cy} C ${stkX - 30} ${cy}, ${stkX - 30} ${sy}, ${stkX} ${sy}`
+        return <path key={s.name} d={d} fill="none" stroke={s.net >= 0 ? UP : DOWN} strokeWidth={2 + Math.min(6, Math.abs(s.net) / 1e8)} opacity={0.4} />
+      })}
+      {/* 三个源框：左上名称、右下 +资金 */}
+      {sources.map((s, i) => {
+        const sy = srcYc[i]
+        return (
+          <g key={s.name}>
+            <rect x={srcX} y={sy - srcH / 2} width={srcW} height={srcH} rx={6} fill="#12263A" stroke="#20344A" />
+            <text x={srcX + 12} y={sy - 3} fontSize="12" fill={TEXT} fontWeight="600">{s.name}</text>
+            <text x={srcX + srcW - 8} y={sy + 14} fontSize="11" fill={s.value >= 0 ? UP : DOWN} textAnchor="end" fontWeight="700">{signedYi(s.value)}</text>
+          </g>
+        )
+      })}
+      {/* 中间概念框：上名称、下资金 */}
+      <rect x={cLeft} y={cy - cHalfH} width={cHalfW * 2} height={cHalfH * 2} rx={8} fill="#183552" stroke={GOLD} />
+      <text x={cx} y={cy - 3} fontSize="13" fill={TEXT} textAnchor="middle" fontWeight="700">{concept.name}</text>
+      <text x={cx} y={cy + 16} fontSize="11" fill={concept.end >= 0 ? UP : DOWN} textAnchor="middle" fontWeight="700">{signedYi(concept.end)}</text>
+      {/* 右侧股票框：框内名称 */}
+      {stocks.map((s, i) => {
+        const sy = 20 + i * ((H - 40) / Math.max(1, stocks.length - 1))
+        return (
+          <g key={s.name}>
+            <rect x={stkX} y={sy - stkH / 2} width={stkW} height={stkH} rx={4} fill="#12263A" stroke="#20344A" />
+            <text x={stkX + 8} y={sy + 4} fontSize="10" fill={TEXT}>{s.name}</text>
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
 export default function DragonTigerChart() {
   const [days, setDays] = useState(5)
   const [board, setBoard] = useState<Board>('all')
   const [data, setData] = useState<DragonTigerFlowData | null>(null)
   const [selIdx, setSelIdx] = useState(0)
 
-  const sankeyRef = useRef<HTMLDivElement>(null)
   const barsRef = useRef<HTMLDivElement>(null)
-  const sankeyC = useRef<echarts.ECharts>()
   const barsC = useRef<echarts.ECharts>()
 
   useEffect(() => {
@@ -119,12 +179,12 @@ export default function DragonTigerChart() {
   }, [days])
 
   useEffect(() => {
-    const onResize = () => { sankeyC.current?.resize(); barsC.current?.resize() }
+    const onResize = () => { barsC.current?.resize() }
     window.addEventListener('resize', onResize)
     return () => {
       window.removeEventListener('resize', onResize)
-      sankeyC.current?.dispose(); barsC.current?.dispose()
-      sankeyC.current = undefined; barsC.current = undefined
+      barsC.current?.dispose()
+      barsC.current = undefined
     }
   }, [])
 
@@ -135,40 +195,11 @@ export default function DragonTigerChart() {
   const dates = data?.trade_dates ?? []
 
   useEffect(() => {
-    if (sankeyRef.current && !sankeyC.current) sankeyC.current = echarts.init(sankeyRef.current)
     if (barsRef.current && !barsC.current) barsC.current = echarts.init(barsRef.current)
 
     if (!data || shownConcepts.length === 0) return
     const idx = Math.min(selIdx, shownConcepts.length - 1)
     const sel = shownConcepts[idx]
-
-    // 机构/游资/其他 → 概念 → 股票 Sankey
-    const other = sel.end - sel.org - sel.hot
-    const stocks = topFlowStocks(sel.stocks)
-    sankeyC.current?.setOption({
-      backgroundColor: 'transparent',
-      tooltip: { backgroundColor: '#050B13', borderColor: '#20344A', textStyle: { color: TEXT, fontSize: 11 } },
-      series: [{
-        type: 'sankey',
-        left: 8, right: 130, top: 12, bottom: 12,
-        nodeWidth: 14, nodeGap: 12,
-        nodeAlign: 'justify',
-        label: { color: TEXT, fontSize: 10 },
-        emphasis: { focus: 'adjacency' },
-        data: [
-          { name: '机构' }, { name: '游资' }, { name: '其他' }, { name: sel.name },
-          ...stocks.map((s) => ({ name: s.name })),
-        ],
-        links: [
-          { source: '机构', target: sel.name, value: Math.abs(sel.org) / 1e8 },
-          { source: '游资', target: sel.name, value: Math.abs(sel.hot) / 1e8 },
-          { source: '其他', target: sel.name, value: Math.abs(other) / 1e8 },
-          ...stocks.map((s) => ({ source: sel.name, target: s.name, value: Math.abs(s.net) / 1e8 })),
-        ],
-        lineStyle: { color: 'source', opacity: 0.35, curveness: 0.5 },
-        itemStyle: { color: '#4C8DFF', borderColor: '#4C8DFF' },
-      }],
-    }, true)
 
     // 个股正负贡献（Top5 净流入 + Top5 净流出）
     const rows = topFlowStocks(sel.stocks).sort((a, b) => b.net - a.net)
@@ -293,7 +324,9 @@ export default function DragonTigerChart() {
             <div className="text-xs text-[#EAF2FF] font-medium">机构 / 游资 / 其他 → 概念 → 股票</div>
             <div className="text-[10px] text-gray">{sel?.name} · 资金路径</div>
           </div>
-          <div ref={sankeyRef} className="h-[260px]" />
+          <div className="h-[260px]">
+            <TopologyDiagram concept={sel} />
+          </div>
         </div>
         <div className="border border-panel bg-panel rounded">
           <div className="px-3 py-2 border-b border-panel">
