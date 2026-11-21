@@ -52,14 +52,12 @@ export default function DragonTigerChart() {
   }, [days])
 
   useEffect(() => {
-    if (lineRef.current) lineC.current = echarts.init(lineRef.current)
-    if (sankeyRef.current) sankeyC.current = echarts.init(sankeyRef.current)
-    if (barsRef.current) barsC.current = echarts.init(barsRef.current)
     const onResize = () => { lineC.current?.resize(); sankeyC.current?.resize(); barsC.current?.resize() }
     window.addEventListener('resize', onResize)
     return () => {
       window.removeEventListener('resize', onResize)
       lineC.current?.dispose(); sankeyC.current?.dispose(); barsC.current?.dispose()
+      lineC.current = undefined; sankeyC.current = undefined; barsC.current = undefined
     }
   }, [])
 
@@ -69,6 +67,11 @@ export default function DragonTigerChart() {
   const dates = data?.trade_dates ?? []
 
   useEffect(() => {
+    // 图表容器在数据加载后才渲染，故在此懒初始化
+    if (lineRef.current && !lineC.current) lineC.current = echarts.init(lineRef.current)
+    if (sankeyRef.current && !sankeyC.current) sankeyC.current = echarts.init(sankeyRef.current)
+    if (barsRef.current && !barsC.current) barsC.current = echarts.init(barsRef.current)
+
     if (!data || concepts.length === 0) return
     const idx = Math.min(selIdx, concepts.length - 1)
     const sel = concepts[idx]
