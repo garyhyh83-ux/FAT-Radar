@@ -3,11 +3,19 @@ import { useRadarStore } from '../../store/useRadarStore'
 import { formatAmount, pctColor } from '../../utils/formatters'
 import type { DragonTigerStock, DragonTigerSeat } from '../../types/market'
 
-const RED = '#FF3B5C'
-const GREEN = '#00D084'
+const UP = '#FF3B5C'   // 净流入（正）
+const DOWN = '#00D084' // 净流出（负）
 
 type BoardType = 'all' | 'org' | 'hot_money'
 type SortKey = 'net' | 'org_net' | 'hm_net'
+type ThemeKey = 'red' | 'gold' | 'cyan' | 'purple'
+
+const THEMES: Record<ThemeKey, { label: string; accent: string; ink: string }> = {
+  red: { label: '红', accent: '#FF3B5C', ink: '#fff' },
+  gold: { label: '金', accent: '#dfb45b', ink: '#1a1a1a' },
+  cyan: { label: '青', accent: '#47e2c4', ink: '#05231f' },
+  purple: { label: '紫', accent: '#cc74ff', ink: '#210629' },
+}
 
 const BOARD_TABS: { key: BoardType; label: string }[] = [
   { key: 'all', label: '全部榜' },
@@ -37,7 +45,7 @@ function dedup(stocks: DragonTigerStock[]): DragonTigerStock[] {
   return out
 }
 
-function MetricCard({ label, value, note, color = '#E5E7EB', glow = RED }: {
+function MetricCard({ label, value, note, color = '#E5E7EB', glow = UP }: {
   label: string; value: string; note?: string; color?: string; glow?: string
 }) {
   return (
@@ -56,11 +64,11 @@ function FlowTrack({ value, maxAbs }: { value: number; maxAbs: number }) {
   const pct = (Math.abs(value) / maxAbs) * 50
   return (
     <div className="h-2 rounded-full relative overflow-hidden"
-      style={{ background: `linear-gradient(90deg, ${GREEN}12 0 49.6%, #2A2F3A 49.6% 50.4%, ${RED}12 50.4%)` }}>
+      style={{ background: `linear-gradient(90deg, ${DOWN}12 0 49.6%, #2A2F3A 49.6% 50.4%, ${UP}12 50.4%)` }}>
       {value >= 0 ? (
-        <div className="absolute h-full top-0 rounded-full" style={{ left: '50%', width: `${pct}%`, background: `linear-gradient(90deg, ${RED}, #FF8A9A)` }} />
+        <div className="absolute h-full top-0 rounded-full" style={{ left: '50%', width: `${pct}%`, background: `linear-gradient(90deg, ${UP}, #FF8A9A)` }} />
       ) : (
-        <div className="absolute h-full top-0 rounded-full" style={{ right: '50%', width: `${pct}%`, background: `linear-gradient(90deg, #35c79b, ${GREEN})` }} />
+        <div className="absolute h-full top-0 rounded-full" style={{ right: '50%', width: `${pct}%`, background: `linear-gradient(90deg, #35c79b, ${DOWN})` }} />
       )}
     </div>
   )
@@ -70,6 +78,7 @@ export default function DragonTigerChart() {
   const data = useRadarStore((s) => s.snapshot?.dragon_tiger)
   const [boardType, setBoardType] = useState<BoardType>('all')
   const [sortBy, setSortBy] = useState<SortKey>('net')
+  const [theme, setTheme] = useState<ThemeKey>('gold')
   const [selectedStock, setSelectedStock] = useState<DragonTigerStock | null>(null)
   const [selectedSeat, setSelectedSeat] = useState<DragonTigerSeat | null>(null)
 
@@ -77,10 +86,12 @@ export default function DragonTigerChart() {
     return <div className="text-gray text-sm p-2">暂无龙虎榜数据</div>
   }
 
+  const accent = THEMES[theme].accent
+  const ink = THEMES[theme].ink
+
   const stocks = dedup(data.stock_items ?? [])
   const seats: DragonTigerSeat[] = data.hot_money_items ?? []
 
-  // 汇总（与官方样例一致：4 项指标）
   const totalNet = stocks.reduce((s, it) => s + (it.net_value || 0), 0)
   const totalOrgNet = stocks.reduce((s, it) => s + (it.org_net_value || 0), 0)
   const totalHmBuying = seats.reduce((s, it) => s + (it.buying || 0), 0)
@@ -94,29 +105,39 @@ export default function DragonTigerChart() {
   const maxAbs = Math.max(1, ...sorted.map((it) => Math.abs(keyOf(it))))
 
   const seatSorted = [...seats].sort((a, b) => (b.buying || 0) - (a.buying || 0))
-  const seatMaxAbs = Math.max(1, ...seats.map((s) => Math.abs(s.buying || 0)))
 
   return (
     <div className="flex flex-col">
-      {/* 头部 */}
+      {/* 头部 + 主题切换 */}
       <div className="flex items-center gap-3 mb-3 flex-wrap">
         <div className="min-w-0">
           <div className="text-[#E5E7EB] font-medium">龙虎榜 · 机构与游资观察</div>
           <div className="text-[11px] text-gray mt-0.5">中心线左侧为净流出，右侧为净流入</div>
         </div>
-        {data.trade_date && (
-          <span className="ml-auto text-[11px] text-gray border border-panel rounded-full px-2.5 py-1">
-            交易日 {data.trade_date} · 同花顺 REST API
-          </span>
-        )}
+        <div className="ml-auto flex items-center gap-1.5">
+          {data.trade_date && (
+            <span className="text-[11px] text-gray border border-panel rounded-full px-2.5 py-1">
+              交易日 {data.trade_date} · 同花顺 REST API
+            </span>
+          )}
+          <div className="flex items-center gap-1" role="group" aria-label="主题切换">
+            {(Object.keys(THEMES) as ThemeKey[]).map((k) => (
+              <button key={k} type="button" title={THEMES[k].label}
+                aria-pressed={theme === k}
+                onClick={() => setTheme(k)}
+                className="w-4 h-4 rounded-full border-2"
+                style={{ background: THEMES[k].accent, borderColor: theme === k ? '#E5E7EB' : 'transparent' }} />
+            ))}
+          </div>
+        </div>
       </div>
 
       {/* 指标卡 */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">
         <MetricCard label="上榜股票" value={String(stocks.length)} note="全部榜" />
-        <MetricCard label="全榜净额" value={signedYi(totalNet)} note="买入额减卖出额" color={totalNet >= 0 ? RED : GREEN} glow={totalNet >= 0 ? RED : GREEN} />
-        <MetricCard label="机构净额" value={signedYi(totalOrgNet)} note="全部榜股票汇总" color={totalOrgNet >= 0 ? RED : GREEN} glow={totalOrgNet >= 0 ? RED : GREEN} />
-        <MetricCard label="活跃游资买入" value={signedYi(totalHmBuying)} note={`${seats.length} 个席位标签`} color={totalHmBuying >= 0 ? RED : GREEN} glow={totalHmBuying >= 0 ? RED : GREEN} />
+        <MetricCard label="全榜净额" value={signedYi(totalNet)} note="买入额减卖出额" color={totalNet >= 0 ? UP : DOWN} glow={totalNet >= 0 ? UP : DOWN} />
+        <MetricCard label="机构净额" value={signedYi(totalOrgNet)} note="全部榜股票汇总" color={totalOrgNet >= 0 ? UP : DOWN} glow={totalOrgNet >= 0 ? UP : DOWN} />
+        <MetricCard label="活跃游资买入" value={signedYi(totalHmBuying)} note={`${seats.length} 个席位标签`} color={totalHmBuying >= 0 ? UP : DOWN} glow={totalHmBuying >= 0 ? UP : DOWN} />
       </div>
 
       {/* 切换 + 排序 */}
@@ -125,7 +146,8 @@ export default function DragonTigerChart() {
           {BOARD_TABS.map((t) => (
             <button key={t.key} type="button" aria-pressed={boardType === t.key}
               onClick={() => { setBoardType(t.key); setSelectedStock(null); setSelectedSeat(null) }}
-              className={`px-3 py-1.5 text-xs ${boardType === t.key ? 'bg-red text-white' : 'bg-panel text-gray hover:text-white'}`}>
+              className="px-3 py-1.5 text-xs"
+              style={boardType === t.key ? { background: accent, color: ink } : { color: '#6B7280' }}>
               {t.label}
             </button>
           ))}
@@ -136,7 +158,8 @@ export default function DragonTigerChart() {
             {SORT_TABS.map((t) => (
               <button key={t.key} type="button" aria-pressed={sortBy === t.key}
                 onClick={() => setSortBy(t.key)}
-                className={`px-2 py-1 rounded-lg ${sortBy === t.key ? 'bg-panel text-white' : 'text-gray hover:text-white'}`}>
+                className="px-2 py-1 rounded-lg"
+                style={sortBy === t.key ? { color: accent } : { color: '#6B7280' }}>
                 {t.label}
               </button>
             ))}
@@ -153,13 +176,14 @@ export default function DragonTigerChart() {
           {seatSorted.map((seat) => (
             <button key={seat.name} type="button"
               onClick={() => setSelectedSeat(selectedSeat?.name === seat.name ? null : seat)}
-              className={`text-left rounded-xl border px-3 py-2 ${selectedSeat?.name === seat.name ? 'border-red bg-panel/60' : 'border-panel hover:border-red/50'}`}>
+              className="text-left rounded-xl border px-3 py-2 bg-panel/40"
+              style={{ borderColor: selectedSeat?.name === seat.name ? accent : '#1E2530' }}>
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <span className="text-xs text-[#E5E7EB]">{seat.name}</span>
                   <div className="text-[10px] text-gray truncate">{seat.rows.length} 只关联</div>
                 </div>
-                <span className="tabular text-sm font-bold shrink-0" style={{ color: (seat.buying || 0) >= 0 ? RED : GREEN }}>
+                <span className="tabular text-sm font-bold shrink-0" style={{ color: (seat.buying || 0) >= 0 ? UP : DOWN }}>
                   {signedYi(seat.buying)}
                 </span>
               </div>
@@ -182,7 +206,7 @@ export default function DragonTigerChart() {
                     <span className="text-[10px] text-gray block truncate">{it.thscode}</span>
                   </div>
                   <FlowTrack value={v} maxAbs={maxAbs} />
-                  <span className="tabular text-xs w-20 text-right shrink-0 font-bold" style={{ color: v >= 0 ? RED : GREEN }}>
+                  <span className="tabular text-xs w-20 text-right shrink-0 font-bold" style={{ color: v >= 0 ? UP : DOWN }}>
                     {signedYi(v)}
                   </span>
                 </div>
@@ -223,7 +247,7 @@ export default function DragonTigerChart() {
         <div className="mt-3 border-t border-panel pt-2.5 text-xs space-y-1.5">
           <div className="flex items-center gap-2">
             <span className="text-[#E5E7EB] font-bold">{selectedSeat.name}</span>
-            <span className="tabular" style={{ color: (selectedSeat.buying || 0) >= 0 ? RED : GREEN }}>{signedYi(selectedSeat.buying)}</span>
+            <span className="tabular" style={{ color: (selectedSeat.buying || 0) >= 0 ? UP : DOWN }}>{signedYi(selectedSeat.buying)}</span>
           </div>
           <div className="space-y-0.5">
             {selectedSeat.rows.slice(0, 8).map((r) => (
