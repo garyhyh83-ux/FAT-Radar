@@ -8,6 +8,7 @@ const DOWN = '#24C7A5'
 const ACCENT = '#4C8DFF'
 const MUTED = '#91A5BC'
 const TEXT = '#EAF2FF'
+const GOLD = '#dfb45b'
 
 type Board = 'all' | 'org' | 'hot'
 
@@ -28,12 +29,8 @@ function yi(v: number): string {
 function signedYi(v: number): string {
   return `${v >= 0 ? '+' : ''}${yi(v)}`
 }
-function flowColor(end: number, i: number): string {
-  if (end >= 0) return ['#FFB4AE', '#FF9A96', '#FF817F', '#FF6D73', '#FF5B68', '#E5484D'][i % 6]
-  return ['#8FE3CB', '#70D9BD', '#52CFB0', '#38C4A4', '#24B995', '#087F5B'][i % 6]
-}
 
-// Top5 净流入 + Top5 净流出（共 10 只）
+// Top5 净流入 + Top5 净流出（共 10 只个股）
 function topFlowStocks(stocks: { name: string; net: number }[]) {
   const pos = stocks.filter((s) => s.net >= 0).slice(0, 5)
   const neg = stocks.filter((s) => s.net < 0).slice(-5)
@@ -47,16 +44,50 @@ function topConcepts(concepts: DragonTigerFlowConcept[]) {
   return [...pos, ...neg]
 }
 
+// 人民币图标 → 概念 的曲线流图（上=净流入、下=净流出，线宽随金额）
+function FlowDiagram({ concepts }: { concepts: DragonTigerFlowConcept[] }) {
+  const n = Math.max(1, concepts.length)
+  const maxAbs = Math.max(1, ...concepts.map((c) => Math.abs(c.end)))
+  const W = 440, H = 360
+  const iconX = 44, iconY = H / 2, iconR = 18
+  const endX = 250
+  const labelX = 260
+
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-full">
+      {/* 人民币图标 */}
+      <circle cx={iconX} cy={iconY} r={iconR} fill={GOLD} />
+      <circle cx={iconX} cy={iconY} r={iconR + 6} fill="none" stroke={GOLD} opacity={0.28} />
+      <text x={iconX} y={iconY + 6} textAnchor="middle" fontSize="17" fontWeight="800" fill="#1a1a1a">¥</text>
+
+      {concepts.map((c, i) => {
+        const y = 18 + i * ((H - 36) / Math.max(1, n - 1))
+        const color = c.end >= 0 ? UP : DOWN
+        const w = 1 + (Math.abs(c.end) / maxAbs) * 4
+        const name = c.name.length > 8 ? c.name.slice(0, 8) + '…' : c.name
+        return (
+          <g key={c.name}>
+            <path
+              d={`M ${iconX} ${iconY} C ${iconX + 100} ${iconY}, ${endX - 90} ${y}, ${endX} ${y}`}
+              fill="none" stroke={color} strokeWidth={w} opacity={0.85} strokeLinecap="round"
+            />
+            <text x={labelX} y={y + 4} fontSize="12" fill={TEXT}>{name}</text>
+            <text x={W - 8} y={y + 4} fontSize="12" fill={color} fontWeight="700" textAnchor="end">{signedYi(c.end)}</text>
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
 export default function DragonTigerChart() {
   const [days, setDays] = useState(5)
   const [board, setBoard] = useState<Board>('all')
   const [data, setData] = useState<DragonTigerFlowData | null>(null)
   const [selIdx, setSelIdx] = useState(0)
 
-  const lineRef = useRef<HTMLDivElement>(null)
   const sankeyRef = useRef<HTMLDivElement>(null)
   const barsRef = useRef<HTMLDivElement>(null)
-  const lineC = useRef<echarts.ECharts>()
   const sankeyC = useRef<echarts.ECharts>()
   const barsC = useRef<echarts.ECharts>()
 
@@ -69,72 +100,28 @@ export default function DragonTigerChart() {
   }, [days])
 
   useEffect(() => {
-    const onResize = () => { lineC.current?.resize(); sankeyC.current?.resize(); barsC.current?.resize() }
+    const onResize = () => { sankeyC.current?.resize(); barsC.current?.resize() }
     window.addEventListener('resize', onResize)
     return () => {
       window.removeEventListener('resize', onResize)
-      lineC.current?.dispose(); sankeyC.current?.dispose(); barsC.current?.dispose()
-      lineC.current = undefined; sankeyC.current = undefined; barsC.current = undefined
+      sankeyC.current?.dispose(); barsC.current?.dispose()
+      sankeyC.current = undefined; barsC.current = undefined
     }
   }, [])
 
   const concepts = data?.concepts ?? []
+  const shownConcepts = topConcepts(concepts)
   const valuesKey: 'values' | 'org_values' | 'hot_values' =
     board === 'org' ? 'org_values' : board === 'hot' ? 'hot_values' : 'values'
   const dates = data?.trade_dates ?? []
-  const shownConcepts = topConcepts(concepts)
 
   useEffect(() => {
-    // 图表容器在数据加载后才渲染，故在此懒初始化
-    if (lineRef.current && !lineC.current) lineC.current = echarts.init(lineRef.current)
     if (sankeyRef.current && !sankeyC.current) sankeyC.current = echarts.init(sankeyRef.current)
     if (barsRef.current && !barsC.current) barsC.current = echarts.init(barsRef.current)
 
     if (!data || shownConcepts.length === 0) return
     const idx = Math.min(selIdx, shownConcepts.length - 1)
     const sel = shownConcepts[idx]
-
-    lineC.current?.setOption({
-      backgroundColor: 'transparent',
-      grid: { left: 58, right: 210, top: 22, bottom: 30 },
-      xAxis: {
-        type: 'category',
-        data: dates.map((_, i) => `D-${dates.length - 1 - i}`),
-        axisLine: { lineStyle: { color: '#203247' } },
-        axisLabel: { color: MUTED, fontSize: 9, interval: Math.max(0, Math.floor(dates.length / 5) - 1) },
-      },
-      yAxis: {
-        type: 'value',
-        axisLabel: { color: MUTED, fontSize: 9 },
-        splitLine: { lineStyle: { color: '#203247' } },
-        name: '累计净额（亿）',
-        nameTextStyle: { color: MUTED, fontSize: 9 },
-      },
-      tooltip: {
-        trigger: 'axis',
-        backgroundColor: '#050B13',
-        borderColor: '#20344A',
-        textStyle: { color: TEXT, fontSize: 11 },
-        valueFormatter: (v: any) => yi(Number(v)),
-      },
-      series: shownConcepts.map((c, i) => ({
-        type: 'line',
-        name: c.name,
-        data: c[valuesKey].map((v) => v / 1e8),
-        showSymbol: false,
-        lineStyle: { width: i === idx ? 3 : 1.2 },
-        itemStyle: { color: flowColor(c.end, i) },
-        emphasis: { focus: 'series' },
-        endLabel: {
-          show: true,
-          formatter: () => `${c.name} ${signedYi(c.end)}`,
-          distance: 12,
-          color: flowColor(c.end, i),
-          fontSize: i === idx ? 11 : 10,
-          fontWeight: i === idx ? 'bold' : 'normal',
-        },
-      })),
-    }, true)
 
     // 机构/游资/其他 → 概念 → 股票 Sankey
     const other = sel.end - sel.org - sel.hot
@@ -251,23 +238,25 @@ export default function DragonTigerChart() {
         ))}
       </div>
 
-      {/* 主图 + 排行 */}
+      {/* 概念流向图 + 排行 */}
       <div className="grid grid-cols-[2.2fr_0.8fr] gap-2">
         <div className="border border-panel bg-panel rounded">
           <div className="px-3 py-2 border-b border-panel">
-            <div className="text-xs text-[#EAF2FF] font-medium">近 {days} 个交易日概念累计龙虎榜净额</div>
-            <div className="text-[10px] text-gray">亿元 · 右端标签自动避让 · 点击线选中概念</div>
+            <div className="text-xs text-[#EAF2FF] font-medium">概念净额流向</div>
+            <div className="text-[10px] text-gray">¥ 流向各概念 · 上为净流入、下为净流出 · 线宽随金额</div>
           </div>
-          <div ref={lineRef} className="h-[360px]" />
+          <div className="h-[360px]">
+            <FlowDiagram concepts={shownConcepts} />
+          </div>
         </div>
         <div className="border border-panel bg-panel rounded overflow-auto max-h-[360px]">
           <div className="px-3 py-2 border-b border-panel sticky top-0 bg-panel">
-            <div className="text-xs text-[#EAF2FF] font-medium">区间净流向排行</div>
+            <div className="text-xs text-[#EAF2FF] font-medium">净流向排行</div>
           </div>
           {shownConcepts.map((c, i) => (
             <button key={c.name} type="button" onClick={() => setSelIdx(i)}
               className={`w-full text-left px-3 py-2 border-b border-panel flex items-center gap-2 ${i === selIdx ? 'bg-panel/60' : 'hover:bg-panel/30'}`}>
-              <span className={`text-sm ${c.end >= 0 ? '' : ''}`} style={{ color: c.end >= 0 ? UP : DOWN }}>{c.end >= 0 ? '↗' : '↘'}</span>
+              <span style={{ color: c.end >= 0 ? UP : DOWN }}>{c.end >= 0 ? '↗' : '↘'}</span>
               <span className="flex-1 min-w-0">
                 <span className="text-xs text-[#EAF2EB] block truncate">{c.name}</span>
                 <span className="text-[9px] text-gray block truncate">机构 {signedYi(c.org)} · 游资 {signedYi(c.hot)}</span>
