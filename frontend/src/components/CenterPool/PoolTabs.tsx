@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import LimitUpTable from './LimitUpTable'
 import AuctionCompare from './AuctionCompare'
 import FirstBoardTable from './FirstBoardTable'
@@ -12,6 +12,7 @@ import ConceptRank from './ConceptRank'
 import { useRadarStore } from '../../store/useRadarStore'
 
 const tabs = [
+  { key: 'concept', label: '概念板块', C: ConceptRank },
   { key: 'limitup', label: '涨停股', C: LimitUpTable },
   { key: 'auction', label: '竞价封单', C: AuctionCompare },
   { key: 'first', label: '首板挖掘', C: FirstBoardTable },
@@ -21,7 +22,6 @@ const tabs = [
   { key: 'backtest', label: '复盘', C: BacktestPanel },
   { key: 'lhb', label: '龙虎榜', C: DragonTigerChart },
   { key: 'abnormal', label: '异动个股', C: AbnormalMonitor },
-  { key: 'concept', label: '概念涨幅', C: ConceptRank },
 ]
 
 export default function PoolTabs() {
@@ -33,12 +33,15 @@ export default function PoolTabs() {
   const C = tabs.find((t) => t.key === active)!.C
   return (
     <div className="bg-panel rounded p-3 flex flex-col h-full">
-      <div className="flex gap-2 mb-2">
-        {tabs.map((t) => (
-          <button key={t.key} onClick={() => setActive(t.key)}
-            className={`px-3 py-1 rounded text-sm ${active === t.key ? 'bg-red text-white' : 'bg-panel text-gray'}`}>
-            {t.label}
-          </button>
+      <div className="flex items-center gap-2 mb-2">
+        {tabs.map((t, i) => (
+          <Fragment key={t.key}>
+            {i > 0 && <span className="w-px h-4 bg-[#4A6488] shrink-0" />}
+            <button onClick={() => setActive(t.key)}
+              className={`px-3 py-1 rounded text-sm ${active === t.key ? 'bg-red text-white' : 'bg-panel text-gray'}`}>
+              {t.label}
+            </button>
+          </Fragment>
         ))}
       </div>
       {selectedSector && (
