@@ -44,32 +44,39 @@ function topConcepts(concepts: DragonTigerFlowConcept[]) {
   return [...pos, ...neg]
 }
 
-// 人民币图标 → 概念 的曲线流图（上=净流入、下=净流出，线宽随金额）
+// 人民币图标 → 概念 的曲线流图（上=净流入、下=净流出，线宽随金额，流动动画）
 function FlowDiagram({ concepts }: { concepts: DragonTigerFlowConcept[] }) {
   const n = Math.max(1, concepts.length)
   const maxAbs = Math.max(1, ...concepts.map((c) => Math.abs(c.end)))
   const W = 440, H = 360
-  const iconX = 44, iconY = H / 2, iconR = 18
+  const iconX = 46, iconY = H / 2, iconR = 24
+  const startX = iconX + iconR  // 曲线起点在圆边（右缘），不到圆心
   const endX = 250
   const labelX = 260
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-full">
+      {/* 呼吸发光圈 */}
+      <circle cx={iconX} cy={iconY} r={iconR + 8} fill="none" stroke={GOLD} strokeWidth={1.5} className="animate-coin-glow" />
       {/* 人民币图标 */}
       <circle cx={iconX} cy={iconY} r={iconR} fill={GOLD} />
-      <circle cx={iconX} cy={iconY} r={iconR + 6} fill="none" stroke={GOLD} opacity={0.28} />
-      <text x={iconX} y={iconY + 6} textAnchor="middle" fontSize="17" fontWeight="800" fill="#1a1a1a">¥</text>
+      <text x={iconX} y={iconY + 7} textAnchor="middle" fontSize="20" fontWeight="800" fill="#1a1a1a">¥</text>
 
       {concepts.map((c, i) => {
         const y = 18 + i * ((H - 36) / Math.max(1, n - 1))
         const color = c.end >= 0 ? UP : DOWN
         const w = 1 + (Math.abs(c.end) / maxAbs) * 4
         const name = c.name.length > 8 ? c.name.slice(0, 8) + '…' : c.name
+        const d = `M ${startX} ${iconY} C ${startX + 80} ${iconY}, ${endX - 80} ${y}, ${endX} ${y}`
         return (
           <g key={c.name}>
+            {/* 底层淡线 */}
+            <path d={d} fill="none" stroke={color} strokeWidth={w} opacity={0.15} strokeLinecap="round" />
+            {/* 流动虚线（正向 ¥→概念，负向 概念→¥） */}
             <path
-              d={`M ${iconX} ${iconY} C ${iconX + 100} ${iconY}, ${endX - 90} ${y}, ${endX} ${y}`}
-              fill="none" stroke={color} strokeWidth={w} opacity={0.85} strokeLinecap="round"
+              d={d} fill="none" stroke={color} strokeWidth={w} strokeLinecap="round"
+              strokeDasharray="5 10"
+              style={{ animation: `${c.end >= 0 ? 'flow-fwd' : 'flow-bwd'} 1.1s linear infinite` }}
             />
             <text x={labelX} y={y + 4} fontSize="12" fill={TEXT}>{name}</text>
             <text x={W - 8} y={y + 4} fontSize="12" fill={color} fontWeight="700" textAnchor="end">{signedYi(c.end)}</text>

@@ -114,3 +114,16 @@ body {
   transform-box: fill-box;
   animation: spin-slow 24s linear infinite;
 }
+
+/* 龙虎榜资金流：曲线流动动画（正向 ¥→概念，负向 概念→¥） */
+@keyframes flow-fwd {
+  to { stroke-dashoffset: -20; }
+}
+@keyframes flow-bwd {
+  to { stroke-dashoffset: 20; }
+}
+@keyframes coin-glow {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.65; }
+}
+.animate-coin-glow { animation: coin-glow 2s ease-in-out infinite; }
