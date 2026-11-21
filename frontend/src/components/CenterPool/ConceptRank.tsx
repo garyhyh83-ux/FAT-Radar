@@ -27,6 +27,7 @@ export default function ConceptRank() {
   const [stocks, setStocks] = useState<ConceptRankItem[]>([])
   const [sortBy, setSortBy] = useState<'pct' | 'tsi'>('tsi')
   const setLensTarget = useRadarStore((s) => s.setLensTarget)
+  const selectedSector = useRadarStore((s) => s.selectedSector)
 
   const sortedConcepts = [...concepts].sort((a, b) =>
     sortBy === 'tsi'
@@ -48,6 +49,14 @@ export default function ConceptRank() {
     // 默认关联：TSI 最强的概念
     if (sortedConcepts.length > 0 && !selected) setSelected(sortedConcepts[0])
   }, [sortedConcepts, selected])
+
+  // 题材下钻联动：点击主线题材概念 -> 选中对应概念
+  useEffect(() => {
+    if (selectedSector && concepts.length > 0) {
+      const c = concepts.find((x) => x.name === selectedSector)
+      if (c) setSelected(c)
+    }
+  }, [selectedSector, concepts])
 
   useEffect(() => {
     if (!selected) return
