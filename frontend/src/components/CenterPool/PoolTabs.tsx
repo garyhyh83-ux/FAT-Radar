@@ -8,6 +8,7 @@ import LimitDownTable from './LimitDownTable'
 import BacktestPanel from '../BacktestPanel'
 import DragonTigerChart from '../LeftPanel/DragonTigerChart'
 import AbnormalMonitor from './AbnormalMonitor'
+import ConceptRank from './ConceptRank'
 import { useRadarStore } from '../../store/useRadarStore'
 
 const tabs = [
@@ -20,6 +21,7 @@ const tabs = [
   { key: 'backtest', label: '复盘', C: BacktestPanel },
   { key: 'lhb', label: '龙虎榜', C: DragonTigerChart },
   { key: 'abnormal', label: '异动个股', C: AbnormalMonitor },
+  { key: 'concept', label: '概念涨幅', C: ConceptRank },
 ]
 
 export default function PoolTabs() {

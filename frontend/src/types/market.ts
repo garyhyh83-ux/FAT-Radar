@@ -205,6 +205,13 @@ export interface KlineBar {
   turnover: number;
 }
 
+export interface ConceptRankItem {
+  thscode: string;
+  name: string;
+  price_change_ratio_pct: number | null;
+  last_price: number | null;
+}
+
 export interface KlineResponse {
   thscode: string;
   snapshot: { last_price?: number; price_change_ratio_pct?: number; turnover?: number; volume?: number } | null;

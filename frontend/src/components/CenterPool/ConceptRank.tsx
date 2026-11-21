@@ -1,0 +1,88 @@
+import { useEffect, useState } from 'react'
+import axios from 'axios'
+import { useRadarStore } from '../../store/useRadarStore'
+import type { ConceptRankItem } from '../../types/market'
+
+const RED = '#FF3B5C'
+const GREEN = '#00D084'
+
+function fmtPct(v: number | null): string {
+  if (v == null) return '—'
+  return `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`
+}
+function pctColor(v: number | null): string {
+  if (v == null) return '#6B7280'
+  return v >= 0 ? RED : GREEN
+}
+
+export default function ConceptRank() {
+  const [concepts, setConcepts] = useState<ConceptRankItem[]>([])
+  const [selected, setSelected] = useState<ConceptRankItem | null>(null)
+  const [stocks, setStocks] = useState<ConceptRankItem[]>([])
+  const setLensTarget = useRadarStore((s) => s.setLensTarget)
+
+  useEffect(() => {
+    axios.get<ConceptRankItem[]>('/api/radar/concept-rank')
+      .then(({ data }) => setConcepts(data ?? []))
+      .catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    if (concepts.length > 0 && !selected) setSelected(concepts[0])
+  }, [concepts, selected])
+
+  useEffect(() => {
+    if (!selected) return
+    setStocks([])
+    axios.get<ConceptRankItem[]>(`/api/radar/concept-stocks?thscode=${selected.thscode}`)
+      .then(({ data }) => setStocks(data ?? []))
+      .catch(() => {})
+  }, [selected])
+
+  return (
+    <div className="grid grid-cols-[1fr_1.3fr] gap-2 h-full">
+      {/* 左：概念涨幅排行 */}
+      <div className="border border-[#4A6488] bg-panel rounded flex flex-col min-h-0">
+        <div className="px-3 py-2 border-b border-panel shrink-0">
+          <div className="flex items-center gap-2">
+            <span className="w-[3px] h-[14px] bg-amber rounded-sm" />
+            <span className="text-sm font-bold text-amber">概念涨幅排行</span>
+          </div>
+          <div className="text-[10px] text-gray mt-0.5">按涨跌幅降序 · 共 {concepts.length} 个概念</div>
+        </div>
+        <div className="flex-1 overflow-auto">
+          {concepts.map((c) => (
+            <button key={c.thscode} onClick={() => setSelected(c)}
+              className={`w-full text-left px-3 py-1.5 flex items-center justify-between gap-2 border-b border-panel ${selected?.thscode === c.thscode ? 'bg-panel/60' : 'hover:bg-panel/30'}`}>
+              <span className="text-xs text-[#E5E7EB] truncate">{c.name}</span>
+              <span className="text-xs font-bold tabular shrink-0" style={{ color: pctColor(c.price_change_ratio_pct) }}>{fmtPct(c.price_change_ratio_pct)}</span>
+            </button>
+          ))}
+          {concepts.length === 0 && <div className="text-gray text-sm p-3">加载中…</div>}
+        </div>
+      </div>
+
+      {/* 右：关联个股 */}
+      <div className="border border-[#4A6488] bg-panel rounded flex flex-col min-h-0">
+        <div className="px-3 py-2 border-b border-panel shrink-0">
+          <div className="flex items-center gap-2">
+            <span className="w-[3px] h-[14px] bg-amber rounded-sm" />
+            <span className="text-sm font-bold text-amber truncate">{selected?.name ?? '关联个股'}</span>
+          </div>
+          <div className="text-[10px] text-gray mt-0.5">关联个股按涨跌幅降序 · 共 {stocks.length} 只 · 点击看透视镜</div>
+        </div>
+        <div className="flex-1 overflow-auto">
+          {stocks.map((s) => (
+            <button key={s.thscode} onClick={() => setLensTarget(s.thscode, s.name)}
+              className="w-full text-left px-3 py-1.5 flex items-center justify-between gap-2 border-b border-panel hover:bg-panel/30">
+              <span className="text-xs text-[#E5E7EB] truncate">{s.name}</span>
+              <span className="text-xs tabular text-gray shrink-0">{s.last_price != null ? s.last_price.toFixed(2) : '—'}</span>
+              <span className="text-xs font-bold tabular w-16 text-right shrink-0" style={{ color: pctColor(s.price_change_ratio_pct) }}>{fmtPct(s.price_change_ratio_pct)}</span>
+            </button>
+          ))}
+          {stocks.length === 0 && <div className="text-gray text-sm p-3">加载中…</div>}
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -5,6 +5,7 @@ from app.core.config import detect_phase, now_cn
 from app.storage.redis_cache import RedisCache
 from app.services.dragon_tiger_flow import compute_dragon_tiger_flow
 from app.services.ladder_matrix import compute_ladder_matrix
+from app.services.concept_rank import fetch_concept_rank, fetch_concept_stocks
 
 router = APIRouter()
 
@@ -75,3 +76,29 @@ async def ladder_matrix(request: Request):
     result = await compute_ladder_matrix(request.app.state.ths, _DUMP_DIR)
     cache.set_json(key, result, ttl=1800)
     return result
+
+
+@router.get("/api/radar/concept-rank")
+async def concept_rank(request: Request):
+    """所有 A 股概念指数，按涨跌幅降序。"""
+    cache = request.app.state.cache
+    key = "concept_rank"
+    cached = cache.get_json(key)
+    if cached is not None:
+        return cached
+    concepts = await fetch_concept_rank(request.app.state.ths)
+    cache.set_json(key, concepts, ttl=300)
+    return concepts
+
+
+@router.get("/api/radar/concept-stocks")
+async def concept_stocks(request: Request, thscode: str):
+    """某概念指数成分股，按涨跌幅降序。"""
+    cache = request.app.state.cache
+    key = f"concept_stocks:{thscode}"
+    cached = cache.get_json(key)
+    if cached is not None:
+        return cached
+    stocks = await fetch_concept_stocks(request.app.state.ths, thscode)
+    cache.set_json(key, stocks, ttl=300)
+    return stocks
