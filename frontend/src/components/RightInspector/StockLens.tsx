@@ -60,7 +60,6 @@ export default function StockLens() {
       <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[min(1240px,96vw)] bg-panel rounded-xl border-2 border-[#A855F7] shadow-[0_0_16px_rgba(168,85,247,0.7),0_0_42px_rgba(168,85,247,0.35)] max-h-[85vh] p-4 animate-pop-in">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2 min-w-0">
-            <h2 className="text-sm font-bold text-amber shrink-0">个股透视镜</h2>
             {lensTargetName && (
               <span className="text-base font-bold text-white truncate">
                 {lensTargetName}
@@ -77,14 +76,15 @@ export default function StockLens() {
           </button>
         </div>
 
-        <div className="grid grid-cols-[1.15fr_0.85fr] gap-4 max-h-[calc(85vh-64px)]">
+        <div className="grid grid-cols-[3fr_1fr] gap-4 max-h-[calc(85vh-64px)]">
           {/* 左：日K */}
           <div className="min-w-0">
-            {lensTarget && <KLineChart thscode={lensTarget} name={lensTargetName ?? undefined} />}
+            {lensTarget && <KLineChart thscode={lensTarget} />}
           </div>
 
           {/* 右：透视镜 */}
           <div className="min-w-0 overflow-auto pr-1">
+            <div className="text-sm font-bold text-amber mb-2">个股透视镜</div>
             {lens && (
               <div className="text-xs">
                 {monitor && (

@@ -48,7 +48,7 @@ const RANGE_OPTIONS: { key: 'all' | number; label: string }[] = [
   { key: 'all', label: '全部' },
 ]
 
-export default function KLineChart({ thscode, name }: { thscode: string; name?: string }) {
+export default function KLineChart({ thscode }: { thscode: string }) {
   const ref = useRef<HTMLDivElement>(null)
   const chartRef = useRef<echarts.ECharts | null>(null)
   const [data, setData] = useState<KlineResponse | null>(null)
@@ -167,10 +167,7 @@ export default function KLineChart({ thscode, name }: { thscode: string; name?: 
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="text-sm font-bold text-white">
-          日K
-          {name && <span className="text-gray font-normal ml-1 text-xs">{name}（{thscode.split('.')[0]}）</span>}
-        </div>
+        <div className="text-sm font-bold text-amber">前复权日K · 成交量</div>
         <div className="flex rounded border border-[#2A2F3A] overflow-hidden text-xs">
           {RANGE_OPTIONS.map((r) => (
             <button key={r.label} onClick={() => setRange(r.key)}
