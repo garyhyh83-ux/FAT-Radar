@@ -260,6 +260,8 @@ class MarketJobs:
         await self.poll_yesterday_stats()
         await self.poll_hot_topics()
         await self.poll_abnormal_monitor()
+        await self.poll_abnormal_history()
+        await self.poll_anomaly_analysis()
 
     async def poll_hot_rank(self) -> None:
         hot = await self._fetch("/api/a-share/special-data/hot-stock-list")
@@ -372,6 +374,29 @@ class MarketJobs:
                 break
             page += 1
         self._cache.set_json("abnormal_monitor", all_items)
+
+    async def poll_abnormal_history(self) -> None:
+        """异动监控历史（近一月异动用，拉全 state=history）。"""
+        all_items = []
+        page = 1
+        while True:
+            data = await self._fetch("/api/a-share/special-data/abnormal-monitor-list",
+                                     params={"state": "history", "page": page, "size": 30})
+            if not isinstance(data, dict):
+                break
+            items = data.get("item") or []
+            all_items.extend(items)
+            if not (data.get("pagination") or {}).get("has_next"):
+                break
+            page += 1
+        self._cache.set_json("abnormal_monitor_history", all_items)
+
+    async def poll_anomaly_analysis(self) -> None:
+        """当日个股异动解读（快速拉升/大涨等，作接近异动信号）。"""
+        data = await self._fetch("/api/a-share/special-data/anomaly-analysis-list")
+        if not isinstance(data, dict):
+            return
+        self._cache.set_json("anomaly_analysis", data.get("item") or [])
 
     async def poll_market_indexes(self) -> None:
         data = await self._fetch("/api/a-share-index/prices/snapshot",

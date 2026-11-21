@@ -45,6 +45,8 @@ async def snapshot(cache: RedisCache = Depends(get_cache)):
         "news_flash": cache.get_json("news_flash") or [],
         "hot_topics": cache.get_json("hot_topics") or [],
         "abnormal_monitor": cache.get_json("abnormal_monitor") or [],
+        "abnormal_monitor_history": cache.get_json("abnormal_monitor_history") or [],
+        "anomaly_analysis": cache.get_json("anomaly_analysis") or [],
     }
 
 

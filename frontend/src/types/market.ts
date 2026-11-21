@@ -187,6 +187,14 @@ export interface AbnormalMonitorItem {
   monitor_label: string;
 }
 
+export interface AnomalyAnalysisItem {
+  stock_name: string;
+  analysis_content: string;
+  keyword_list: string[];
+  thscode: string;
+  tag_name: string;
+}
+
 export interface RadarSnapshot {
   phase: string; stats: Stats; yesterday_stats?: YesterdayStats; main_sectors: MainSector[]; negative_sectors: NegativeSector[];
   skyrocket: SkyrocketItem[]; hot_rank: HotRankItem[]; limit_up_pool: LimitUpPoolItem[];
@@ -204,6 +212,8 @@ export interface RadarSnapshot {
   market_indexes: MarketIndexItem[];
   market_turnover: MarketTurnover;
   abnormal_monitor: AbnormalMonitorItem[];
+  abnormal_monitor_history: AbnormalMonitorItem[];
+  anomaly_analysis: AnomalyAnalysisItem[];
 }
 
 export interface MainlineSurgeItem {
