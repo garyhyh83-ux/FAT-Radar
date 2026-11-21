@@ -89,8 +89,8 @@ export interface NewsFlashItem {
 }
 
 export interface HotTopicItem {
-  id: string; title: string; cover: string | null;
-  url: string; pin_label: string; important_flag: number;
+  id: string; title: string; url: string;
+  pin_label: string; important_flag: number; source_created_at: string | null;
 }
 
 export interface BacktestPoint {

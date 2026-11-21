@@ -300,10 +300,10 @@ class MarketJobs:
         items = [{
             "id": it.get("id"),
             "title": it.get("title"),
-            "cover": it.get("cover"),
             "url": it.get("url"),
             "pin_label": it.get("pin_label") or "",
             "important_flag": it.get("important_flag") or 0,
+            "source_created_at": it.get("source_created_at") or "",
         } for it in (data.get("items") or [])]
         self._cache.set_json("hot_topics", items)
 
