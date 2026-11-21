@@ -48,9 +48,9 @@ export default function ConceptRank() {
   }, [])
 
   useEffect(() => {
-    // 默认关联：涨幅最高的概念（后端按涨幅排序返回）
-    if (concepts.length > 0 && !selected) setSelected(concepts[0])
-  }, [concepts, selected])
+    // 默认关联：TSI 最强的概念
+    if (sortedConcepts.length > 0 && !selected) setSelected(sortedConcepts[0])
+  }, [sortedConcepts, selected])
 
   useEffect(() => {
     if (!selected) return
