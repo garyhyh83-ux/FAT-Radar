@@ -17,7 +17,10 @@ const BOARDS: { key: Board; label: string }[] = [
   { key: 'hot', label: '游资榜' },
 ]
 
-const RANGES = [5, 10, 20]
+const RANGES: { days: number; label: string }[] = [
+  { days: 1, label: '当天' },
+  { days: 5, label: '5日' },
+]
 
 function yi(v: number): string {
   return `${(v / 1e8).toFixed(1)}亿`
@@ -30,8 +33,15 @@ function flowColor(end: number, i: number): string {
   return ['#8FE3CB', '#70D9BD', '#52CFB0', '#38C4A4', '#24B995', '#087F5B'][i % 6]
 }
 
+// Top5 净流入 + Top5 净流出（共 10 只）
+function topFlowStocks(stocks: { name: string; net: number }[]) {
+  const pos = stocks.filter((s) => s.net >= 0).slice(0, 5)
+  const neg = stocks.filter((s) => s.net < 0).slice(-5)
+  return [...pos, ...neg]
+}
+
 export default function DragonTigerChart() {
-  const [days, setDays] = useState(20)
+  const [days, setDays] = useState(5)
   const [board, setBoard] = useState<Board>('all')
   const [data, setData] = useState<DragonTigerFlowData | null>(null)
   const [selIdx, setSelIdx] = useState(0)
@@ -120,7 +130,7 @@ export default function DragonTigerChart() {
 
     // 机构/游资/其他 → 概念 → 股票 Sankey
     const other = sel.end - sel.org - sel.hot
-    const stocks = sel.stocks.slice(0, 6)
+    const stocks = topFlowStocks(sel.stocks)
     sankeyC.current?.setOption({
       backgroundColor: 'transparent',
       tooltip: { backgroundColor: '#050B13', borderColor: '#20344A', textStyle: { color: TEXT, fontSize: 11 } },
@@ -146,10 +156,8 @@ export default function DragonTigerChart() {
       }],
     }, true)
 
-    // 个股正负贡献
-    const pos = sel.stocks.filter((s) => s.net >= 0).slice(0, 5)
-    const neg = sel.stocks.filter((s) => s.net < 0).slice(0, 5).reverse()
-    const rows = [...pos, ...neg].sort((a, b) => b.net - a.net)
+    // 个股正负贡献（Top5 净流入 + Top5 净流出）
+    const rows = topFlowStocks(sel.stocks).sort((a, b) => b.net - a.net)
     barsC.current?.setOption({
       backgroundColor: 'transparent',
       grid: { left: 76, right: 46, top: 16, bottom: 24 },
@@ -208,10 +216,10 @@ export default function DragonTigerChart() {
         </div>
         <div className="flex rounded border border-panel overflow-hidden">
           {RANGES.map((r) => (
-            <button key={r} type="button" onClick={() => setDays(r)}
+            <button key={r.days} type="button" onClick={() => setDays(r.days)}
               className="px-2.5 py-1 text-xs"
-              style={days === r ? { background: ACCENT, color: '#fff' } : { color: '#6B7280' }}>
-              {r}日
+              style={days === r.days ? { background: ACCENT, color: '#fff' } : { color: '#6B7280' }}>
+              {r.label}
             </button>
           ))}
         </div>
