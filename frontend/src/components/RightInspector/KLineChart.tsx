@@ -6,6 +6,7 @@ import { formatAmount } from '../../utils/formatters'
 
 const RED = '#FF3B5C'
 const GREEN = '#00D084'
+const PINK = '#FF69B4'
 const AMBER = '#FFB800'
 const TEXT = '#E5E7EB'
 
@@ -25,6 +26,14 @@ function calcMA(closes: number[], n: number): (number | null)[] {
     out.push(i >= n - 1 ? sum / n : null)
   }
   return out
+}
+
+// 涨停板阈值：主板 10%、创业板/科创板 20%、北交所 30%
+function limitPct(thscode: string): number {
+  const t = (thscode || '').split('.')[0]
+  if (t.startsWith('30') || t.startsWith('68')) return 0.20
+  if (t.startsWith('8') || t.startsWith('4')) return 0.30
+  return 0.10
 }
 
 function pct(v: number | null | undefined): string {
@@ -67,7 +76,17 @@ export default function KLineChart({ thscode, name, onClose }: { thscode: string
     if (!data || !chartRef.current || data.bars.length === 0) return
     const bars = data.bars
     const dates = bars.map((b) => fmtDate(b.date_ms))
-    const ohlc = bars.map((b) => [b.open_price, b.close_price, b.low_price, b.high_price])
+    const limit = limitPct(thscode)
+    const ohlc = bars.map((b, i) => {
+      const prev = i > 0 ? bars[i - 1].close_price : 0
+      const isLimitUp = prev > 0 && (b.close_price - prev) / prev >= limit - 0.002
+      return {
+        value: [b.open_price, b.close_price, b.low_price, b.high_price],
+        itemStyle: isLimitUp
+          ? { color: PINK, color0: PINK, borderColor: PINK, borderColor0: PINK }
+          : undefined,
+      }
+    })
     const closes = bars.map((b) => b.close_price)
     const volumes = bars.map((b) => ({
       value: b.volume,
