@@ -210,6 +210,7 @@ export interface ConceptRankItem {
   name: string;
   price_change_ratio_pct: number | null;
   last_price: number | null;
+  turnover?: number;
   limit_up_count?: number;
   board_cnt?: number;
   tsi?: number;

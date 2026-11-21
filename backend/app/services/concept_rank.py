@@ -71,6 +71,7 @@ async def fetch_concept_stocks(client, thscode: str) -> list[dict]:
             "name": it.get("name"),
             "price_change_ratio_pct": pct,
             "last_price": q.get("last_price"),
+            "turnover": q.get("turnover"),
             "board_cnt": board_map.get(thscode, 0),
         })
     stocks.sort(key=lambda s: -(s["price_change_ratio_pct"] if s["price_change_ratio_pct"] is not None else -1e9))

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import axios from 'axios'
 import { useRadarStore } from '../../store/useRadarStore'
+import { formatAmount } from '../../utils/formatters'
 import type { ConceptRankItem } from '../../types/market'
 
 const RED = '#FF3B5C'
@@ -14,11 +15,17 @@ function pctColor(v: number | null): string {
   if (v == null) return '#6B7280'
   return v >= 0 ? RED : GREEN
 }
-
 function boardLabel(cnt: number | undefined): string {
   if (!cnt || cnt <= 0) return '—'
   if (cnt === 1) return '首板'
   return `${cnt}板`
+}
+function isLimitDown(s: ConceptRankItem): boolean {
+  const pct = s.price_change_ratio_pct
+  if (pct == null) return false
+  const t = (s.thscode || '').split('.')[0]
+  const limit = t.startsWith('30') || t.startsWith('68') ? 0.20 : (t.startsWith('8') || t.startsWith('4') ? 0.30 : 0.10)
+  return pct <= -(limit - 0.002)
 }
 
 export default function ConceptRank() {
@@ -41,6 +48,7 @@ export default function ConceptRank() {
   }, [])
 
   useEffect(() => {
+    // 默认关联：涨幅最高的概念（后端按涨幅排序返回）
     if (concepts.length > 0 && !selected) setSelected(concepts[0])
   }, [concepts, selected])
 
@@ -53,7 +61,7 @@ export default function ConceptRank() {
   }, [selected])
 
   return (
-    <div className="grid grid-cols-[1fr_1.3fr] gap-2 h-full">
+    <div className="grid grid-cols-2 gap-2 h-full">
       {/* 左：概念涨幅排行 */}
       <div className="border border-[#4A6488] bg-panel rounded flex flex-col min-h-0">
         <div className="px-3 py-2 border-b border-panel shrink-0">
@@ -68,15 +76,17 @@ export default function ConceptRank() {
           <div className="text-[10px] text-gray mt-0.5">共 {concepts.length} 个概念</div>
         </div>
         <div className="flex items-center gap-2 px-3 py-1 border-b border-panel text-[10px] text-gray shrink-0">
+          <span className="w-6 text-center">#</span>
           <span className="flex-1">概念</span>
           <span className="w-8 text-right">涨停</span>
           <span className="w-11 text-right">TSI</span>
           <span className="w-16 text-right">涨跌幅</span>
         </div>
         <div className="flex-1 overflow-auto">
-          {sortedConcepts.map((c) => (
+          {sortedConcepts.map((c, i) => (
             <button key={c.thscode} onClick={() => setSelected(c)}
               className={`w-full text-left px-3 py-1.5 flex items-center gap-2 border-b border-panel ${selected?.thscode === c.thscode ? 'bg-panel/60' : 'hover:bg-panel/30'}`}>
+              <span className="text-[10px] tabular text-gray w-6 text-center shrink-0">{i + 1}</span>
               <span className="text-xs text-[#E5E7EB] truncate flex-1">{c.name}</span>
               <span className="text-xs tabular text-amber w-8 text-right shrink-0">{c.limit_up_count && c.limit_up_count > 0 ? c.limit_up_count : '—'}</span>
               <span className="text-xs tabular font-bold w-11 text-right shrink-0" style={{ color: '#38BDF8' }}>{c.tsi != null && c.tsi > 0 ? c.tsi.toFixed(1) : '—'}</span>
@@ -97,21 +107,30 @@ export default function ConceptRank() {
           <div className="text-[10px] text-gray mt-0.5">关联个股按涨跌幅降序 · 共 {stocks.length} 只 · 点击看透视镜</div>
         </div>
         <div className="flex items-center gap-2 px-3 py-1 border-b border-panel text-[10px] text-gray shrink-0">
+          <span className="w-6 text-center">#</span>
+          <span className="w-14">代码</span>
           <span className="flex-1">个股</span>
-          <span className="w-14 text-right">现价</span>
+          <span className="w-16 text-right">成交额</span>
           <span className="w-10 text-right">连板</span>
           <span className="w-16 text-right">涨跌幅</span>
         </div>
         <div className="flex-1 overflow-auto">
-          {stocks.map((s) => (
-            <button key={s.thscode} onClick={() => setLensTarget(s.thscode, s.name)}
-              className="w-full text-left px-3 py-1.5 flex items-center gap-2 border-b border-panel hover:bg-panel/30">
-              <span className="text-xs text-[#E5E7EB] truncate flex-1">{s.name}</span>
-              <span className="text-xs tabular text-gray w-14 text-right shrink-0">{s.last_price != null ? s.last_price.toFixed(2) : '—'}</span>
-              <span className={`text-xs tabular w-10 text-right shrink-0 ${(s.board_cnt ?? 0) > 0 ? 'text-amber font-bold' : 'text-gray'}`}>{boardLabel(s.board_cnt)}</span>
-              <span className="text-xs font-bold tabular w-16 text-right shrink-0" style={{ color: pctColor(s.price_change_ratio_pct) }}>{fmtPct(s.price_change_ratio_pct)}</span>
-            </button>
-          ))}
+          {stocks.map((s, i) => {
+            const down = isLimitDown(s)
+            return (
+              <button key={s.thscode} onClick={() => setLensTarget(s.thscode, s.name)}
+                className="w-full text-left px-3 py-1.5 flex items-center gap-2 border-b border-panel hover:bg-panel/30">
+                <span className="text-[10px] tabular text-gray w-6 text-center shrink-0">{i + 1}</span>
+                <span className="text-[10px] tabular text-gray w-14 shrink-0">{s.thscode?.split('.')[0]}</span>
+                <span className="text-xs text-[#E5E7EB] truncate flex-1">{s.name}</span>
+                <span className="text-xs tabular text-gray w-16 text-right shrink-0">{s.turnover != null ? formatAmount(s.turnover) : '—'}</span>
+                <span className={`text-xs tabular w-10 text-right shrink-0 ${down ? 'text-green font-bold' : (s.board_cnt ?? 0) > 0 ? 'text-amber font-bold' : 'text-gray'}`}>
+                  {down ? '跌停' : boardLabel(s.board_cnt)}
+                </span>
+                <span className="text-xs font-bold tabular w-16 text-right shrink-0" style={{ color: pctColor(s.price_change_ratio_pct) }}>{fmtPct(s.price_change_ratio_pct)}</span>
+              </button>
+            )
+          })}
           {stocks.length === 0 && <div className="text-gray text-sm p-3">加载中…</div>}
         </div>
       </div>
