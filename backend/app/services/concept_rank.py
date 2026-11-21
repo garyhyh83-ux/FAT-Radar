@@ -60,6 +60,7 @@ async def fetch_concept_stocks(client, thscode: str) -> list[dict]:
     codes = [it.get("thscode") for it in items if it.get("thscode")]
     quotes = await _batch_snapshot(client, codes, "/api/a-share/prices/snapshot")
     board_map = await _limit_up_board_map(client)
+    limit_down_codes = await _limit_down_codes(client)
 
     stocks = []
     for it in items:
@@ -73,6 +74,7 @@ async def fetch_concept_stocks(client, thscode: str) -> list[dict]:
             "last_price": q.get("last_price"),
             "turnover": q.get("turnover"),
             "board_cnt": board_map.get(thscode, 0),
+            "limit_down": thscode in limit_down_codes,
         })
     stocks.sort(key=lambda s: -(s["price_change_ratio_pct"] if s["price_change_ratio_pct"] is not None else -1e9))
     return stocks
@@ -129,6 +131,31 @@ async def _latest_date_ms(client) -> int | None:
         if cal_items:
             return cal_items[-1].get("date_ms")
     return None
+
+
+async def _limit_down_codes(client) -> set[str]:
+    """跌停池 → thscode 集合。"""
+    date_ms = await _latest_date_ms(client)
+    if not date_ms:
+        return set()
+    codes: set[str] = set()
+    page = 1
+    while True:
+        data = await client.get(
+            "/api/a-share/special-data/limit-down-pool",
+            params={"date_ms": date_ms, "page": page, "size": 200},
+        )
+        if not isinstance(data, dict):
+            break
+        items = data.get("item") or []
+        for it in items:
+            if it.get("thscode"):
+                codes.add(it["thscode"])
+        total = (data.get("pagination") or {}).get("total", 0)
+        if not items or page * 200 >= total:
+            break
+        page += 1
+    return codes
 
 
 async def _limit_up_board_map(client) -> dict:

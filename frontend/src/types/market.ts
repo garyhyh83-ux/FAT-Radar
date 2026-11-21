@@ -213,6 +213,7 @@ export interface ConceptRankItem {
   turnover?: number;
   limit_up_count?: number;
   board_cnt?: number;
+  limit_down?: boolean;
   tsi?: number;
 }
 

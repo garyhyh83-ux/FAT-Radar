@@ -20,13 +20,6 @@ function boardLabel(cnt: number | undefined): string {
   if (cnt === 1) return '首板'
   return `${cnt}板`
 }
-function isLimitDown(s: ConceptRankItem): boolean {
-  const pct = s.price_change_ratio_pct
-  if (pct == null) return false
-  const t = (s.thscode || '').split('.')[0]
-  const limit = t.startsWith('30') || t.startsWith('68') ? 0.20 : (t.startsWith('8') || t.startsWith('4') ? 0.30 : 0.10)
-  return pct <= -(limit - 0.002)
-}
 
 export default function ConceptRank() {
   const [concepts, setConcepts] = useState<ConceptRankItem[]>([])
@@ -116,7 +109,7 @@ export default function ConceptRank() {
         </div>
         <div className="flex-1 overflow-auto">
           {stocks.map((s, i) => {
-            const down = isLimitDown(s)
+            const down = s.limit_down === true
             return (
               <button key={s.thscode} onClick={() => setLensTarget(s.thscode, s.name)}
                 className="w-full text-left px-3 py-1.5 flex items-center gap-2 border-b border-panel hover:bg-panel/30">
