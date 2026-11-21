@@ -4,7 +4,7 @@ _BATCH = 50
 
 
 async def fetch_concept_rank(client) -> list[dict]:
-    """所有 A 股概念指数，按涨跌幅降序，附涨停家数。"""
+    """所有 A 股概念指数，附涨停家数 + 题材强度指数 TSI。"""
     catalog = await client.get(
         "/api/a-share-index/catalog/ths-index-list", params={"tag": "cn_concept"}
     )
@@ -14,19 +14,23 @@ async def fetch_concept_rank(client) -> list[dict]:
 
     codes = [it.get("thscode") for it in items if it.get("thscode")]
     quotes = await _batch_snapshot(client, codes, "/api/a-share-index/prices/snapshot")
-    limit_up_count = await _limit_up_count_by_concept(client)
+    stats = await _concept_stats(client)
 
     concepts = []
     for it in items:
         thscode = it.get("thscode")
         q = quotes.get(thscode) or {}
         pct = q.get("price_change_ratio_pct")
+        st = stats.get(thscode, {})
+        lu = st.get("lu", 0)
+        tsi = _compute_tsi(lu, st.get("seal", 0.0), st.get("board", 0), st.get("break", 0), pct)
         concepts.append({
             "thscode": thscode,
             "name": it.get("name"),
             "price_change_ratio_pct": pct,
             "last_price": q.get("last_price"),
-            "limit_up_count": limit_up_count.get(thscode, 0),
+            "limit_up_count": lu,
+            "tsi": tsi,
         })
     concepts.sort(key=lambda c: -(c["price_change_ratio_pct"] if c["price_change_ratio_pct"] is not None else -1e9))
     return concepts
@@ -61,6 +65,17 @@ async def fetch_concept_stocks(client, thscode: str) -> list[dict]:
     return stocks
 
 
+def _compute_tsi(lu: int, seal_sum: float, max_board: int, break_count: int, idx_pct: float | None) -> float:
+    """题材强度指数：广度 30% + 封单 30% + 量能 25% + 身位 15% - 炸板惩罚。"""
+    s_breadth = min(100.0, lu * 15.0 + max(0, max_board - 1) * 5.0)
+    s_seal = min(100.0, (seal_sum / 1e8) * 20.0)
+    s_volume = min(100.0, max(0.0, (idx_pct or 0.0)) * 20.0)
+    s_position = min(100.0, max_board * 20.0)
+    p_break = min(30.0, break_count * 10.0)
+    tsi = 0.30 * s_breadth + 0.30 * s_seal + 0.25 * s_volume + 0.15 * s_position - p_break
+    return round(max(0.0, tsi), 1)
+
+
 async def _batch_snapshot(client, codes: list[str], path: str) -> dict:
     out = {}
     for i in range(0, len(codes), _BATCH):
@@ -73,14 +88,18 @@ async def _batch_snapshot(client, codes: list[str], path: str) -> dict:
     return out
 
 
-async def _limit_up_board_map(client) -> dict:
-    """涨停池（最近交易日）→ {stock_thscode: 连板数}。"""
+async def _latest_date_ms(client) -> int | None:
     cal = await client.get("/api/a-share/calendar/trading-days")
-    date_ms = None
     if isinstance(cal, dict):
         cal_items = cal.get("item") or []
         if cal_items:
-            date_ms = cal_items[-1].get("date_ms")
+            return cal_items[-1].get("date_ms")
+    return None
+
+
+async def _limit_up_board_map(client) -> dict:
+    """涨停池（最近交易日）→ {stock_thscode: 连板数}。"""
+    date_ms = await _latest_date_ms(client)
     if not date_ms:
         return {}
 
@@ -105,22 +124,90 @@ async def _limit_up_board_map(client) -> dict:
     return board_map
 
 
-async def _limit_up_count_by_concept(client) -> dict:
-    """涨停池 → 个股反查概念，聚合每个概念 thscode 的涨停家数。"""
-    board_map = await _limit_up_board_map(client)
-    codes = list(board_map.keys())
+async def _limit_up_detail(client) -> dict:
+    """涨停池 → {thscode: {"board": int, "seal": float}}。"""
+    date_ms = await _latest_date_ms(client)
+    if not date_ms:
+        return {}
 
-    count: dict[str, int] = {}
-    for i in range(0, len(codes), 100):
-        chunk = codes[i:i + 100]
+    detail: dict[str, dict] = {}
+    page = 1
+    while True:
+        data = await client.get(
+            "/api/a-share/special-data/limit-up-pool",
+            params={"date_ms": date_ms, "page": page, "size": 200,
+                    "sort_field": "continue_day_cnt", "sort_dir": "desc"},
+        )
+        if not isinstance(data, dict):
+            break
+        items = data.get("item") or []
+        for it in items:
+            code = it.get("thscode")
+            if code:
+                detail[code] = {
+                    "board": it.get("continue_day_cnt") or 0,
+                    "seal": it.get("max_seal_money") or it.get("seal_money") or 0,
+                }
+        total = (data.get("pagination") or {}).get("total", 0)
+        if not items or page * 200 >= total:
+            break
+        page += 1
+    return detail
+
+
+async def _break_codes(client) -> set[str]:
+    """炸板池 → thscode 集合。"""
+    date_ms = await _latest_date_ms(client)
+    if not date_ms:
+        return set()
+
+    codes: set[str] = set()
+    page = 1
+    while True:
+        data = await client.get(
+            "/api/a-share/special-data/limit-break-pool",
+            params={"date_ms": date_ms, "page": page, "size": 200},
+        )
+        if not isinstance(data, dict):
+            break
+        items = data.get("item") or []
+        for it in items:
+            if it.get("thscode"):
+                codes.add(it["thscode"])
+        total = (data.get("pagination") or {}).get("total", 0)
+        if not items or page * 200 >= total:
+            break
+        page += 1
+    return codes
+
+
+async def _concept_stats(client) -> dict:
+    """涨停池 + 炸板池 → 每概念 {lu, seal, board, break}。"""
+    lu_detail = await _limit_up_detail(client)
+    break_codes = await _break_codes(client)
+    all_codes = list(set(list(lu_detail.keys()) + list(break_codes)))
+
+    stock_concepts: dict[str, list[str]] = {}
+    for i in range(0, len(all_codes), 100):
+        chunk = all_codes[i:i + 100]
         data = await client.get(
             "/api/a-share-index/constituents/ths-index-list-by-stock",
             params={"thscode": ",".join(chunk), "type": "cn_concept"},
         )
         if isinstance(data, dict):
             for item in (data.get("item") or []):
-                for idx in (item.get("index_list") or []):
-                    code = idx.get("thscode")
-                    if code:
-                        count[code] = count.get(code, 0) + 1
-    return count
+                stock = item.get("thscode")
+                if stock:
+                    stock_concepts[stock] = [idx.get("thscode") for idx in (item.get("index_list") or []) if idx.get("thscode")]
+
+    stats: dict[str, dict] = {}
+    for stock, concepts in stock_concepts.items():
+        for c in concepts:
+            s = stats.setdefault(c, {"lu": 0, "seal": 0.0, "board": 0, "break": 0})
+            if stock in lu_detail:
+                s["lu"] += 1
+                s["seal"] += lu_detail[stock]["seal"]
+                s["board"] = max(s["board"], lu_detail[stock]["board"])
+            if stock in break_codes:
+                s["break"] += 1
+    return stats

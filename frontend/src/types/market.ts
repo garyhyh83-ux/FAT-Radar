@@ -212,6 +212,7 @@ export interface ConceptRankItem {
   last_price: number | null;
   limit_up_count?: number;
   board_cnt?: number;
+  tsi?: number;
 }
 
 export interface KlineResponse {
