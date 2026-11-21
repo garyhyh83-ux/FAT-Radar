@@ -48,13 +48,11 @@ const RANGE_OPTIONS: { key: 'all' | number; label: string }[] = [
   { key: 'all', label: '全部' },
 ]
 
-export default function KLineChart({ thscode, name, onClose }: { thscode: string; name?: string; onClose: () => void }) {
+export default function KLineChart({ thscode, name }: { thscode: string; name?: string }) {
   const ref = useRef<HTMLDivElement>(null)
   const chartRef = useRef<echarts.ECharts | null>(null)
   const [data, setData] = useState<KlineResponse | null>(null)
   const [range, setRange] = useState<'all' | number>(90)
-  const onCloseRef = useRef(onClose)
-  useEffect(() => { onCloseRef.current = onClose }, [onClose])
 
   useEffect(() => {
     let cancelled = false
@@ -70,11 +68,8 @@ export default function KLineChart({ thscode, name, onClose }: { thscode: string
     chartRef.current = chart
     const onResize = () => chart.resize()
     window.addEventListener('resize', onResize)
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCloseRef.current() }
-    window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('resize', onResize)
-      window.removeEventListener('keydown', onKey)
       chart.dispose()
       chartRef.current = null
     }
@@ -164,50 +159,44 @@ export default function KLineChart({ thscode, name, onClose }: { thscode: string
         { name: '成交量', type: 'bar', xAxisIndex: 1, yAxisIndex: 1, data: volumes },
       ],
     }, true)
-  }, [data, range])
+  }, [data, range, thscode])
 
   const ind = data?.indicators
   const snap = data?.snapshot
 
   return (
-    <>
-      <div className="fixed inset-0 z-[60] bg-black/60 animate-fade-in" onClick={onClose} />
-      <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[61] w-[min(900px,94vw)] bg-panel rounded-xl border border-[#2A2F3A] shadow-[0_0_30px_rgba(0,0,0,0.6)] p-4 animate-pop-in">
-        <div className="flex items-center justify-between mb-2 gap-3 flex-wrap">
-          <div className="text-sm font-bold text-white">
-            日K · {name ?? ''}
-            <span className="text-gray font-normal ml-1 text-xs">（{thscode.split('.')[0]}）</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="flex rounded border border-[#2A2F3A] overflow-hidden text-xs">
-              {RANGE_OPTIONS.map((r) => (
-                <button key={r.label} onClick={() => setRange(r.key)}
-                  className={`px-2.5 py-1 transition-colors ${range === r.key ? 'bg-panel text-white' : 'text-gray hover:text-white'}`}>
-                  {r.label}
-                </button>
-              ))}
-            </div>
-            <button onClick={onClose} className="text-gray hover:text-red hover:scale-125 transition-transform text-xl leading-none font-bold" title="关闭（Esc）">×</button>
-          </div>
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="text-sm font-bold text-white">
+          日K
+          {name && <span className="text-gray font-normal ml-1 text-xs">{name}（{thscode.split('.')[0]}）</span>}
         </div>
-
-        {/* 指标 */}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mb-2 text-xs">
-          <span className="text-gray">区间涨跌 <span className="tabular font-bold" style={{ color: (ind?.range_change ?? 0) >= 0 ? RED : GREEN }}>{pct(ind?.range_change)}</span></span>
-          <span className="text-gray">MA5 <span className="tabular text-white">{ind?.ma5 != null ? ind.ma5.toFixed(2) : '—'}</span></span>
-          <span className="text-gray">MA20 <span className="tabular text-amber">{ind?.ma20 != null ? ind.ma20.toFixed(2) : '—'}</span></span>
-          <span className="text-gray">MA60 <span className="tabular" style={{ color: '#38BDF8' }}>{ind?.ma60 != null ? ind.ma60.toFixed(2) : '—'}</span></span>
-          <span className="text-gray">60日最大回撤 <span className="tabular" style={{ color: GREEN }}>{pct(ind?.max_drawdown_60)}</span></span>
-          <span className="text-gray">20日均额 <span className="tabular text-white">{ind?.avg_turnover_20 != null ? formatAmount(ind.avg_turnover_20) : '—'}</span></span>
-          {snap && snap.price_change_ratio_pct != null && (
-            <span className="text-gray">现价 <span className="tabular font-bold" style={{ color: snap.price_change_ratio_pct >= 0 ? RED : GREEN }}>{snap.last_price?.toFixed(2)}（{snap.price_change_ratio_pct >= 0 ? '+' : ''}{snap.price_change_ratio_pct.toFixed(2)}%）</span></span>
-          )}
+        <div className="flex rounded border border-[#2A2F3A] overflow-hidden text-xs">
+          {RANGE_OPTIONS.map((r) => (
+            <button key={r.label} onClick={() => setRange(r.key)}
+              className={`px-2.5 py-1 transition-colors ${range === r.key ? 'bg-panel text-white' : 'text-gray hover:text-white'}`}>
+              {r.label}
+            </button>
+          ))}
         </div>
-
-        <div ref={ref} className="w-full" style={{ height: 480 }} />
-
-        <div className="text-[10px] text-gray mt-1">前复权日K · 滚轮缩放 / 拖拽平移 / 十字光标查看详情 · 数据源：同花顺金融数据 API · 非投资建议</div>
       </div>
-    </>
+
+      {/* 指标 */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+        <span className="text-gray">区间涨跌 <span className="tabular font-bold" style={{ color: (ind?.range_change ?? 0) >= 0 ? RED : GREEN }}>{pct(ind?.range_change)}</span></span>
+        <span className="text-gray">MA5 <span className="tabular text-white">{ind?.ma5 != null ? ind.ma5.toFixed(2) : '—'}</span></span>
+        <span className="text-gray">MA20 <span className="tabular text-amber">{ind?.ma20 != null ? ind.ma20.toFixed(2) : '—'}</span></span>
+        <span className="text-gray">MA60 <span className="tabular" style={{ color: '#38BDF8' }}>{ind?.ma60 != null ? ind.ma60.toFixed(2) : '—'}</span></span>
+        <span className="text-gray">60日最大回撤 <span className="tabular" style={{ color: GREEN }}>{pct(ind?.max_drawdown_60)}</span></span>
+        <span className="text-gray">20日均额 <span className="tabular text-white">{ind?.avg_turnover_20 != null ? formatAmount(ind.avg_turnover_20) : '—'}</span></span>
+        {snap && snap.price_change_ratio_pct != null && (
+          <span className="text-gray">现价 <span className="tabular font-bold" style={{ color: snap.price_change_ratio_pct >= 0 ? RED : GREEN }}>{snap.last_price?.toFixed(2)}（{snap.price_change_ratio_pct >= 0 ? '+' : ''}{snap.price_change_ratio_pct.toFixed(2)}%）</span></span>
+        )}
+      </div>
+
+      <div ref={ref} className="w-full" style={{ height: 480 }} />
+
+      <div className="text-[10px] text-gray">前复权日K · 滚轮缩放 / 拖拽平移 · 数据源：同花顺金融数据 API · 非投资建议</div>
+    </div>
   )
 }
