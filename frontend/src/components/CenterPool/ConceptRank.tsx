@@ -33,6 +33,10 @@ export default function ConceptRank() {
       ? (b.tsi ?? 0) - (a.tsi ?? 0)
       : (b.price_change_ratio_pct ?? -1e9) - (a.price_change_ratio_pct ?? -1e9)
   )
+  // TSI 最强三甲（同一金色高亮）
+  const top3ByTsi = new Set(
+    [...concepts].sort((a, b) => (b.tsi ?? 0) - (a.tsi ?? 0)).slice(0, 3).map((c) => c.thscode)
+  )
 
   useEffect(() => {
     axios.get<ConceptRankItem[]>('/api/radar/concept-rank')
@@ -76,16 +80,19 @@ export default function ConceptRank() {
           <span className="w-16 text-right">涨跌幅</span>
         </div>
         <div className="flex-1 overflow-auto">
-          {sortedConcepts.map((c, i) => (
-            <button key={c.thscode} onClick={() => setSelected(c)}
-              className={`w-full text-left px-3 py-1.5 flex items-center gap-2 border-b border-panel ${selected?.thscode === c.thscode ? 'bg-panel/60' : 'hover:bg-panel/30'}`}>
-              <span className="text-[10px] tabular text-gray w-6 text-center shrink-0">{i + 1}</span>
-              <span className="text-xs text-[#E5E7EB] truncate flex-1">{c.name}</span>
-              <span className="text-xs tabular text-amber w-8 text-right shrink-0">{c.limit_up_count && c.limit_up_count > 0 ? c.limit_up_count : '—'}</span>
-              <span className="text-xs tabular font-bold w-11 text-right shrink-0" style={{ color: '#38BDF8' }}>{c.tsi != null && c.tsi > 0 ? c.tsi.toFixed(1) : '—'}</span>
-              <span className="text-xs font-bold tabular w-16 text-right shrink-0" style={{ color: pctColor(c.price_change_ratio_pct) }}>{fmtPct(c.price_change_ratio_pct)}</span>
-            </button>
-          ))}
+          {sortedConcepts.map((c, i) => {
+            const isTop3 = top3ByTsi.has(c.thscode)
+            return (
+              <button key={c.thscode} onClick={() => setSelected(c)}
+                className={`w-full text-left px-3 py-1.5 flex items-center gap-2 border-b border-panel ${selected?.thscode === c.thscode ? 'bg-panel/60' : 'hover:bg-panel/30'}`}>
+                <span className={`text-[10px] tabular w-6 text-center shrink-0 ${isTop3 ? 'text-[#FFD700] font-bold' : 'text-gray'}`}>{i + 1}</span>
+                <span className={`text-xs truncate flex-1 ${isTop3 ? 'text-[#FFD700] font-medium' : 'text-[#E5E7EB]'}`}>{c.name}</span>
+                <span className="text-xs tabular text-amber w-8 text-right shrink-0">{c.limit_up_count && c.limit_up_count > 0 ? c.limit_up_count : '—'}</span>
+                <span className="text-xs tabular font-bold w-11 text-right shrink-0" style={{ color: '#38BDF8' }}>{c.tsi != null && c.tsi > 0 ? c.tsi.toFixed(1) : '—'}</span>
+                <span className="text-xs font-bold tabular w-16 text-right shrink-0" style={{ color: pctColor(c.price_change_ratio_pct) }}>{fmtPct(c.price_change_ratio_pct)}</span>
+              </button>
+            )
+          })}
           {concepts.length === 0 && <div className="text-gray text-sm p-3">加载中…</div>}
         </div>
       </div>
