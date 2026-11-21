@@ -41,10 +41,18 @@ function pct(v: number | null | undefined): string {
   return `${v >= 0 ? '+' : ''}${(v * 100).toFixed(2)}%`
 }
 
+const RANGE_OPTIONS: { key: 'all' | number; label: string }[] = [
+  { key: 'all', label: '全部' },
+  { key: 30, label: '30日' },
+  { key: 90, label: '90日' },
+  { key: 180, label: '180日' },
+]
+
 export default function KLineChart({ thscode, name, onClose }: { thscode: string; name?: string; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const chartRef = useRef<echarts.ECharts | null>(null)
   const [data, setData] = useState<KlineResponse | null>(null)
+  const [range, setRange] = useState<'all' | number>('all')
   const onCloseRef = useRef(onClose)
   useEffect(() => { onCloseRef.current = onClose }, [onClose])
 
@@ -93,6 +101,9 @@ export default function KLineChart({ thscode, name, onClose }: { thscode: string
       itemStyle: { color: b.close_price >= b.open_price ? RED : GREEN },
     }))
 
+    const total = bars.length
+    const startPct = range === 'all' ? 0 : Math.max(0, ((total - Number(range)) / total) * 100)
+
     chartRef.current.setOption({
       backgroundColor: 'transparent',
       animation: false,
@@ -120,7 +131,7 @@ export default function KLineChart({ thscode, name, onClose }: { thscode: string
         },
       },
       legend: {
-        data: ['日K', 'MA20', 'MA60', 'MA120'],
+        data: ['日K', 'MA5', 'MA20', 'MA60'],
         textStyle: { color: TEXT, fontSize: 10 },
         top: 0,
         right: 0,
@@ -139,18 +150,17 @@ export default function KLineChart({ thscode, name, onClose }: { thscode: string
         { scale: true, gridIndex: 1, axisLabel: { color: '#6B7280', fontSize: 10, formatter: (v: number) => `${(v / 10000).toFixed(0)}万` }, splitLine: { show: false } },
       ],
       dataZoom: [
-        { type: 'inside', xAxisIndex: [0, 1], start: 55, end: 100 },
-        { type: 'slider', xAxisIndex: [0, 1], top: '91%', height: 16, borderColor: '#2A2F3A', textStyle: { color: '#6B7280' } },
+        { type: 'inside', xAxisIndex: [0, 1], start: startPct, end: 100 },
       ],
       series: [
         { name: '日K', type: 'candlestick', data: ohlc, itemStyle: { color: RED, color0: GREEN, borderColor: RED, borderColor0: GREEN } },
+        { name: 'MA5', type: 'line', data: calcMA(closes, 5), smooth: true, showSymbol: false, lineStyle: { width: 1, color: TEXT } },
         { name: 'MA20', type: 'line', data: calcMA(closes, 20), smooth: true, showSymbol: false, lineStyle: { width: 1, color: AMBER } },
         { name: 'MA60', type: 'line', data: calcMA(closes, 60), smooth: true, showSymbol: false, lineStyle: { width: 1, color: '#38BDF8' } },
-        { name: 'MA120', type: 'line', data: calcMA(closes, 120), smooth: true, showSymbol: false, lineStyle: { width: 1, color: '#A78BFA' } },
         { name: '成交量', type: 'bar', xAxisIndex: 1, yAxisIndex: 1, data: volumes },
       ],
     }, true)
-  }, [data])
+  }, [data, range])
 
   const ind = data?.indicators
   const snap = data?.snapshot
@@ -159,20 +169,30 @@ export default function KLineChart({ thscode, name, onClose }: { thscode: string
     <>
       <div className="fixed inset-0 z-[60] bg-black/60 animate-fade-in" onClick={onClose} />
       <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[61] w-[min(900px,94vw)] bg-panel rounded-xl border border-[#2A2F3A] shadow-[0_0_30px_rgba(0,0,0,0.6)] p-4 animate-pop-in">
-        <div className="flex items-center justify-between mb-2">
+        <div className="flex items-center justify-between mb-2 gap-3 flex-wrap">
           <div className="text-sm font-bold text-white">
             日K · {name ?? ''}
             <span className="text-gray font-normal ml-1 text-xs">（{thscode.split('.')[0]}）</span>
           </div>
-          <button onClick={onClose} className="text-gray hover:text-red hover:scale-125 transition-transform text-xl leading-none font-bold" title="关闭（Esc）">×</button>
+          <div className="flex items-center gap-2">
+            <div className="flex rounded border border-[#2A2F3A] overflow-hidden text-xs">
+              {RANGE_OPTIONS.map((r) => (
+                <button key={r.label} onClick={() => setRange(r.key)}
+                  className={`px-2.5 py-1 transition-colors ${range === r.key ? 'bg-panel text-white' : 'text-gray hover:text-white'}`}>
+                  {r.label}
+                </button>
+              ))}
+            </div>
+            <button onClick={onClose} className="text-gray hover:text-red hover:scale-125 transition-transform text-xl leading-none font-bold" title="关闭（Esc）">×</button>
+          </div>
         </div>
 
         {/* 指标 */}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mb-2 text-xs">
           <span className="text-gray">区间涨跌 <span className="tabular font-bold" style={{ color: (ind?.range_change ?? 0) >= 0 ? RED : GREEN }}>{pct(ind?.range_change)}</span></span>
+          <span className="text-gray">MA5 <span className="tabular text-white">{ind?.ma5 != null ? ind.ma5.toFixed(2) : '—'}</span></span>
           <span className="text-gray">MA20 <span className="tabular text-amber">{ind?.ma20 != null ? ind.ma20.toFixed(2) : '—'}</span></span>
           <span className="text-gray">MA60 <span className="tabular" style={{ color: '#38BDF8' }}>{ind?.ma60 != null ? ind.ma60.toFixed(2) : '—'}</span></span>
-          <span className="text-gray">MA120 <span className="tabular" style={{ color: '#A78BFA' }}>{ind?.ma120 != null ? ind.ma120.toFixed(2) : '—'}</span></span>
           <span className="text-gray">60日最大回撤 <span className="tabular" style={{ color: GREEN }}>{pct(ind?.max_drawdown_60)}</span></span>
           <span className="text-gray">20日均额 <span className="tabular text-white">{ind?.avg_turnover_20 != null ? formatAmount(ind.avg_turnover_20) : '—'}</span></span>
           {snap && snap.price_change_ratio_pct != null && (

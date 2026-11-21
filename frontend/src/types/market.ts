@@ -211,9 +211,9 @@ export interface KlineResponse {
   bars: KlineBar[];
   indicators: {
     range_change: number | null;
+    ma5: number | null;
     ma20: number | null;
     ma60: number | null;
-    ma120: number | null;
     max_drawdown_60: number | null;
     avg_turnover_20: number | null;
   };

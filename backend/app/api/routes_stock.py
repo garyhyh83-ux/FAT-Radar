@@ -197,9 +197,9 @@ async def _compute_kline(client, thscode: str) -> dict:
         "bars": bars,
         "indicators": {
             "range_change": (closes[-1] - closes[0]) / closes[0] if n >= 2 and closes[0] else None,
+            "ma5": ma(5),
             "ma20": ma(20),
             "ma60": ma(60),
-            "ma120": ma(120),
             "max_drawdown_60": _max_drawdown(closes[-60:]) if n >= 60 else None,
             "avg_turnover_20": sum(turnovers[-20:]) / 20 if n >= 20 else None,
         },
