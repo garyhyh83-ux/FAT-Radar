@@ -18,8 +18,8 @@ function sign(v: number): string {
 function Card({ title, color, group }: { title: string; color: string; group: BacktestV2Group | null }) {
   if (!group) {
     return (
-      <div className="flex-1 rounded border border-[#2A2F3A] bg-panel p-3">
-        <div className="text-sm mb-2" style={{ color }}>{title}</div>
+      <div className="flex-1 rounded border border-[#2A2F3A] bg-panel p-2">
+        <div className="text-xs mb-1.5" style={{ color }}>{title}</div>
         <div className="text-gray text-sm">计算中…</div>
       </div>
     )
@@ -32,9 +32,9 @@ function Card({ title, color, group }: { title: string; color: string; group: Ba
     { label: '收阴率', value: pct(group.down_ratio) },
   ]
   return (
-    <div className="flex-1 rounded border border-[#2A2F3A] bg-panel p-3">
-      <div className="text-sm mb-2" style={{ color }}>{title}</div>
-      <div className="flex flex-col gap-1">
+    <div className="flex-1 rounded border border-[#2A2F3A] bg-panel p-2">
+      <div className="text-xs mb-1.5" style={{ color }}>{title}</div>
+      <div className="flex flex-col gap-0.5">
         {rows.map((r) => (
           <div key={r.label} className="flex justify-between text-xs">
             <span style={{ color: TEXT }}>{r.label}</span>
@@ -98,8 +98,8 @@ export default function BacktestV2Cards() {
         <Card title="主线前排连板" color={RED} group={data?.mainline ?? null} />
         <Card title="杂毛首板" color={GREEN} group={data?.noise ?? null} />
       </div>
-      <div className="mt-2 rounded border border-[#2A2F3A] bg-panel p-3">
-        <div className="text-sm mb-2" style={{ color: TEXT }}>按次日封板率分段</div>
+      <div className="mt-2 rounded border border-[#2A2F3A] bg-panel p-2">
+        <div className="text-xs mb-1.5" style={{ color: TEXT }}>按次日封板率分段</div>
         {!segments ? (
           <div className="text-gray text-sm">计算中…</div>
         ) : (

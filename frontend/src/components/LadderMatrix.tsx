@@ -25,13 +25,14 @@ export default function LadderMatrix() {
 
   if (!data) return <div className="text-gray text-sm p-2">加载连板天梯…</div>
 
-  const { trade_date, limit_up_count, max_board, board_level_counts, max_board_trend, matrix } = data
-  const trendMax = Math.max(1, ...max_board_trend.map((t) => t.max_board ?? 0))
-  const dates = matrix.rows.map((r) => r.date)
-  const levelRows = matrix.levels.map((level, li) => ({ level, counts: matrix.rows.map((r) => r.counts[li]) }))
+  const { trade_date, limit_up_count, max_board, board_level_counts, matrix } = data
+  // 反转：从左到右 过去 → 现在
+  const rows = [...matrix.rows].reverse()
+  const dates = rows.map((r) => r.date)
+  const levelRows = matrix.levels.map((level, li) => ({ level, counts: rows.map((r) => r.counts[li]) }))
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       {/* 统计 */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
         <span>交易日 <span className="text-[#E5E7EB] font-bold tabular">{fmtDate(trade_date)}</span></span>
@@ -44,29 +45,9 @@ export default function LadderMatrix() {
         </span>
       </div>
 
-      {/* 近 30 日最高板高度变化 */}
-      <div>
-        <div className="text-[10px] text-gray mb-1">近 30 日最高板高度变化</div>
-        <div className="flex items-end gap-[2px] h-9">
-          {max_board_trend.map((t, i) => (
-            <div key={i} className="flex-1 rounded-t"
-              style={{ height: `${((t.max_board ?? 0) / trendMax) * 100}%`, background: t.max_board ? HAS : EMPTY }}
-              title={`${fmtDate(t.date)} ${t.max_board ?? 0}板`} />
-          ))}
-        </div>
-      </div>
-
-      {/* 连板天梯矩阵（横向：板位为行、日期为列） */}
+      {/* 连板天梯矩阵（横向：板位为行、日期为列，过去→现在，日期在下方） */}
       <div className="overflow-x-auto">
         <table className="border-collapse">
-          <thead>
-            <tr>
-              <th className="text-[10px] text-gray font-normal text-left pr-2 pb-1 sticky left-0 bg-panel">板位</th>
-              {dates.map((d) => (
-                <th key={d} className="text-[9px] text-gray font-normal px-1 pb-1 whitespace-nowrap">{fmtDate(d)}</th>
-              ))}
-            </tr>
-          </thead>
           <tbody>
             {levelRows.map(({ level, counts }) => (
               <tr key={level}>
@@ -81,6 +62,17 @@ export default function LadderMatrix() {
                 ))}
               </tr>
             ))}
+            {/* 底部日期行（过去 → 现在） */}
+            <tr>
+              <td className="sticky left-0 bg-panel" />
+              {dates.map((d) => (
+                <td key={d} className="p-[1px] align-bottom">
+                  <div className="h-9 flex justify-center items-end pb-0.5">
+                    <span className="[writing-mode:vertical-rl] text-[9px] text-gray whitespace-nowrap leading-none">{fmtDate(d)}</span>
+                  </div>
+                </td>
+              ))}
+            </tr>
           </tbody>
         </table>
       </div>

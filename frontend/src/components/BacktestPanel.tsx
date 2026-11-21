@@ -115,7 +115,7 @@ export default function BacktestPanel() {
 
   return (
     <div className="space-y-3">
-      <div className="relative" style={{ height: 300 }}>
+      <div className="relative" style={{ height: 220 }}>
         <div ref={ref} className="w-full h-full" />
         {empty && (
           <div className="absolute inset-0 flex items-center justify-center text-gray text-sm">暂无数据</div>
