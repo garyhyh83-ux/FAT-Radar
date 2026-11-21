@@ -37,11 +37,11 @@ function topFlowStocks(stocks: { name: string; net: number }[]) {
   return [...pos, ...neg]
 }
 
-// Top5 净流入概念 + Top5 净流出概念（共 10 个）
+// Top5 净流入概念 + Top5 净流出概念（共 10 个），整体按净额降序（最大净流入在上、最大净流出在下）
 function topConcepts(concepts: DragonTigerFlowConcept[]) {
   const pos = concepts.filter((c) => c.end >= 0).slice(0, 5)
   const neg = concepts.filter((c) => c.end < 0).slice(0, 5)
-  return [...pos, ...neg]
+  return [...pos, ...neg].sort((a, b) => b.end - a.end)
 }
 
 // 人民币图标 → 概念 的曲线流图（上=净流入、下=净流出，线宽随金额，流动动画）
@@ -68,16 +68,28 @@ function FlowDiagram({ concepts }: { concepts: DragonTigerFlowConcept[] }) {
         const w = 1 + (Math.abs(c.end) / maxAbs) * 4
         const name = c.name.length > 8 ? c.name.slice(0, 8) + '…' : c.name
         const d = `M ${startX} ${iconY} C ${startX + 80} ${iconY}, ${endX - 80} ${y}, ${endX} ${y}`
+        const forward = c.end >= 0
+        const r = 2 + (Math.abs(c.end) / maxAbs) * 2.5  // 粒子大小随金额
         return (
           <g key={c.name}>
-            {/* 底层淡线 */}
-            <path d={d} fill="none" stroke={color} strokeWidth={w} opacity={0.15} strokeLinecap="round" />
-            {/* 流动虚线（正向 ¥→概念，负向 概念→¥） */}
-            <path
-              d={d} fill="none" stroke={color} strokeWidth={w} strokeLinecap="round"
-              strokeDasharray="5 10"
-              style={{ animation: `${c.end >= 0 ? 'flow-fwd' : 'flow-bwd'} 1.1s linear infinite` }}
-            />
+            {/* 底衬路径 */}
+            <path d={d} fill="none" stroke={color} strokeWidth={w} opacity={0.12} strokeLinecap="round" />
+            {/* 沿曲线流动的发光粒子（正向 ¥→概念，负向 概念→¥） */}
+            {[0, 1, 2].map((p) => (
+              <g key={p}>
+                <animateMotion
+                  dur="2.4s"
+                  repeatCount="indefinite"
+                  path={d}
+                  calcMode="linear"
+                  keyPoints={forward ? '0;1' : '1;0'}
+                  keyTimes="0;1"
+                  begin={`${p * 0.8}s`}
+                />
+                <circle r={r * 2.1} fill={color} opacity={0.22} />
+                <circle r={r} fill={color} opacity={0.95} />
+              </g>
+            ))}
             <text x={labelX} y={y + 4} fontSize="12" fill={TEXT}>{name}</text>
             <text x={W - 8} y={y + 4} fontSize="12" fill={color} fontWeight="700" textAnchor="end">{signedYi(c.end)}</text>
           </g>
