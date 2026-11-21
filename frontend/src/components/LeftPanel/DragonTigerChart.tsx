@@ -49,7 +49,7 @@ function FlowDiagram({ concepts }: { concepts: DragonTigerFlowConcept[] }) {
   const n = Math.max(1, concepts.length)
   const maxAbs = Math.max(1, ...concepts.map((c) => Math.abs(c.end)))
   const W = 440, H = 360
-  const iconX = 46, iconY = H / 2, iconR = 24
+  const iconX = 24, iconY = H / 2, iconR = 24
   const startX = iconX + iconR  // 曲线起点在圆边（右缘），不到圆心
   const endX = 250
   const labelX = 260
