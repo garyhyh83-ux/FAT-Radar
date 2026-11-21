@@ -7,6 +7,7 @@ import { formatAmount } from '../../utils/formatters'
 const RED = '#FF3B5C'
 const GREEN = '#00D084'
 const YELLOW = '#FFD700'
+const PURPLE = '#A855F7'
 const AMBER = '#FFB800'
 const TEXT = '#E5E7EB'
 
@@ -51,7 +52,7 @@ export default function KLineChart({ thscode, name, onClose }: { thscode: string
   const ref = useRef<HTMLDivElement>(null)
   const chartRef = useRef<echarts.ECharts | null>(null)
   const [data, setData] = useState<KlineResponse | null>(null)
-  const [range, setRange] = useState<'all' | number>('all')
+  const [range, setRange] = useState<'all' | number>(90)
   const onCloseRef = useRef(onClose)
   useEffect(() => { onCloseRef.current = onClose }, [onClose])
 
@@ -86,11 +87,15 @@ export default function KLineChart({ thscode, name, onClose }: { thscode: string
     const limit = limitPct(thscode)
     const ohlc = bars.map((b, i) => {
       const prev = i > 0 ? bars[i - 1].close_price : 0
-      const isLimitUp = prev > 0 && (b.close_price - prev) / prev >= limit - 0.002
+      const change = prev > 0 ? (b.close_price - prev) / prev : 0
+      const isLimitUp = change >= limit - 0.002
+      const isLimitDown = change <= -(limit - 0.002)
       return {
         value: [b.open_price, b.close_price, b.low_price, b.high_price],
         itemStyle: isLimitUp
           ? { color: YELLOW, color0: YELLOW, borderColor: YELLOW, borderColor0: YELLOW }
+          : isLimitDown
+          ? { color: PURPLE, color0: PURPLE, borderColor: PURPLE, borderColor0: PURPLE }
           : undefined,
       }
     })
