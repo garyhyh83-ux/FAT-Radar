@@ -259,6 +259,7 @@ class MarketJobs:
         await self.poll_hot_rank()
         await self.poll_yesterday_stats()
         await self.poll_hot_topics()
+        await self.poll_abnormal_monitor()
 
     async def poll_hot_rank(self) -> None:
         hot = await self._fetch("/api/a-share/special-data/hot-stock-list")
@@ -355,6 +356,22 @@ class MarketJobs:
             "stock_items": stock_items,
             "hot_money_items": hot_money_items,
         })
+
+    async def poll_abnormal_monitor(self) -> None:
+        """异动监控：严重异动（类型码 1/2）与重点监控（其余）。"""
+        all_items = []
+        page = 1
+        while True:
+            data = await self._fetch("/api/a-share/special-data/abnormal-monitor-list",
+                                     params={"state": "current", "page": page, "size": 30})
+            if not isinstance(data, dict):
+                break
+            items = data.get("item") or []
+            all_items.extend(items)
+            if not (data.get("pagination") or {}).get("has_next"):
+                break
+            page += 1
+        self._cache.set_json("abnormal_monitor", all_items)
 
     async def poll_market_indexes(self) -> None:
         data = await self._fetch("/api/a-share-index/prices/snapshot",

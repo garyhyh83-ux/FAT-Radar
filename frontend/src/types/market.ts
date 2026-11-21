@@ -178,6 +178,15 @@ export interface LadderMatrixData {
   pool_items: { name: string | null; continue_day_cnt: number | null; limit_up_reason: string | null }[];
 }
 
+export interface AbnormalMonitorItem {
+  thscode: string | null;
+  name: string | null;
+  start_date_ms: number;
+  end_date_ms: number | null;
+  monitor_type: number;
+  monitor_label: string;
+}
+
 export interface RadarSnapshot {
   phase: string; stats: Stats; yesterday_stats?: YesterdayStats; main_sectors: MainSector[]; negative_sectors: NegativeSector[];
   skyrocket: SkyrocketItem[]; hot_rank: HotRankItem[]; limit_up_pool: LimitUpPoolItem[];
@@ -194,6 +203,7 @@ export interface RadarSnapshot {
   limit_down_pool: LimitDownPoolItem[];
   market_indexes: MarketIndexItem[];
   market_turnover: MarketTurnover;
+  abnormal_monitor: AbnormalMonitorItem[];
 }
 
 export interface MainlineSurgeItem {
