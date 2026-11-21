@@ -86,7 +86,7 @@ async def concept_rank(request: Request):
     cached = cache.get_json(key)
     if cached is not None:
         return cached
-    concepts = await fetch_concept_rank(request.app.state.ths)
+    concepts = await fetch_concept_rank(request.app.state.ths, cache)
     cache.set_json(key, concepts, ttl=600)
     return concepts
 

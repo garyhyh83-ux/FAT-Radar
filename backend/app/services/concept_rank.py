@@ -5,7 +5,7 @@ _BATCH = 50
 _CN_TZ = timezone(timedelta(hours=8))
 
 
-async def fetch_concept_rank(client) -> list[dict]:
+async def fetch_concept_rank(client, cache) -> list[dict]:
     """所有 A 股概念指数，附涨停家数 + 题材强度指数 TSI。"""
     catalog = await client.get(
         "/api/a-share-index/catalog/ths-index-list", params={"tag": "cn_concept"}
@@ -17,7 +17,13 @@ async def fetch_concept_rank(client) -> list[dict]:
     codes = [it.get("thscode") for it in items if it.get("thscode")]
     quotes = await _batch_snapshot(client, codes, "/api/a-share-index/prices/snapshot")
     current_turnover = {c: (quotes.get(c) or {}).get("turnover") or 0 for c in codes}
-    amplification = await _turnover_amplification(client, codes, current_turnover)
+    prev_avg = await _prev_avg_turnover(client, cache, codes)
+    amplification = {}
+    for c in codes:
+        avg = prev_avg.get(c)
+        cur = current_turnover.get(c) or 0
+        if avg and cur:
+            amplification[c] = cur / avg
     stats = await _concept_stats(client)
 
     concepts = []
@@ -92,13 +98,18 @@ async def _batch_snapshot(client, codes: list[str], path: str) -> dict:
     return out
 
 
-async def _turnover_amplification(client, codes: list[str], current_turnover: dict) -> dict:
-    """概念指数成交额放大倍数 = 今日成交额 / 前 5 个交易日均额。"""
+async def _prev_avg_turnover(client, cache, codes: list[str]) -> dict:
+    """概念指数前 5 个交易日均成交额（每日缓存，避免盘中反复拉历史）。"""
+    key = "concept_prev_avg_turnover"
+    cached = cache.get_json(key)
+    if cached is not None:
+        return cached
+
     now = datetime.now(_CN_TZ)
     end_ms = int(now.timestamp() * 1000)
     start_ms = int((now - timedelta(days=30)).timestamp() * 1000)
 
-    amp_map: dict[str, float] = {}
+    prev_avg: dict[str, float] = {}
     for i in range(0, len(codes), 10):
         chunk = codes[i:i + 10]
         data = await client.get(
@@ -113,11 +124,10 @@ async def _turnover_amplification(client, codes: list[str], current_turnover: di
             if not thscode or len(bars) < 6:
                 continue
             prev = [b.get("turnover") or 0 for b in bars[-6:-1]]
-            avg_prev = sum(prev) / len(prev) if prev else 0
-            cur = current_turnover.get(thscode) or 0
-            if avg_prev > 0 and cur > 0:
-                amp_map[thscode] = cur / avg_prev
-    return amp_map
+            if prev:
+                prev_avg[thscode] = sum(prev) / len(prev)
+    cache.set_json(key, prev_avg, ttl=21600)  # 6 小时
+    return prev_avg
 
 
 async def _latest_date_ms(client) -> int | None:
