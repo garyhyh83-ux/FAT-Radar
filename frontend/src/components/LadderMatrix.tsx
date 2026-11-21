@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import axios from 'axios'
 import type { LadderMatrixData } from '../types/market'
 
 const HAS = '#8B2433'   // 有板（连板）暗红
 const EMPTY = '#3A141B' // 未有板 更暗红
+const GOLD = '#dfb45b'  // 5板情绪阈值分隔线
 
 function fmtDate(s: string | null | undefined): string {
   if (!s) return '—'
@@ -53,17 +54,20 @@ export default function LadderMatrix() {
       {/* 连板天梯矩阵（横向铺满：高位板在上、日期为列过去→现在，日期在下方，长方形格） */}
       <div className="flex flex-col gap-[2px]">
         {levelRows.map(({ level, counts }) => (
-          <div key={level} className="flex items-center gap-[2px]">
-            <div className="w-9 shrink-0 text-[10px] text-gray text-right pr-1">{level}</div>
-            <div className="flex-1 flex gap-[2px]">
-              {counts.map((c, i) => (
-                <div key={i} className="flex-1 h-[16px] flex items-center justify-center rounded-[2px] text-[9px] font-bold tabular"
-                  style={{ background: c > 0 ? HAS : EMPTY, color: c > 0 ? '#fff' : 'transparent' }}>
-                  {c > 0 ? c : ''}
-                </div>
-              ))}
+          <Fragment key={level}>
+            <div className="flex items-center gap-[2px]">
+              <div className="w-9 shrink-0 text-[10px] text-gray text-right pr-1">{level}</div>
+              <div className="flex-1 flex gap-[2px]">
+                {counts.map((c, i) => (
+                  <div key={i} className="flex-1 h-[16px] flex items-center justify-center rounded-[2px] text-[9px] font-bold tabular"
+                    style={{ background: c > 0 ? HAS : EMPTY, color: c > 0 ? '#fff' : 'transparent' }}>
+                    {c > 0 ? c : ''}
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
+            {level === '5板' && <div className="h-[2px] rounded-full" style={{ background: GOLD }} />}
+          </Fragment>
         ))}
         {/* 底部日期行（过去 → 现在） */}
         <div className="flex items-center gap-[2px]">
