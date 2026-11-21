@@ -2,6 +2,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Request
 from app.core.config import detect_phase, now_cn
 from app.storage.redis_cache import RedisCache
+from app.services.dragon_tiger_flow import compute_dragon_tiger_flow
 
 router = APIRouter()
 
@@ -40,3 +41,17 @@ async def snapshot(cache: RedisCache = Depends(get_cache)):
         "news_flash": cache.get_json("news_flash") or [],
         "hot_topics": cache.get_json("hot_topics") or [],
     }
+
+
+@router.get("/api/radar/dragon-tiger-flow")
+async def dragon_tiger_flow(request: Request, days: int = 20):
+    """龙虎榜概念资金流：近 N 交易日概念累计净额轨迹。"""
+    days = max(1, min(days, 60))
+    cache = request.app.state.cache
+    key = f"dragon_tiger_flow:{days}"
+    cached = cache.get_json(key)
+    if cached is not None:
+        return cached
+    result = await compute_dragon_tiger_flow(request.app.state.ths, days)
+    cache.set_json(key, result, ttl=3600)
+    return result

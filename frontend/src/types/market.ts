@@ -99,6 +99,25 @@ export interface DragonTigerData {
   stock_items: DragonTigerStock[]; hot_money_items: DragonTigerSeat[];
 }
 
+export interface DragonTigerFlowStock { name: string; net: number }
+
+export interface DragonTigerFlowConcept {
+  name: string;
+  values: number[]; org_values: number[]; hot_values: number[];
+  end: number; org: number; hot: number;
+  stocks: DragonTigerFlowStock[];
+}
+
+export interface DragonTigerFlowSummary {
+  stock_count: number; buy_value: number; sell_value: number;
+  net_value: number; org_net_value: number; hot_money_net_value: number;
+}
+
+export interface DragonTigerFlowData {
+  days: number; trade_dates: string[];
+  summary: DragonTigerFlowSummary; concepts: DragonTigerFlowConcept[];
+}
+
 export interface NewsFlashItem {
   id: string; title: string; summary: string | null;
   url: string; create_time_ms: number | null;

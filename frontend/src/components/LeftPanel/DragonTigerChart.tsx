@@ -1,269 +1,284 @@
-import { useState } from 'react'
-import { useRadarStore } from '../../store/useRadarStore'
-import { formatAmount, pctColor } from '../../utils/formatters'
-import type { DragonTigerStock, DragonTigerSeat } from '../../types/market'
+import { useEffect, useRef, useState } from 'react'
+import * as echarts from 'echarts'
+import axios from 'axios'
+import type { DragonTigerFlowData } from '../../types/market'
 
-const UP = '#FF3B5C'   // 净流入（正）
-const DOWN = '#00D084' // 净流出（负）
+const UP = '#FF5B68'
+const DOWN = '#24C7A5'
+const ACCENT = '#4C8DFF'
+const MUTED = '#91A5BC'
+const TEXT = '#EAF2FF'
 
-type BoardType = 'all' | 'org' | 'hot_money'
-type SortKey = 'net' | 'org_net' | 'hm_net'
-type ThemeKey = 'red' | 'gold' | 'cyan' | 'purple'
+type Board = 'all' | 'org' | 'hot'
 
-const THEMES: Record<ThemeKey, { label: string; accent: string; ink: string }> = {
-  red: { label: '红', accent: '#FF3B5C', ink: '#fff' },
-  gold: { label: '金', accent: '#dfb45b', ink: '#1a1a1a' },
-  cyan: { label: '青', accent: '#47e2c4', ink: '#05231f' },
-  purple: { label: '紫', accent: '#cc74ff', ink: '#210629' },
-}
-
-const BOARD_TABS: { key: BoardType; label: string }[] = [
+const BOARDS: { key: Board; label: string }[] = [
   { key: 'all', label: '全部榜' },
   { key: 'org', label: '机构榜' },
-  { key: 'hot_money', label: '游资榜' },
+  { key: 'hot', label: '游资榜' },
 ]
 
-const SORT_TABS: { key: SortKey; label: string }[] = [
-  { key: 'net', label: '净额' },
-  { key: 'org_net', label: '机构净额' },
-  { key: 'hm_net', label: '游资净额' },
-]
+const RANGES = [5, 10, 20]
 
-function signedYi(v: number | null | undefined): string {
-  const n = v || 0
-  return `${n >= 0 ? '+' : '-'}${formatAmount(Math.abs(n))}`
+function yi(v: number): string {
+  return `${(v / 1e8).toFixed(1)}亿`
 }
-
-function dedup(stocks: DragonTigerStock[]): DragonTigerStock[] {
-  const seen = new Set<string>()
-  const out: DragonTigerStock[] = []
-  for (const it of stocks) {
-    if (seen.has(it.thscode)) continue
-    seen.add(it.thscode)
-    out.push(it)
-  }
-  return out
+function signedYi(v: number): string {
+  return `${v >= 0 ? '+' : ''}${yi(v)}`
 }
-
-function MetricCard({ label, value, note, color = '#E5E7EB', glow = UP }: {
-  label: string; value: string; note?: string; color?: string; glow?: string
-}) {
-  return (
-    <div className="relative overflow-hidden rounded-2xl border border-panel bg-panel px-4 py-3.5">
-      <div className="absolute -right-7 -top-7 w-24 h-24 rounded-full pointer-events-none"
-        style={{ background: `radial-gradient(circle, ${glow}24, transparent 70%)` }} />
-      <div className="text-[11px] text-gray">{label}</div>
-      <div className="text-xl font-bold tabular mt-1.5" style={{ color }}>{value}</div>
-      {note && <div className="text-[10px] text-gray mt-1">{note}</div>}
-    </div>
-  )
-}
-
-// 居中双向资金条：左绿净流出、右红净流入，中心线分隔
-function FlowTrack({ value, maxAbs }: { value: number; maxAbs: number }) {
-  const pct = (Math.abs(value) / maxAbs) * 50
-  return (
-    <div className="h-2 rounded-full relative overflow-hidden"
-      style={{ background: `linear-gradient(90deg, ${DOWN}12 0 49.6%, #2A2F3A 49.6% 50.4%, ${UP}12 50.4%)` }}>
-      {value >= 0 ? (
-        <div className="absolute h-full top-0 rounded-full" style={{ left: '50%', width: `${pct}%`, background: `linear-gradient(90deg, ${UP}, #FF8A9A)` }} />
-      ) : (
-        <div className="absolute h-full top-0 rounded-full" style={{ right: '50%', width: `${pct}%`, background: `linear-gradient(90deg, #35c79b, ${DOWN})` }} />
-      )}
-    </div>
-  )
+function flowColor(end: number, i: number): string {
+  if (end >= 0) return ['#FFB4AE', '#FF9A96', '#FF817F', '#FF6D73', '#FF5B68', '#E5484D'][i % 6]
+  return ['#8FE3CB', '#70D9BD', '#52CFB0', '#38C4A4', '#24B995', '#087F5B'][i % 6]
 }
 
 export default function DragonTigerChart() {
-  const data = useRadarStore((s) => s.snapshot?.dragon_tiger)
-  const [boardType, setBoardType] = useState<BoardType>('all')
-  const [sortBy, setSortBy] = useState<SortKey>('net')
-  const [theme, setTheme] = useState<ThemeKey>('gold')
-  const [selectedStock, setSelectedStock] = useState<DragonTigerStock | null>(null)
-  const [selectedSeat, setSelectedSeat] = useState<DragonTigerSeat | null>(null)
+  const [days, setDays] = useState(20)
+  const [board, setBoard] = useState<Board>('all')
+  const [data, setData] = useState<DragonTigerFlowData | null>(null)
+  const [selIdx, setSelIdx] = useState(0)
 
-  if (!data || !data.stock_items?.length) {
-    return <div className="text-gray text-sm p-2">暂无龙虎榜数据</div>
-  }
+  const lineRef = useRef<HTMLDivElement>(null)
+  const sankeyRef = useRef<HTMLDivElement>(null)
+  const barsRef = useRef<HTMLDivElement>(null)
+  const lineC = useRef<echarts.ECharts>()
+  const sankeyC = useRef<echarts.ECharts>()
+  const barsC = useRef<echarts.ECharts>()
 
-  const accent = THEMES[theme].accent
-  const ink = THEMES[theme].ink
+  useEffect(() => {
+    let cancelled = false
+    axios.get<DragonTigerFlowData>(`/api/radar/dragon-tiger-flow?days=${days}`)
+      .then(({ data }) => { if (!cancelled) setData(data) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [days])
 
-  const stocks = dedup(data.stock_items ?? [])
-  const seats: DragonTigerSeat[] = data.hot_money_items ?? []
+  useEffect(() => {
+    if (lineRef.current) lineC.current = echarts.init(lineRef.current)
+    if (sankeyRef.current) sankeyC.current = echarts.init(sankeyRef.current)
+    if (barsRef.current) barsC.current = echarts.init(barsRef.current)
+    const onResize = () => { lineC.current?.resize(); sankeyC.current?.resize(); barsC.current?.resize() }
+    window.addEventListener('resize', onResize)
+    return () => {
+      window.removeEventListener('resize', onResize)
+      lineC.current?.dispose(); sankeyC.current?.dispose(); barsC.current?.dispose()
+    }
+  }, [])
 
-  const totalNet = stocks.reduce((s, it) => s + (it.net_value || 0), 0)
-  const totalOrgNet = stocks.reduce((s, it) => s + (it.org_net_value || 0), 0)
-  const totalHmBuying = seats.reduce((s, it) => s + (it.buying || 0), 0)
+  const concepts = data?.concepts ?? []
+  const valuesKey: 'values' | 'org_values' | 'hot_values' =
+    board === 'org' ? 'org_values' : board === 'hot' ? 'hot_values' : 'values'
+  const dates = data?.trade_dates ?? []
 
-  const orgStocks = stocks.filter((it) => (it.org_buy_num || 0) + (it.org_sell_num || 0) > 0)
-  const keyOf = (it: DragonTigerStock): number =>
-    sortBy === 'net' ? it.net_value || 0 : sortBy === 'org_net' ? it.org_net_value || 0 : it.hot_money_net_value || 0
+  useEffect(() => {
+    if (!data || concepts.length === 0) return
+    const idx = Math.min(selIdx, concepts.length - 1)
+    const sel = concepts[idx]
 
-  const list = boardType === 'org' ? orgStocks : stocks
-  const sorted = [...list].sort((a, b) => keyOf(b) - keyOf(a))
-  const maxAbs = Math.max(1, ...sorted.map((it) => Math.abs(keyOf(it))))
+    lineC.current?.setOption({
+      backgroundColor: 'transparent',
+      grid: { left: 58, right: 210, top: 22, bottom: 30 },
+      xAxis: {
+        type: 'category',
+        data: dates.map((_, i) => `D-${dates.length - 1 - i}`),
+        axisLine: { lineStyle: { color: '#203247' } },
+        axisLabel: { color: MUTED, fontSize: 9, interval: Math.max(0, Math.floor(dates.length / 5) - 1) },
+      },
+      yAxis: {
+        type: 'value',
+        axisLabel: { color: MUTED, fontSize: 9 },
+        splitLine: { lineStyle: { color: '#203247' } },
+        name: '累计净额（亿）',
+        nameTextStyle: { color: MUTED, fontSize: 9 },
+      },
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: '#050B13',
+        borderColor: '#20344A',
+        textStyle: { color: TEXT, fontSize: 11 },
+        valueFormatter: (v: any) => yi(Number(v)),
+      },
+      series: concepts.map((c, i) => ({
+        type: 'line',
+        name: c.name,
+        data: c[valuesKey].map((v) => v / 1e8),
+        showSymbol: false,
+        lineStyle: { width: i === idx ? 3 : 1.2 },
+        itemStyle: { color: flowColor(c.end, i) },
+        emphasis: { focus: 'series' },
+        endLabel: {
+          show: true,
+          formatter: () => `${c.name} ${signedYi(c.end)}`,
+          distance: 12,
+          color: flowColor(c.end, i),
+          fontSize: i === idx ? 11 : 10,
+          fontWeight: i === idx ? 'bold' : 'normal',
+        },
+      })),
+    }, true)
 
-  const seatSorted = [...seats].sort((a, b) => (b.buying || 0) - (a.buying || 0))
+    // 机构/游资/其他 → 概念 → 股票 Sankey
+    const other = sel.end - sel.org - sel.hot
+    const stocks = sel.stocks.slice(0, 6)
+    sankeyC.current?.setOption({
+      backgroundColor: 'transparent',
+      tooltip: { backgroundColor: '#050B13', borderColor: '#20344A', textStyle: { color: TEXT, fontSize: 11 } },
+      series: [{
+        type: 'sankey',
+        left: 8, right: 130, top: 12, bottom: 12,
+        nodeWidth: 14, nodeGap: 12,
+        nodeAlign: 'justify',
+        label: { color: TEXT, fontSize: 10 },
+        emphasis: { focus: 'adjacency' },
+        data: [
+          { name: '机构' }, { name: '游资' }, { name: '其他' }, { name: sel.name },
+          ...stocks.map((s) => ({ name: s.name })),
+        ],
+        links: [
+          { source: '机构', target: sel.name, value: Math.abs(sel.org) / 1e8 },
+          { source: '游资', target: sel.name, value: Math.abs(sel.hot) / 1e8 },
+          { source: '其他', target: sel.name, value: Math.abs(other) / 1e8 },
+          ...stocks.map((s) => ({ source: sel.name, target: s.name, value: Math.abs(s.net) / 1e8 })),
+        ],
+        lineStyle: { color: 'source', opacity: 0.35, curveness: 0.5 },
+        itemStyle: { color: '#4C8DFF', borderColor: '#4C8DFF' },
+      }],
+    }, true)
+
+    // 个股正负贡献
+    const pos = sel.stocks.filter((s) => s.net >= 0).slice(0, 5)
+    const neg = sel.stocks.filter((s) => s.net < 0).slice(0, 5).reverse()
+    const rows = [...pos, ...neg].sort((a, b) => b.net - a.net)
+    barsC.current?.setOption({
+      backgroundColor: 'transparent',
+      grid: { left: 76, right: 46, top: 16, bottom: 24 },
+      xAxis: {
+        type: 'value',
+        axisLabel: { color: MUTED, fontSize: 9 },
+        splitLine: { lineStyle: { color: '#203247' } },
+      },
+      yAxis: {
+        type: 'category',
+        data: rows.map((r) => r.name),
+        axisLabel: { color: MUTED, fontSize: 10 },
+        axisLine: { lineStyle: { color: '#203247' } },
+      },
+      tooltip: {
+        backgroundColor: '#050B13', borderColor: '#20344A',
+        textStyle: { color: TEXT, fontSize: 11 },
+        formatter: (p: any) => `${p.name}<br/>${signedYi(p.value * 1e8)}`,
+      },
+      series: [{
+        type: 'bar',
+        data: rows.map((r) => ({
+          value: r.net / 1e8,
+          itemStyle: { color: r.net >= 0 ? UP : DOWN },
+        })),
+        barMaxWidth: 14,
+        label: { show: true, position: 'right', color: TEXT, fontSize: 10, formatter: (p: any) => signedYi(p.value * 1e8) },
+      }],
+    }, true)
+  }, [data, board, selIdx, concepts, valuesKey, dates])
+
+  if (!data) return <div className="text-gray text-sm p-2">加载龙虎榜资金流…</div>
+
+  const s = data.summary
+  const top5 = concepts.slice(0, 5).reduce((a, c) => a + Math.abs(c.end), 0)
+  const totalAbs = concepts.reduce((a, c) => a + Math.abs(c.end), 0)
+  const top5Ratio = totalAbs > 0 ? (top5 / totalAbs * 100).toFixed(1) + '%' : '--'
+  const sel = concepts[Math.min(selIdx, concepts.length - 1)]
 
   return (
-    <div className="flex flex-col">
-      {/* 头部 + 主题切换 */}
-      <div className="flex items-center gap-3 mb-3 flex-wrap">
-        <div className="min-w-0">
-          <div className="text-[#E5E7EB] font-medium">龙虎榜 · 机构与游资观察</div>
-          <div className="text-[11px] text-gray mt-0.5">中心线左侧为净流出，右侧为净流入</div>
+    <div className="flex flex-col gap-2.5">
+      {/* 标题 + 控件 */}
+      <div className="flex items-center gap-2 flex-wrap">
+        <div className="mr-auto">
+          <div className="text-[#EAF2FF] font-semibold">龙虎榜资金流向拓扑台</div>
+          <div className="text-[10px] text-gray">收盘后龙虎榜净额按交易日、概念和股票建立资金证据链</div>
         </div>
-        <div className="ml-auto flex items-center gap-1.5">
-          {data.trade_date && (
-            <span className="text-[11px] text-gray border border-panel rounded-full px-2.5 py-1">
-              交易日 {data.trade_date} · 同花顺 REST API
-            </span>
-          )}
-          <div className="flex items-center gap-1" role="group" aria-label="主题切换">
-            {(Object.keys(THEMES) as ThemeKey[]).map((k) => (
-              <button key={k} type="button" title={THEMES[k].label}
-                aria-pressed={theme === k}
-                onClick={() => setTheme(k)}
-                className="w-4 h-4 rounded-full border-2"
-                style={{ background: THEMES[k].accent, borderColor: theme === k ? '#E5E7EB' : 'transparent' }} />
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* 指标卡 */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">
-        <MetricCard label="上榜股票" value={String(stocks.length)} note="全部榜" />
-        <MetricCard label="全榜净额" value={signedYi(totalNet)} note="买入额减卖出额" color={totalNet >= 0 ? UP : DOWN} glow={totalNet >= 0 ? UP : DOWN} />
-        <MetricCard label="机构净额" value={signedYi(totalOrgNet)} note="全部榜股票汇总" color={totalOrgNet >= 0 ? UP : DOWN} glow={totalOrgNet >= 0 ? UP : DOWN} />
-        <MetricCard label="活跃游资买入" value={signedYi(totalHmBuying)} note={`${seats.length} 个席位标签`} color={totalHmBuying >= 0 ? UP : DOWN} glow={totalHmBuying >= 0 ? UP : DOWN} />
-      </div>
-
-      {/* 切换 + 排序 */}
-      <div className="flex items-center gap-2 mb-2 flex-wrap">
-        <div className="flex rounded-lg border border-panel overflow-hidden">
-          {BOARD_TABS.map((t) => (
-            <button key={t.key} type="button" aria-pressed={boardType === t.key}
-              onClick={() => { setBoardType(t.key); setSelectedStock(null); setSelectedSeat(null) }}
-              className="px-3 py-1.5 text-xs"
-              style={boardType === t.key ? { background: accent, color: ink } : { color: '#6B7280' }}>
-              {t.label}
+        <div className="flex rounded border border-panel overflow-hidden">
+          {BOARDS.map((b) => (
+            <button key={b.key} type="button" onClick={() => setBoard(b.key)}
+              className="px-2.5 py-1 text-xs"
+              style={board === b.key ? { background: ACCENT, color: '#fff' } : { color: '#6B7280' }}>
+              {b.label}
             </button>
           ))}
         </div>
-        {boardType !== 'hot_money' && (
-          <div className="flex items-center gap-1 text-xs">
-            <span className="text-gray">排序</span>
-            {SORT_TABS.map((t) => (
-              <button key={t.key} type="button" aria-pressed={sortBy === t.key}
-                onClick={() => setSortBy(t.key)}
-                className="px-2 py-1 rounded-lg"
-                style={sortBy === t.key ? { color: accent } : { color: '#6B7280' }}>
-                {t.label}
-              </button>
-            ))}
-          </div>
-        )}
-        <span className="ml-auto text-[11px] text-gray">
-          {boardType === 'hot_money' ? `活跃席位 ${seats.length}` : `${sorted.length} 只`}
-        </span>
-      </div>
-
-      {/* 列表 */}
-      {boardType === 'hot_money' ? (
-        <div className="grid gap-1.5">
-          {seatSorted.map((seat) => (
-            <button key={seat.name} type="button"
-              onClick={() => setSelectedSeat(selectedSeat?.name === seat.name ? null : seat)}
-              className="text-left rounded-xl border px-3 py-2 bg-panel/40"
-              style={{ borderColor: selectedSeat?.name === seat.name ? accent : '#1E2530' }}>
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <span className="text-xs text-[#E5E7EB]">{seat.name}</span>
-                  <div className="text-[10px] text-gray truncate">{seat.rows.length} 只关联</div>
-                </div>
-                <span className="tabular text-sm font-bold shrink-0" style={{ color: (seat.buying || 0) >= 0 ? UP : DOWN }}>
-                  {signedYi(seat.buying)}
-                </span>
-              </div>
+        <div className="flex rounded border border-panel overflow-hidden">
+          {RANGES.map((r) => (
+            <button key={r} type="button" onClick={() => setDays(r)}
+              className="px-2.5 py-1 text-xs"
+              style={days === r ? { background: ACCENT, color: '#fff' } : { color: '#6B7280' }}>
+              {r}日
             </button>
           ))}
-          {seats.length === 0 && <div className="text-gray text-sm p-2">暂无游资席位</div>}
         </div>
-      ) : (
-        <div>
-          {sorted.map((it) => {
-            const v = keyOf(it)
-            const sel = selectedStock?.thscode === it.thscode
-            return (
-              <button key={it.thscode} type="button"
-                onClick={() => setSelectedStock(sel ? null : it)}
-                className={`w-full text-left border-b border-panel py-1.5 ${sel ? 'bg-panel/50' : 'hover:bg-panel/30'}`}>
-                <div className="flex items-center gap-3">
-                  <div className="w-16 shrink-0 min-w-0">
-                    <span className="text-xs text-[#E5E7EB] truncate block">{it.name}</span>
-                    <span className="text-[10px] text-gray block truncate">{it.thscode}</span>
-                  </div>
-                  <FlowTrack value={v} maxAbs={maxAbs} />
-                  <span className="tabular text-xs w-20 text-right shrink-0 font-bold" style={{ color: v >= 0 ? UP : DOWN }}>
-                    {signedYi(v)}
-                  </span>
-                </div>
-              </button>
-            )
-          })}
-          {sorted.length === 0 && <div className="text-gray text-sm p-2">暂无上榜股票</div>}
-        </div>
-      )}
+      </div>
 
-      {/* 代表记录 */}
-      {selectedStock && (
-        <div className="mt-3 border-t border-panel pt-2.5 text-xs space-y-1.5">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[#E5E7EB] font-bold">{selectedStock.name}</span>
-            <span className="text-gray">{selectedStock.thscode}</span>
-            <span className={`tabular ${pctColor(selectedStock.change || 0)}`}>
-              {(selectedStock.change || 0) > 0 ? '+' : ''}{((selectedStock.change || 0) * 100).toFixed(2)}%
-            </span>
-            {selectedStock.range_days > 1 && <span className="text-[10px] text-amber">{selectedStock.range_days}日榜</span>}
+      {/* 汇总 */}
+      <div className="grid grid-cols-4 md:grid-cols-7 border border-panel bg-panel rounded overflow-hidden">
+        {[
+          ['上榜股票', String(s.stock_count), ''],
+          ['买入额', yi(s.buy_value), ''],
+          ['卖出额', yi(s.sell_value), ''],
+          ['全榜净额', signedYi(s.net_value), s.net_value >= 0 ? UP : DOWN],
+          ['机构净额', signedYi(s.org_net_value), s.org_net_value >= 0 ? UP : DOWN],
+          ['游资净额', signedYi(s.hot_money_net_value), s.hot_money_net_value >= 0 ? UP : DOWN],
+          ['Top5集中度', top5Ratio, ''],
+        ].map(([label, value, color]) => (
+          <div key={label as string} className="px-3 py-2 border-l border-panel first:border-l-0">
+            <div className="text-[10px] text-gray">{label}</div>
+            <div className="text-base font-bold tabular" style={{ color: (color as string) || TEXT }}>{value}</div>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-1 text-[#9CA3AF]">
-            <div>买入 <span className="text-red tabular">{formatAmount(selectedStock.buy_value || 0)}</span></div>
-            <div>卖出 <span className="text-green tabular">{formatAmount(selectedStock.sell_value || 0)}</span></div>
-            <div>净额 <span className="tabular">{signedYi(selectedStock.net_value)}</span></div>
-            <div>机构净额 <span className="tabular">{signedYi(selectedStock.org_net_value)}</span></div>
-            <div>游资净额 <span className="tabular">{signedYi(selectedStock.hot_money_net_value)}</span></div>
-            <div>机构 买{selectedStock.org_buy_num || 0} 卖{selectedStock.org_sell_num || 0}</div>
-          </div>
-          {selectedStock.limit_reason && <div className="text-gray">涨跌停原因：{selectedStock.limit_reason}</div>}
-          {selectedStock.concept_list?.length > 0 && (
-            <div className="text-gray">概念：{selectedStock.concept_list.map((c) => c.name).filter(Boolean).join('、')}</div>
-          )}
-        </div>
-      )}
+        ))}
+      </div>
 
-      {selectedSeat && (
-        <div className="mt-3 border-t border-panel pt-2.5 text-xs space-y-1.5">
-          <div className="flex items-center gap-2">
-            <span className="text-[#E5E7EB] font-bold">{selectedSeat.name}</span>
-            <span className="tabular" style={{ color: (selectedSeat.buying || 0) >= 0 ? UP : DOWN }}>{signedYi(selectedSeat.buying)}</span>
+      {/* 主图 + 排行 */}
+      <div className="grid grid-cols-[2.2fr_0.8fr] gap-2">
+        <div className="border border-panel bg-panel rounded">
+          <div className="px-3 py-2 border-b border-panel">
+            <div className="text-xs text-[#EAF2FF] font-medium">近 {days} 个交易日概念累计龙虎榜净额</div>
+            <div className="text-[10px] text-gray">亿元 · 右端标签自动避让 · 点击线选中概念</div>
           </div>
-          <div className="space-y-0.5">
-            {selectedSeat.rows.slice(0, 8).map((r) => (
-              <div key={r.thscode} className="flex items-center gap-2">
-                <span className="text-[#E5E7EB]">{r.name}</span>
-                <span className="tabular text-gray">{signedYi(r.net_value)}</span>
-                <span className="text-gray truncate">{r.limit_reason || ''}</span>
-              </div>
-            ))}
-          </div>
+          <div ref={lineRef} className="h-[360px]" />
         </div>
-      )}
+        <div className="border border-panel bg-panel rounded overflow-auto max-h-[360px]">
+          <div className="px-3 py-2 border-b border-panel sticky top-0 bg-panel">
+            <div className="text-xs text-[#EAF2FF] font-medium">区间净流向排行</div>
+          </div>
+          {concepts.map((c, i) => (
+            <button key={c.name} type="button" onClick={() => setSelIdx(i)}
+              className={`w-full text-left px-3 py-2 border-b border-panel flex items-center gap-2 ${i === selIdx ? 'bg-panel/60' : 'hover:bg-panel/30'}`}>
+              <span className={`text-sm ${c.end >= 0 ? '' : ''}`} style={{ color: c.end >= 0 ? UP : DOWN }}>{c.end >= 0 ? '↗' : '↘'}</span>
+              <span className="flex-1 min-w-0">
+                <span className="text-xs text-[#EAF2EB] block truncate">{c.name}</span>
+                <span className="text-[9px] text-gray block truncate">机构 {signedYi(c.org)} · 游资 {signedYi(c.hot)}</span>
+              </span>
+              <span className="text-xs font-bold tabular" style={{ color: c.end >= 0 ? UP : DOWN }}>{signedYi(c.end)}</span>
+            </button>
+          ))}
+        </div>
+      </div>
 
-      {/* 口径 */}
-      <div className="mt-3 pt-2 border-t border-panel text-[10px] text-[#6B7280] leading-snug">
-        口径：全部榜=龙虎榜整体榜单；机构榜=含机构席位个股；游资榜=游资席位聚合。金额单位元，净额正=净买入、负=净卖出（原始口径）。上榜与净买入只描述公开榜单结构，不代表后续价格方向，非投资建议。
+      {/* 资金路径 + 个股贡献 */}
+      <div className="grid grid-cols-2 gap-2">
+        <div className="border border-panel bg-panel rounded">
+          <div className="px-3 py-2 border-b border-panel">
+            <div className="text-xs text-[#EAF2FF] font-medium">机构 / 游资 / 其他 → 概念 → 股票</div>
+            <div className="text-[10px] text-gray">{sel?.name} · 资金路径</div>
+          </div>
+          <div ref={sankeyRef} className="h-[260px]" />
+        </div>
+        <div className="border border-panel bg-panel rounded">
+          <div className="px-3 py-2 border-b border-panel">
+            <div className="text-xs text-[#EAF2FF] font-medium">所选概念个股贡献</div>
+            <div className="text-[10px] text-gray">Top5 净流入 + Top5 净流出 · 亿元</div>
+          </div>
+          <div ref={barsRef} className="h-[260px]" />
+        </div>
+      </div>
+
+      <div className="text-[10px] text-gray leading-snug border-t border-panel pt-2">
+        一股多概念按概念数等分净额，保证概念总额与股票总额守恒。口径：全部榜=net_value、机构榜=org_net_value、游资榜=hot_money_net_value；仅纳入当日榜（range_days=1）。数据源：同花顺金融数据 API · 交易日级收盘榜单，非投资建议。
       </div>
     </div>
   )
