@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react'
 import { useRadarStore } from '../../store/useRadarStore'
 import { fetchStockLens } from '../../services/api'
 import { formatAmount } from '../../utils/formatters'
+import KLineChart from './KLineChart'
 
 export default function StockLens() {
   const [lens, setLens] = useState<any>(null)
   const [visible, setVisible] = useState(false)
+  const [showKline, setShowKline] = useState(false)
   const lensTarget = useRadarStore((s) => s.lensTarget)
   const lensTargetName = useRadarStore((s) => s.lensTargetName)
   const setLensTarget = useRadarStore((s) => s.setLensTarget)
@@ -60,10 +62,18 @@ export default function StockLens() {
       </div>
 
       {lensTargetName && (
-        <div className="text-base font-bold text-white mb-2">
-          {lensTargetName}
+        <div className="text-base font-bold text-white mb-2 flex items-center gap-2">
+          <span>
+            {lensTargetName}
+            {lensTarget && (
+              <span className="text-gray font-normal ml-1">（{lensTarget.split('.')[0]}）</span>
+            )}
+          </span>
           {lensTarget && (
-            <span className="text-gray font-normal ml-1">（{lensTarget.split('.')[0]}）</span>
+            <button onClick={() => setShowKline(true)}
+              className="px-2 py-0.5 rounded border border-[#2A2F3A] bg-panel text-amber text-xs hover:border-amber hover:text-amber transition-colors">
+              日K
+            </button>
           )}
         </div>
       )}
@@ -176,6 +186,10 @@ export default function StockLens() {
       )}
       {!lens && <div className="text-gray text-xs">加载中…</div>}
     </div>
+
+      {showKline && lensTarget && (
+        <KLineChart thscode={lensTarget} name={lensTargetName ?? undefined} onClose={() => setShowKline(false)} />
+      )}
     </>
   )
 }

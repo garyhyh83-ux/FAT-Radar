@@ -1,5 +1,7 @@
 from __future__ import annotations
+import json
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from fastapi import APIRouter, Request
 from app.storage.redis_cache import RedisCache
 
@@ -129,3 +131,92 @@ async def _fetch_hot_rank(client, thscode: str) -> dict | None:
                 "rank_change": rec.get("rank_change"),
             }
     return None
+
+
+@router.get("/api/radar/stock-kline/{thscode}")
+async def stock_kline(thscode: str, request: Request):
+    cache: RedisCache = request.app.state.cache
+    client = request.app.state.ths
+
+    key = f"kline:{thscode}"
+    cached = cache.get_json(key)
+    if cached is not None:
+        return cached
+
+    result = await _compute_kline(client, thscode)
+    cache.set_json(key, result, ttl=300)
+    return result
+
+
+async def _compute_kline(client, thscode: str) -> dict:
+    # 1. 最新快照
+    snap_item = None
+    try:
+        data = await client.get("/api/a-share/prices/snapshot", params={"thscodes": thscode})
+        if isinstance(data, dict):
+            items = data.get("item") or []
+            snap_item = items[0] if items else None
+    except Exception:
+        snap_item = None
+
+    # 2. 历史日K（约 250 交易日，前复权；450 自然日覆盖）
+    now = datetime.now(_CN_TZ)
+    end_ms = int(now.timestamp() * 1000)
+    start_ms = int((now - timedelta(days=450)).timestamp() * 1000)
+    bars = []
+    try:
+        data = await client.get(
+            "/api/a-share/prices/historical",
+            params={"thscode": thscode, "interval": "1d",
+                    "start": start_ms, "end": end_ms, "adjust": "forward"},
+        )
+        if isinstance(data, dict):
+            bars = data.get("item") or []
+    except Exception:
+        bars = []
+
+    # 原始长序列写临时文件（不在对话中展开）
+    dump_dir = Path(__file__).resolve().parent.parent.parent / "data"
+    dump_dir.mkdir(parents=True, exist_ok=True)
+    (dump_dir / f"kline_{thscode.replace('.', '_')}.json").write_text(
+        json.dumps({"thscode": thscode, "snapshot": snap_item, "bars": bars},
+                   ensure_ascii=False, indent=2), encoding="utf-8")
+
+    closes = [b.get("close_price") or 0 for b in bars]
+    turnovers = [b.get("turnover") or 0 for b in bars]
+    n = len(closes)
+
+    def ma(window: int) -> float | None:
+        if n < window:
+            return None
+        return sum(closes[-window:]) / window
+
+    return {
+        "thscode": thscode,
+        "snapshot": snap_item,
+        "bars": bars,
+        "indicators": {
+            "range_change": (closes[-1] - closes[0]) / closes[0] if n >= 2 and closes[0] else None,
+            "ma20": ma(20),
+            "ma60": ma(60),
+            "ma120": ma(120),
+            "max_drawdown_60": _max_drawdown(closes[-60:]) if n >= 60 else None,
+            "avg_turnover_20": sum(turnovers[-20:]) / 20 if n >= 20 else None,
+        },
+    }
+
+
+def _max_drawdown(closes: list) -> float | None:
+    """区间最大回撤（负值，如 -0.15 表示 -15%）。"""
+    if not closes:
+        return None
+    peak = closes[0]
+    mdd = 0.0
+    for c in closes:
+        if c > peak:
+            peak = c
+        if peak > 0:
+            dd = (c - peak) / peak
+            if dd < mdd:
+                mdd = dd
+    return mdd

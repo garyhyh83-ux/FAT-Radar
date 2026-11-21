@@ -195,6 +195,30 @@ export interface AnomalyAnalysisItem {
   tag_name: string;
 }
 
+export interface KlineBar {
+  date_ms: number;
+  open_price: number;
+  high_price: number;
+  low_price: number;
+  close_price: number;
+  volume: number;
+  turnover: number;
+}
+
+export interface KlineResponse {
+  thscode: string;
+  snapshot: { last_price?: number; price_change_ratio_pct?: number; turnover?: number; volume?: number } | null;
+  bars: KlineBar[];
+  indicators: {
+    range_change: number | null;
+    ma20: number | null;
+    ma60: number | null;
+    ma120: number | null;
+    max_drawdown_60: number | null;
+    avg_turnover_20: number | null;
+  };
+}
+
 export interface RadarSnapshot {
   phase: string; stats: Stats; yesterday_stats?: YesterdayStats; main_sectors: MainSector[]; negative_sectors: NegativeSector[];
   skyrocket: SkyrocketItem[]; hot_rank: HotRankItem[]; limit_up_pool: LimitUpPoolItem[];
