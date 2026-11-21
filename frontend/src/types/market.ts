@@ -77,10 +77,26 @@ export interface FirstBoardSignal {
 export interface FlashEvent { code: string; event: string; name?: string | null; seal_money?: number; rank_change?: number; reason?: string | null }
 export interface WsFrame { type: string; events?: FlashEvent[]; stats?: Stats }
 
-export interface DragonTigerItem {
-  thscode: string | null; name: string | null;
-  net_value: number | null; hot_rank: number | null;
-  board_type: 'org' | 'hot_money'
+export interface DragonTigerConcept { name: string | null }
+
+export interface DragonTigerStock {
+  thscode: string; ticker: string; name: string;
+  change: number; net_value: number; net_rate: number; hot_rank: number;
+  buy_value: number; sell_value: number; limit_reason: string | null;
+  range_days: number; org_net_value: number; org_net_rate: number;
+  org_buy_num: number; org_sell_num: number; amount: number;
+  hot_money_net_value: number; hot_money_net_rate: number;
+  concept_list: DragonTigerConcept[];
+}
+
+export interface DragonTigerSeat {
+  name: string; buying: number;
+  rows: DragonTigerStock[];
+}
+
+export interface DragonTigerData {
+  trade_date: string | null; count: number; stock_count: number;
+  stock_items: DragonTigerStock[]; hot_money_items: DragonTigerSeat[];
 }
 
 export interface NewsFlashItem {
@@ -141,7 +157,7 @@ export interface RadarSnapshot {
   first_board_one_line: FirstBoardOneLineItem[];
   one_to_two: { promoted: string[]; laggards: OneToTwoLaggard[]; promotion_rate: number };
   ladder: unknown[];
-  dragon_tiger: DragonTigerItem[];
+  dragon_tiger: DragonTigerData;
   news_flash: NewsFlashItem[];
   hot_topics: HotTopicItem[];
   mainline_surge: MainlineSurgeItem[];

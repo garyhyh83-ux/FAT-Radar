@@ -332,33 +332,29 @@ class MarketJobs:
         self._cache.set_json("yesterday_stats_date", today)
 
     async def poll_dragon_tiger(self) -> None:
-        data1 = await self._fetch("/api/a-share/special-data/dragon-tiger-list",
-                                  params={"board_type": "org"})
-        data2 = await self._fetch("/api/a-share/special-data/dragon-tiger-list",
-                                  params={"board_type": "hot_money"})
-        items = []
-        if isinstance(data1, dict):
-            for it in (data1.get("stock_items") or []):
-                items.append({
-                    "thscode": it.get("thscode"),
-                    "name": it.get("name"),
-                    "net_value": it.get("net_value"),
-                    "hot_rank": it.get("hot_rank"),
-                    "board_type": "org",
-                })
-        if isinstance(data2, dict):
-            # 游资榜个股在 hot_money_items[].rows[] 中，stock_items 为空
-            for hm in (data2.get("hot_money_items") or []):
-                for it in (hm.get("rows") or []):
-                    items.append({
-                        "thscode": it.get("thscode"),
-                        "name": it.get("name"),
-                        "net_value": it.get("net_value"),
-                        "hot_rank": it.get("hot_rank"),
-                        "board_type": "hot_money",
-                    })
-        if isinstance(data1, dict) or isinstance(data2, dict):
-            self._cache.set_json("dragon_tiger", items)
+        data_all = await self._fetch("/api/a-share/special-data/dragon-tiger-list",
+                                     params={"board_type": "all"})
+        data_hm = await self._fetch("/api/a-share/special-data/dragon-tiger-list",
+                                    params={"board_type": "hot_money"})
+        trade_date = None
+        count = 0
+        stock_count = 0
+        stock_items = []
+        hot_money_items = []
+        if isinstance(data_all, dict):
+            trade_date = data_all.get("trade_date")
+            count = data_all.get("count") or 0
+            stock_count = data_all.get("stock_count") or 0
+            stock_items = data_all.get("stock_items") or []
+        if isinstance(data_hm, dict):
+            hot_money_items = data_hm.get("hot_money_items") or []
+        self._cache.set_json("dragon_tiger", {
+            "trade_date": trade_date,
+            "count": count,
+            "stock_count": stock_count,
+            "stock_items": stock_items,
+            "hot_money_items": hot_money_items,
+        })
 
     async def poll_market_indexes(self) -> None:
         data = await self._fetch("/api/a-share-index/prices/snapshot",

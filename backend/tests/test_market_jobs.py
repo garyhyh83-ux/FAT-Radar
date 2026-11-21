@@ -303,16 +303,21 @@ class DragonTigerFakeClient:
     async def get(self, path, **kw):
         self.calls.append((path, kw))
         board_type = (kw.get("params") or {}).get("board_type")
-        if board_type == "org":
-            return {"stock_items": [
-                {"thscode": "002623.SZ", "name": "亚玛顿",
-                 "net_value": 88643119.62, "hot_rank": 97},
-            ]}
+        if board_type == "all":
+            return {
+                "trade_date": "2026-11-20",
+                "count": 2,
+                "stock_count": 2,
+                "stock_items": [
+                    {"thscode": "002623.SZ", "name": "亚玛顿", "net_value": 88643119.62},
+                    {"thscode": "600715.SH", "name": "文投控股", "net_value": 467777831},
+                ],
+                "hot_money_items": [],
+            }
         if board_type == "hot_money":
             return {"stock_items": [], "hot_money_items": [
-                {"name": "深南东路", "rows": [
-                    {"thscode": "600715.SH", "name": "文投控股",
-                     "net_value": 467777831, "hot_rank": 2},
+                {"name": "深南东路", "buying": 467777831, "rows": [
+                    {"thscode": "600715.SH", "name": "文投控股", "net_value": 467777831},
                 ]},
             ]}
         return None
@@ -333,20 +338,18 @@ async def test_poll_mid_freq_caches_news_flash():
     assert flash[1]["title"] == "某公司发布业绩预告"
 
 
-async def test_poll_dragon_tiger_caches_merged_items():
+async def test_poll_dragon_tiger_caches_data():
     cache = RedisCache(fakeredis.FakeRedis())
     jobs = MarketJobs(client=DragonTigerFakeClient(), cache=cache, ws=FakeWS(), cfg=None)
     await jobs.poll_dragon_tiger()
 
-    items = cache.get_json("dragon_tiger")
-    assert items, "龙虎榜缓存应为非空"
-    assert all("board_type" in it for it in items)
-    by_type = {it["board_type"] for it in items}
-    assert "org" in by_type
-    assert "hot_money" in by_type
-    org = next(it for it in items if it["board_type"] == "org")
-    assert org["thscode"] == "002623.SZ"
-    assert org["net_value"] == 88643119.62
+    data = cache.get_json("dragon_tiger")
+    assert data, "龙虎榜缓存应为非空"
+    assert data["trade_date"] == "2026-11-20"
+    assert data["stock_count"] == 2
+    assert len(data["stock_items"]) == 2
+    assert data["stock_items"][0]["thscode"] == "002623.SZ"
+    assert data["hot_money_items"][0]["name"] == "深南东路"
 
 
 class ArchiveFakeClient:
