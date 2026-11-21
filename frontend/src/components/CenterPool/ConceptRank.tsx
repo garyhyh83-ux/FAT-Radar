@@ -40,9 +40,15 @@ export default function ConceptRank() {
   )
 
   useEffect(() => {
-    axios.get<ConceptRankItem[]>('/api/radar/concept-rank')
-      .then(({ data }) => setConcepts(data ?? []))
-      .catch(() => {})
+    let cancelled = false
+    const fetch = () => {
+      axios.get<ConceptRankItem[]>('/api/radar/concept-rank')
+        .then(({ data }) => { if (!cancelled) setConcepts(data ?? []) })
+        .catch(() => {})
+    }
+    fetch()
+    const timer = setInterval(fetch, 60000)  // 概念列表 60s 轮询
+    return () => { cancelled = true; clearInterval(timer) }
   }, [])
 
   useEffect(() => {
@@ -60,10 +66,16 @@ export default function ConceptRank() {
 
   useEffect(() => {
     if (!selected) return
+    let cancelled = false
+    const fetch = () => {
+      axios.get<ConceptRankItem[]>(`/api/radar/concept-stocks?thscode=${selected.thscode}`)
+        .then(({ data }) => { if (!cancelled) setStocks(data ?? []) })
+        .catch(() => {})
+    }
     setStocks([])
-    axios.get<ConceptRankItem[]>(`/api/radar/concept-stocks?thscode=${selected.thscode}`)
-      .then(({ data }) => setStocks(data ?? []))
-      .catch(() => {})
+    fetch()
+    const timer = setInterval(fetch, 30000)  // 个股关联 30s 轮询
+    return () => { cancelled = true; clearInterval(timer) }
   }, [selected])
 
   return (
