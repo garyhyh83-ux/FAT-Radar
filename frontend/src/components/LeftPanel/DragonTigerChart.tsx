@@ -271,7 +271,7 @@ export default function DragonTigerChart() {
       </div>
 
       {/* 汇总 */}
-      <div className="grid grid-cols-4 md:grid-cols-7 border border-panel bg-panel rounded overflow-hidden">
+      <div className="grid grid-cols-4 md:grid-cols-7 gap-2">
         {[
           ['上榜股票', String(s.stock_count), ''],
           ['买入额', yi(s.buy_value), ''],
@@ -281,8 +281,8 @@ export default function DragonTigerChart() {
           ['游资净额', signedYi(s.hot_money_net_value), s.hot_money_net_value >= 0 ? UP : DOWN],
           ['Top5集中度', top5Ratio, ''],
         ].map(([label, value, color]) => (
-          <div key={label as string} className="px-3 py-2 border-l border-panel first:border-l-0">
-            <div className="text-[10px] text-gray">{label}</div>
+          <div key={label as string} className="px-3 py-2 rounded-lg border border-[#3E6DB5] bg-[#12263A]">
+            <div className="text-[11px] text-gray">{label}</div>
             <div className="text-base font-bold tabular" style={{ color: (color as string) || TEXT }}>{value}</div>
           </div>
         ))}
