@@ -306,7 +306,7 @@ export default function DragonTigerChart() {
           <div className="flex-1 min-h-0 overflow-auto">
             {shownConcepts.map((c, i) => (
               <button key={c.name} type="button" onClick={() => setSelIdx(i)}
-                className={`w-full text-left px-3 py-2 border-b border-panel flex items-center gap-2 ${i === selIdx ? 'bg-panel/60' : 'hover:bg-panel/30'}`}>
+                className={`w-full text-left px-3 py-1 border-b border-panel flex items-center gap-2 ${i === selIdx ? 'bg-panel/60' : 'hover:bg-panel/30'}`}>
                 <span style={{ color: c.end >= 0 ? UP : DOWN }}>{c.end >= 0 ? '↗' : '↘'}</span>
                 <span className="flex-1 min-w-0">
                   <span className="text-xs text-[#EAF2EB] block truncate">{c.name}</span>
