@@ -6,7 +6,7 @@ import { formatAmount } from '../../utils/formatters'
 
 const RED = '#FF3B5C'
 const GREEN = '#00D084'
-const PINK = '#FF69B4'
+const YELLOW = '#FFD700'
 const AMBER = '#FFB800'
 const TEXT = '#E5E7EB'
 
@@ -83,7 +83,7 @@ export default function KLineChart({ thscode, name, onClose }: { thscode: string
       return {
         value: [b.open_price, b.close_price, b.low_price, b.high_price],
         itemStyle: isLimitUp
-          ? { color: PINK, color0: PINK, borderColor: PINK, borderColor0: PINK }
+          ? { color: YELLOW, color0: YELLOW, borderColor: YELLOW, borderColor0: YELLOW }
           : undefined,
       }
     })
