@@ -111,12 +111,12 @@ function TopologyDiagram({ concept }: { concept: DragonTigerFlowConcept | undefi
   const stocks = topFlowStocks(concept.stocks).sort((a, b) => b.net - a.net)
 
   const W = 520, H = 360
-  const srcX = 8, srcW = 116, srcH = 38
+  const srcX = 8, srcW = 116, srcH = 44
   const srcYc = [72, 180, 288]
   const cx = 250, cy = H / 2
-  const cHalfW = 76, cHalfH = 26
+  const cHalfW = 82, cHalfH = 28
   const cLeft = cx - cHalfW, cRight = cx + cHalfW
-  const stkX = 404, stkW = 112, stkH = 18
+  const stkX = 404, stkW = 116, stkH = 22
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-full">
@@ -138,22 +138,22 @@ function TopologyDiagram({ concept }: { concept: DragonTigerFlowConcept | undefi
         return (
           <g key={s.name}>
             <rect x={srcX} y={sy - srcH / 2} width={srcW} height={srcH} rx={6} fill="#12263A" stroke="#20344A" />
-            <text x={srcX + 12} y={sy - 3} fontSize="12" fill={TEXT} fontWeight="600">{s.name}</text>
-            <text x={srcX + srcW - 8} y={sy + 14} fontSize="11" fill={s.value >= 0 ? UP : DOWN} textAnchor="end" fontWeight="700">{signedYi(s.value)}</text>
+            <text x={srcX + 12} y={sy - 4} fontSize="14" fill={TEXT} fontWeight="600">{s.name}</text>
+            <text x={srcX + srcW - 8} y={sy + 16} fontSize="13" fill={s.value >= 0 ? UP : DOWN} textAnchor="end" fontWeight="700">{signedYi(s.value)}</text>
           </g>
         )
       })}
       {/* 中间概念框：上名称、下资金 */}
       <rect x={cLeft} y={cy - cHalfH} width={cHalfW * 2} height={cHalfH * 2} rx={8} fill="#183552" stroke={GOLD} />
-      <text x={cx} y={cy - 3} fontSize="13" fill={TEXT} textAnchor="middle" fontWeight="700">{concept.name}</text>
-      <text x={cx} y={cy + 16} fontSize="11" fill={concept.end >= 0 ? UP : DOWN} textAnchor="middle" fontWeight="700">{signedYi(concept.end)}</text>
+      <text x={cx} y={cy - 3} fontSize="15" fill={TEXT} textAnchor="middle" fontWeight="700">{concept.name}</text>
+      <text x={cx} y={cy + 17} fontSize="13" fill={concept.end >= 0 ? UP : DOWN} textAnchor="middle" fontWeight="700">{signedYi(concept.end)}</text>
       {/* 右侧股票框：框内名称 */}
       {stocks.map((s, i) => {
         const sy = 20 + i * ((H - 40) / Math.max(1, stocks.length - 1))
         return (
           <g key={s.name}>
             <rect x={stkX} y={sy - stkH / 2} width={stkW} height={stkH} rx={4} fill="#12263A" stroke="#20344A" />
-            <text x={stkX + 8} y={sy + 4} fontSize="10" fill={TEXT}>{s.name}</text>
+            <text x={stkX + 8} y={sy + 5} fontSize="12" fill={TEXT}>{s.name}</text>
           </g>
         )
       })}
@@ -205,21 +205,21 @@ export default function DragonTigerChart() {
     const rows = topFlowStocks(sel.stocks).sort((a, b) => b.net - a.net)
     barsC.current?.setOption({
       backgroundColor: 'transparent',
-      grid: { left: 76, right: 46, top: 16, bottom: 24 },
+      grid: { left: 96, right: 66, top: 16, bottom: 24 },
       xAxis: {
         type: 'value',
-        axisLabel: { color: MUTED, fontSize: 9 },
+        axisLabel: { color: MUTED, fontSize: 11 },
         splitLine: { lineStyle: { color: '#203247' } },
       },
       yAxis: {
         type: 'category',
         data: rows.map((r) => r.name),
-        axisLabel: { color: MUTED, fontSize: 10 },
+        axisLabel: { color: TEXT, fontSize: 13 },
         axisLine: { lineStyle: { color: '#203247' } },
       },
       tooltip: {
         backgroundColor: '#050B13', borderColor: '#20344A',
-        textStyle: { color: TEXT, fontSize: 11 },
+        textStyle: { color: TEXT, fontSize: 13 },
         formatter: (p: any) => `${p.name}<br/>${signedYi(p.value * 1e8)}`,
       },
       series: [{
@@ -228,8 +228,8 @@ export default function DragonTigerChart() {
           value: r.net / 1e8,
           itemStyle: { color: r.net >= 0 ? UP : DOWN },
         })),
-        barMaxWidth: 14,
-        label: { show: true, position: 'right', color: TEXT, fontSize: 10, formatter: (p: any) => signedYi(p.value * 1e8) },
+        barMaxWidth: 16,
+        label: { show: true, position: 'right', color: TEXT, fontSize: 12, formatter: (p: any) => signedYi(p.value * 1e8) },
       }],
     }, true)
   }, [data, board, selIdx, concepts, valuesKey, dates])
