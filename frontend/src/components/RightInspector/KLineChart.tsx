@@ -36,6 +36,8 @@ export default function KLineChart({ thscode, name, onClose }: { thscode: string
   const ref = useRef<HTMLDivElement>(null)
   const chartRef = useRef<echarts.ECharts | null>(null)
   const [data, setData] = useState<KlineResponse | null>(null)
+  const onCloseRef = useRef(onClose)
+  useEffect(() => { onCloseRef.current = onClose }, [onClose])
 
   useEffect(() => {
     let cancelled = false
@@ -51,7 +53,7 @@ export default function KLineChart({ thscode, name, onClose }: { thscode: string
     chartRef.current = chart
     const onResize = () => chart.resize()
     window.addEventListener('resize', onResize)
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCloseRef.current() }
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('resize', onResize)
@@ -59,7 +61,7 @@ export default function KLineChart({ thscode, name, onClose }: { thscode: string
       chart.dispose()
       chartRef.current = null
     }
-  }, [onClose])
+  }, [])
 
   useEffect(() => {
     if (!data || !chartRef.current || data.bars.length === 0) return
