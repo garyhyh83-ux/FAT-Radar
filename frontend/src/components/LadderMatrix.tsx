@@ -26,10 +26,15 @@ export default function LadderMatrix() {
   if (!data) return <div className="text-gray text-sm p-2">加载连板天梯…</div>
 
   const { trade_date, limit_up_count, max_board, board_level_counts, matrix } = data
+  // 高位板在上、2板在下，预留到 11板（8板~11板为保留空行）
+  const DISPLAY_LEVELS = ['11板', '10板', '9板', '8板', '7板+', '6板', '5板', '4板', '3板', '2板']
   // 反转：从左到右 过去 → 现在
   const rows = [...matrix.rows].reverse()
   const dates = rows.map((r) => r.date)
-  const levelRows = matrix.levels.map((level, li) => ({ level, counts: rows.map((r) => r.counts[li]) }))
+  const levelRows = DISPLAY_LEVELS.map((level, li) => ({
+    level,
+    counts: rows.map((r) => (li < 4 ? 0 : r.counts[9 - li])),
+  }))
 
   return (
     <div className="space-y-2.5">
