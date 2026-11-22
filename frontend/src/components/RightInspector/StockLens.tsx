@@ -98,14 +98,10 @@ export default function StockLens() {
                   {lensHolding.buyTime && (
                     <div className="text-gray">买入时间 <span className="text-[#E5E7EB]">{lensHolding.buyTime}</span></div>
                   )}
-                  <div className="text-gray">持股 <span className="tabular text-white font-bold">{lensHolding.quantity} 股</span></div>
                   <div className="text-gray">
                     成本 <span className="tabular text-white">{lensHolding.avgCost?.toFixed(3)}</span>
                     {' · '}总成本 <span className="tabular text-white">{lensHolding.totalCost?.toFixed(2)}</span>
                   </div>
-                  {lensHolding.lastPrice != null && (
-                    <div className="text-gray">现价 <span className="tabular text-white">{lensHolding.lastPrice.toFixed(2)}</span></div>
-                  )}
                   {(() => {
                     const lp = lensHolding.lastPrice
                     const cost = lensHolding.avgCost
