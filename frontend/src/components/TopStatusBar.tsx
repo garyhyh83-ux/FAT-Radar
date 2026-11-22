@@ -33,12 +33,20 @@ const INDEX_SHORT_NAMES: Record<string, string> = {
   '000688.SH': '科创',
 }
 
+const NET_STATUS: Record<string, { label: string; color: string }> = {
+  online: { label: '在线', color: '#00D084' },
+  offline: { label: '离线', color: '#FF3B5C' },
+  poor: { label: '网络不佳', color: '#FFB800' },
+}
+
 export default function TopStatusBar() {
   const stats = useRadarStore((s) => s.snapshot?.stats)
   const phase = useRadarStore((s) => s.snapshot?.phase)
   const indexes = useRadarStore((s) => s.snapshot?.market_indexes) ?? []
   const mt = useRadarStore((s) => s.snapshot?.market_turnover)
   const lastAlert = useRadarStore((s) => s.lastAlert)
+  const networkStatus = useRadarStore((s) => s.networkStatus)
+  const net = NET_STATUS[networkStatus] ?? NET_STATUS.online
   const now = new Date()
   const dateText = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 星期${'日一二三四五六'[now.getDay()]}`
   if (!stats) return <div className="h-12 flex items-center px-4 text-sm text-gray">{dateText}</div>
@@ -113,6 +121,10 @@ export default function TopStatusBar() {
       )}
       <div className="text-xs text-gray">{dateText}</div>
       <div className="text-xs text-gray">交易时段：<span className={`font-bold ${PHASE_COLORS[phase ?? ''] ?? 'text-gray'}`}>{phase ? PHASE_LABELS[phase] ?? phase : '--'}</span></div>
+      <div className="flex items-center gap-1.5 text-xs border-l border-panel pl-3">
+        <span className={`w-2 h-2 rounded-full ${networkStatus !== 'online' ? 'animate-breath' : ''}`} style={{ background: net.color }} />
+        <span className="font-bold" style={{ color: net.color }}>{net.label}</span>
+      </div>
     </div>
   )
 }

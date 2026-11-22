@@ -3,6 +3,7 @@ import type { FlashEvent, Stats, WsFrame } from '../types/market'
 export function connectRadarSocket(
   onEvent: (events: FlashEvent[]) => void,
   onStats?: (stats: Stats) => void,
+  onStatus?: (s: 'online' | 'offline' | 'poor') => void,
 ): () => void {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws'
   let ws: WebSocket | null = null
@@ -12,7 +13,7 @@ export function connectRadarSocket(
   function open() {
     if (closed) return
     ws = new WebSocket(`${proto}://${location.host}/ws/radar`)
-    ws.onopen = () => { retry = 0 }
+    ws.onopen = () => { retry = 0; onStatus?.('online') }
     ws.onmessage = (m) => {
       try {
         const frame = JSON.parse(m.data) as WsFrame
@@ -25,6 +26,7 @@ export function connectRadarSocket(
     ws.onclose = () => {
       if (closed) return
       retry++
+      onStatus?.(retry > 1 ? 'poor' : 'offline')
       setTimeout(open, Math.min(30000, 1000 * 2 ** retry))
     }
   }

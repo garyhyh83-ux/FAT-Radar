@@ -21,6 +21,7 @@ export default function App() {
   const applyEvents = useRadarStore((s) => s.applyEvents)
   const applyStats = useRadarStore((s) => s.applyStats)
   const setLastAlert = useRadarStore((s) => s.setLastAlert)
+  const setNetworkStatus = useRadarStore((s) => s.setNetworkStatus)
   const snapshot = useRadarStore((s) => s.snapshot)
   const [ready, setReady] = useState(true)
   const [progress, setProgress] = useState(0)
@@ -51,7 +52,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    fetchSnapshot().then(setSnapshot).catch(() => {})
+    fetchSnapshot().then(setSnapshot).catch(() => setNetworkStatus('offline'))
     return connectRadarSocket((events) => {
       applyEvents(events)
       // 事件里只有 thscode，从快照里查股票名称用于提示
@@ -64,16 +65,20 @@ export default function App() {
       for (const it of snap?.hot_rank ?? []) nameByCode.set(it.thscode, it.name)
       const texts = alertOnEvents(events, (code) => nameByCode.get(code))
       if (texts.length > 0) setLastAlert({ text: texts[texts.length - 1], ts: Date.now() })
-    }, applyStats)
-  }, [setSnapshot, applyEvents, applyStats, setLastAlert])
+    }, applyStats, setNetworkStatus)
+  }, [setSnapshot, applyEvents, applyStats, setLastAlert, setNetworkStatus])
 
-  // 每 3 秒自动重拉快照，让表格数据随盘中轮询自动刷新
+  // 每 3 秒自动重拉快照，让表格数据随盘中轮询自动刷新；顺带判断网络状态
   useEffect(() => {
-    const timer = setInterval(() => {
-      fetchSnapshot().then(setSnapshot).catch(() => {})
-    }, 3000)
+    const poll = () => {
+      const start = Date.now()
+      fetchSnapshot()
+        .then((d) => { setSnapshot(d); setNetworkStatus(Date.now() - start > 2000 ? 'poor' : 'online') })
+        .catch(() => setNetworkStatus('offline'))
+    }
+    const timer = setInterval(poll, 3000)
     return () => clearInterval(timer)
-  }, [setSnapshot])
+  }, [setSnapshot, setNetworkStatus])
 
   return (
     <div className="h-screen bg-bg grid grid-cols-12 grid-rows-[auto_1fr] gap-2 p-2 overflow-hidden scanlines">

@@ -9,6 +9,7 @@ interface RadarState {
   lensTargetName: string | null
   lastAlert: { text: string; ts: number } | null
   recentNewLimitUps: { sector: string; ts: number }[]
+  networkStatus: 'online' | 'offline' | 'poor'
   setSnapshot: (s: RadarSnapshot) => void
   applyEvents: (events: FlashEvent[]) => void
   applyStats: (stats: Stats) => void
@@ -17,6 +18,7 @@ interface RadarState {
   setLensTarget: (c: string | null, name?: string | null) => void
   setLastAlert: (a: { text: string; ts: number } | null) => void
   noteNewLimitUps: (reasons: string[] | null) => void
+  setNetworkStatus: (s: 'online' | 'offline' | 'poor') => void
 }
 
 const eventToFlash: Record<string, string> = {
@@ -48,6 +50,7 @@ export const useRadarStore = create<RadarState>((set, get) => ({
   lensTargetName: null,
   lastAlert: null,
   recentNewLimitUps: [],
+  networkStatus: 'online',
   setSnapshot: (s) => set({ snapshot: s }),
   applyEvents: (events) => {
     set((st) => {
@@ -71,6 +74,7 @@ export const useRadarStore = create<RadarState>((set, get) => ({
   setSelectedSector: (sector) => set({ selectedSector: sector }),
   setLensTarget: (code, name) => set({ lensTarget: code, lensTargetName: name ?? null }),
   setLastAlert: (a) => set({ lastAlert: a }),
+  setNetworkStatus: (s) => set({ networkStatus: s }),
   noteNewLimitUps: (reasons) =>
     set((st) => {
       const now = Date.now()
