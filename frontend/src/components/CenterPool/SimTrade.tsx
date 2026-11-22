@@ -130,7 +130,7 @@ export default function SimTrade() {
       <div className="border border-[#4A6488] bg-panel rounded overflow-hidden">
         <div className="px-3 py-2 border-b border-panel flex items-center justify-between">
           <span className="text-xs font-bold text-amber">{sel.label} · 交易明细</span>
-          <span className="text-[10px] text-gray">{sel.trade_count} 笔</span>
+          <span className="text-[10px] text-gray">总买入金额 {formatAmount(sel.trades.reduce((s, t) => s + t.buy_price * t.shares, 0))} · {sel.trade_count} 笔</span>
         </div>
         {sel.trades.length === 0 ? (
           <div className="text-gray text-sm p-3">暂无成交（区间内无主线首板）</div>
@@ -143,6 +143,7 @@ export default function SimTrade() {
                   <th className="px-3 py-2 font-normal">代码</th>
                   <th className="px-3 py-2 font-normal">买入日期</th>
                   <th className="px-3 py-2 font-normal text-right">成本价</th>
+                  <th className="px-3 py-2 font-normal text-right">买入金额</th>
                   <th className="px-3 py-2 font-normal">卖出日期</th>
                   <th className="px-3 py-2 font-normal text-right">卖出价</th>
                   <th className="px-3 py-2 font-normal text-right">收益金额</th>
@@ -156,6 +157,7 @@ export default function SimTrade() {
                     <td className="px-3 py-2 text-gray tabular">{t.code.split('.')[0]}</td>
                     <td className="px-3 py-2 text-gray tabular">{t.buy_date}</td>
                     <td className="px-3 py-2 text-right tabular" style={{ color: TEXT }}>{t.buy_price.toFixed(2)}</td>
+                    <td className="px-3 py-2 text-right tabular" style={{ color: TEXT }}>{formatAmount(t.buy_price * t.shares)}</td>
                     <td className="px-3 py-2 text-gray tabular">{t.sell_date}</td>
                     <td className="px-3 py-2 text-right tabular" style={{ color: TEXT }}>{t.sell_price.toFixed(2)}</td>
                     <td className="px-3 py-2 text-right tabular" style={{ color: t.pnl >= 0 ? RED : GREEN }}>{t.pnl >= 0 ? '+' : ''}{t.pnl.toFixed(0)}</td>
