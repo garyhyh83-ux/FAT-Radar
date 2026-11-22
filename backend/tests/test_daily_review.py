@@ -15,8 +15,11 @@ def _cache():
     c.set_json("main_sectors", [{"name": "储能", "limit_up_count": 6, "tsi": 72.0, "label": "主线", "seal_money": 6e8, "max_board": 4}])
     c.set_json("negative_sectors", [{"name": "白酒", "down_count": 4}])
     c.set_json("ladder", [
-        {"continue_day_cnt": 2}, {"continue_day_cnt": 2}, {"continue_day_cnt": 3},
-        {"continue_day_cnt": 7}, {"continue_day_cnt": 1},
+        {"date": "20261122", "boards": {
+            "two_board": ["a", "b"], "three_board": ["c"],
+            "four_board": [], "five_board": [], "six_board": [], "seven_over": ["d"],
+        }},
+        {"date": "20261121", "boards": {"two_board": ["x"]}},
     ])
     c.set_snapshot("limit_up_pool", {"a": {"seal_money": 2e8}, "b": {"seal_money": 3e8}})
     c.set_json("abnormal_monitor", [{"monitor_type": 1}, {"monitor_type": 2}, {"monitor_type": 3}])
