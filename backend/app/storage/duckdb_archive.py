@@ -142,7 +142,12 @@ class DuckDBArchive:
             self._conn.execute(f"DELETE FROM {table}")
 
     def save_report(self, date: str, report_type: str, content: str, created_at_ms: int) -> None:
-        """保存/覆盖一份 LLM 报告。"""
+        """保存/覆盖一份 LLM 报告（幂等，首次调用确保表存在）。"""
+        self._conn.execute(
+            "CREATE TABLE IF NOT EXISTS llm_reports ("
+            "date VARCHAR, report_type VARCHAR, content TEXT, created_at_ms INTEGER, "
+            "PRIMARY KEY (date, report_type))"
+        )
         self._conn.execute(
             "INSERT OR REPLACE INTO llm_reports (date, report_type, content, created_at_ms) VALUES (?, ?, ?, ?)",
             [date, report_type, content, created_at_ms],

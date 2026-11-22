@@ -409,7 +409,10 @@ class MarketJobs:
             ttl=7 * 86400,
         )
         if self._archive is not None:
-            self._archive.save_report(today, "afterhours", content, int(now_cn().timestamp() * 1000))
+            try:
+                self._archive.save_report(today, "afterhours", content, int(now_cn().timestamp() * 1000))
+            except Exception as e:
+                logger.warning("保存复盘报告到 DuckDB 失败: %s", e)
 
     async def paper_trade_tick(self) -> None:
         """实时模拟盘：每个交易日推进一次（卖出→买入→记净值）。"""

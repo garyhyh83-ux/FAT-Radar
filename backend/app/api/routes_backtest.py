@@ -91,7 +91,10 @@ async def daily_review_regenerate(request: Request):
     jobs = getattr(request.app.state, "jobs", None)
     if jobs is None:
         return {"error": "jobs 未初始化"}
-    await jobs.generate_daily_review()
+    try:
+        await jobs.generate_daily_review()
+    except Exception as e:
+        return {"error": f"{type(e).__name__}: {e}"}
     today = now_cn().strftime("%Y-%m-%d")
     return request.app.state.cache.get_json(f"daily_review:{today}") or {}
 
