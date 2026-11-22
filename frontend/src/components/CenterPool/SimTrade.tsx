@@ -66,7 +66,29 @@ export default function SimTrade() {
     const dates = data.trade_dates
     chartRef.current.setOption({
       backgroundColor: 'transparent',
-      tooltip: { trigger: 'axis', backgroundColor: '#11151F', borderColor: '#2A2F3A', textStyle: { color: TEXT } },
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: '#11151F',
+        borderColor: '#2A2F3A',
+        textStyle: { color: TEXT },
+        formatter: (params: any[]) => {
+          const idx = params[0]?.dataIndex ?? 0
+          const point = data.methods[method]?.curve?.[idx]
+          if (!point) return ''
+          let html = `<div style="font-size:11px;line-height:1.6"><b>${point.date}</b>`
+          params.forEach((p: any) => {
+            html += `<div><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${p.color};margin-right:4px"></span>${p.seriesName}：${Number(p.value).toFixed(0)}</div>`
+          })
+          if (point.bought) {
+            html += `<div style="color:#FFB800">买入 <b>${point.bought.name}</b>（${point.bought.code.split('.')[0]}）</div>`
+          }
+          if (point.holding) {
+            html += `<div style="color:#38BDF8">持有 <b>${point.holding.name}</b>（${point.holding.code.split('.')[0]}）</div>`
+          }
+          html += '</div>'
+          return html
+        },
+      },
       legend: { textStyle: { color: TEXT, fontSize: 10 }, top: 0 },
       grid: { left: 60, right: 20, top: 28, bottom: 28 },
       xAxis: { type: 'category', data: dates, axisLabel: { color: '#6B7280', fontSize: 10 }, axisLine: { lineStyle: { color: '#2A2F3A' } } },

@@ -65,6 +65,8 @@ def _run_method(method, dates, bars, day_pool, mainline, day_concepts, start_cap
     holding = None  # {code, name, buy_date, price, shares, concept}
 
     for d in dates:
+        bought_today = None
+
         # 1. 卖出（有持仓时）
         if holding:
             code = holding["code"]
@@ -108,14 +110,21 @@ def _run_method(method, dates, bars, day_pool, mainline, day_concepts, start_cap
                             "price": buy["price"],
                             "shares": shares,
                         }
+                        capital -= shares * buy["price"]  # 扣减买入金额
+                        bought_today = {"name": buy["name"], "code": buy["code"]}
 
-        # 3. 当日净值
+        # 3. 当日净值（现金 + 持仓市值）
         value = capital
         if holding:
             bar = bars.get((d, holding["code"]))
             price = bar["close"] if bar and bar.get("close") else holding["price"]
             value += holding["shares"] * price
-        curve.append({"date": d, "value": round(value, 2)})
+        curve.append({
+            "date": d,
+            "value": round(value, 2),
+            "bought": bought_today,
+            "holding": {"name": holding["name"], "code": holding["code"]} if holding else None,
+        })
 
     final_value = capital
     if holding:

@@ -45,3 +45,9 @@ def test_simulate_trade_buys_first_board_and_sells_at_open():
     assert t["sell_price"] == 10.3
     # 收益率 10.3/10.0 - 1 = 3%
     assert abs(t["pnl_pct"] - 0.03) < 1e-9
+    # 曲线净值：买入日 30000（满仓 3000 股×10），卖出日 30900
+    assert auction["curve"][0]["value"] == 30000
+    assert auction["curve"][1]["value"] == 30900
+    # 买入日持有首板票
+    assert auction["curve"][0]["holding"]["code"] == MAIN_CODE
+    assert auction["curve"][0]["bought"]["name"] == "首板票"

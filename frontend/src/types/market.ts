@@ -226,7 +226,7 @@ export interface SimTradeRecord {
 export interface SimTradeMethod {
   label: string;
   trades: SimTradeRecord[];
-  curve: { date: string; value: number }[];
+  curve: { date: string; value: number; bought: { name: string; code: string } | null; holding: { name: string; code: string } | null }[];
   final_value: number;
   return_pct: number;
   trade_count: number;
