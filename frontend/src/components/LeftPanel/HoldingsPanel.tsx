@@ -2,9 +2,14 @@ import { useEffect, useState } from 'react'
 import axios from 'axios'
 import type { PaperTradeState } from '../../types/market'
 import { useRadarStore } from '../../store/useRadarStore'
+import { parseThsTradeList, netPositions, type HoldingPosition } from '../../utils/parseThsTrade'
 
 export default function HoldingsPanel() {
   const [paper, setPaper] = useState<PaperTradeState | null>(null)
+  const [holdings, setHoldings] = useState<HoldingPosition[]>([])
+  const [showModal, setShowModal] = useState(false)
+  const [text, setText] = useState('')
+  const [preview, setPreview] = useState<HoldingPosition[] | null>(null)
   const setLensTarget = useRadarStore((s) => s.setLensTarget)
 
   useEffect(() => {
@@ -16,25 +21,94 @@ export default function HoldingsPanel() {
     return () => clearInterval(t)
   }, [])
 
+  const loadHoldings = () => axios.get<HoldingPosition[]>('/api/radar/user-holdings')
+    .then(({ data }) => setHoldings(data || []))
+    .catch(() => {})
+  useEffect(() => { loadHoldings() }, [])
+
+  const parse = () => {
+    setPreview(netPositions(parseThsTradeList(text)))
+  }
+
+  const save = async () => {
+    if (!preview) return
+    await axios.post('/api/radar/user-holdings', { positions: preview })
+    setHoldings(preview)
+    setShowModal(false)
+    setText('')
+    setPreview(null)
+  }
+
   const h = paper?.holding
 
   return (
     <div className="bg-panel rounded p-3">
-      <h2 className="text-sm font-bold mb-2 text-amber">持仓股</h2>
-      {h ? (
+      <div className="flex items-center justify-between mb-2">
+        <h2 className="text-sm font-bold text-amber">持仓股</h2>
+        <button onClick={() => setShowModal(true)}
+          className="w-5 h-5 flex items-center justify-center rounded border border-amber text-amber text-sm leading-none hover:bg-amber/10 transition-colors"
+          title="添加持仓">+</button>
+      </div>
+
+      {holdings.length === 0 ? (
+        <div className="text-gray text-xs">点击 + 粘贴交割单添加持仓</div>
+      ) : (
         <div className="space-y-1 text-xs">
-          <div onClick={() => setLensTarget(h.code, h.name)}
-            className="cursor-pointer hover:bg-panel/70 rounded px-1 -mx-1 py-0.5">
-            <span className="font-bold text-amber">{h.name}</span>
-            <span className="text-gray ml-1.5">{h.code.split('.')[0]}</span>
-          </div>
-          <div className="text-gray">概念 <span className="text-[#E5E7EB]">{h.concept}</span></div>
-          <div className="text-gray">
-            买入 {h.buy_date} · 成本 <span className="tabular text-white">{h.price.toFixed(2)}</span> · {h.shares} 股
+          {holdings.map((p) => (
+            <div key={p.code} className="border-t border-panel pt-1">
+              <div onClick={() => setLensTarget(p.code, p.name)}
+                className="cursor-pointer hover:bg-panel/70 rounded px-1 -mx-1 py-0.5">
+                <span className="font-bold text-amber">{p.name}</span>
+                <span className="text-gray ml-1.5">{p.code}</span>
+              </div>
+              <div className="text-gray mt-0.5">
+                {p.quantity} 股 · 成本 <span className="tabular text-white">{p.avgCost.toFixed(2)}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {h && (
+        <div className="mt-2 border-t border-panel pt-1.5 text-xs text-gray">
+          <span className="text-gray">模拟盘 </span>
+          <span className="text-amber">{h.name}</span>
+          <span className="text-gray"> {h.shares} 股</span>
+        </div>
+      )}
+
+      {showModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={() => setShowModal(false)}>
+          <div className="bg-[#11151F] border border-[#4A6488] rounded-lg p-4 w-[560px] max-w-[92vw] max-h-[82vh] flex flex-col"
+            onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-sm font-bold text-amber">添加持仓（粘贴同花顺交割单）</span>
+              <button onClick={() => setShowModal(false)} className="text-gray hover:text-white text-lg leading-none">×</button>
+            </div>
+            <textarea value={text} onChange={(e) => setText(e.target.value)}
+              className="w-full h-44 bg-[#0D1117] border border-[#4A6488] rounded p-2 text-xs text-[#E5E7EB] font-mono resize-none outline-none"
+              placeholder={'成交时间\t证券代码\t证券名称\t操作\t成交数量\t成交均价\t成交金额…'} />
+            <div className="flex items-center gap-2 mt-2">
+              <button onClick={parse} className="px-3 py-1.5 rounded bg-amber text-black text-xs font-bold hover:opacity-90">解析</button>
+              {preview && <span className="text-xs text-gray">解析到 {preview.length} 只持仓</span>}
+            </div>
+            {preview && (
+              <div className="mt-2 flex-1 overflow-auto space-y-1 text-xs">
+                {preview.map((p) => (
+                  <div key={p.code} className="flex justify-between border-t border-panel pt-1">
+                    <span><span className="text-[#E5E7EB]">{p.name}</span> <span className="text-gray">{p.code}</span></span>
+                    <span className="tabular text-gray">{p.quantity} 股 · 成本 {p.avgCost.toFixed(2)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="flex justify-end gap-2 mt-3">
+              <button onClick={() => setShowModal(false)} className="px-3 py-1.5 rounded border border-[#2A2F3A] text-gray text-xs hover:border-[#4A6488]">取消</button>
+              <button onClick={save} disabled={!preview || preview.length === 0}
+                className="px-3 py-1.5 rounded bg-amber text-black text-xs font-bold hover:opacity-90 disabled:opacity-40">保存</button>
+            </div>
           </div>
         </div>
-      ) : (
-        <div className="text-gray text-xs">空仓 · 等待主线首板</div>
       )}
     </div>
   )

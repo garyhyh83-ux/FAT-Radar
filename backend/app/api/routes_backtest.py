@@ -72,6 +72,22 @@ async def paper_trade_reset(request: Request):
     return state
 
 
+@router.get("/api/radar/user-holdings")
+async def user_holdings_get(request: Request):
+    """用户自选/持仓（从同花顺交割单解析而来）。"""
+    return request.app.state.cache.get_json("user_holdings") or []
+
+
+@router.post("/api/radar/user-holdings")
+async def user_holdings_set(request: Request):
+    """保存用户自选/持仓列表。"""
+    cache = request.app.state.cache
+    body = await request.json()
+    positions = body.get("positions", []) if isinstance(body, dict) else body
+    cache.set_json("user_holdings", positions)
+    return positions
+
+
 @router.get("/api/radar/daily-review")
 async def daily_review(request: Request):
     """今日盘后复盘报告。"""
