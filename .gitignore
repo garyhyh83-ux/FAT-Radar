@@ -23,3 +23,9 @@ data/
 
 # 外部文档（大文件，不入库）
 llms-full.txt
+
+# 日志
+*.log
+
+# Claude Code 本地配置
+.claude/
