@@ -72,6 +72,60 @@ async def paper_trade_reset(request: Request):
     return state
 
 
+@router.get("/api/radar/paper-trade-attribution")
+async def paper_trade_attribution(request: Request):
+    """模拟盘策略归因（LLM）。"""
+    cache = request.app.state.cache
+    archive = getattr(request.app.state, "archive", None)
+    llm = getattr(request.app.state, "llm", None)
+    if llm is None:
+        return {}
+    key = "paper_trade_attribution"
+    cached = cache.get_json(key)
+    if cached is not None:
+        return cached
+
+    from app.services.daily_review import generate_attribution
+
+    paper = cache.get_json("paper_trade") or {}
+    trades = paper.get("trades") or []
+    start_capital = paper.get("start_capital") or 30000
+    capital = paper.get("capital") or 0
+    holding = paper.get("holding")
+    final_value = capital
+    if holding:
+        final_value += (holding.get("shares") or 0) * (holding.get("price") or 0)
+    return_pct = round((final_value - start_capital) / start_capital * 100, 2) if start_capital else 0
+
+    trades_ctx = []
+    for t in trades:
+        bd = t.get("buy_date")
+        stats = archive.get_daily_stats(bd) if archive and bd else {}
+        trades_ctx.append({
+            "name": t.get("name"),
+            "concept": t.get("concept"),
+            "buy_date": bd,
+            "sell_date": t.get("sell_date"),
+            "sell_method": t.get("sell_method"),
+            "pnl_pct": t.get("pnl_pct"),
+            "buy_context": stats,
+        })
+
+    context = {
+        "strategy": "主线首板打板 + 集合竞价卖",
+        "overall_return_pct": return_pct,
+        "trade_count": len(trades_ctx),
+        "trades": trades_ctx,
+    }
+    try:
+        content = await generate_attribution(context, llm)
+    except Exception:
+        return {}
+    result = {"content": content}
+    cache.set_json(key, result, ttl=3600)
+    return result
+
+
 @router.get("/api/radar/user-trades")
 async def user_trades_get(request: Request, date: str):
     """某天的用户完整成交流水。"""

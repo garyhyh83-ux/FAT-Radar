@@ -248,6 +248,14 @@ class DuckDBArchive:
         rows = self._conn.execute("SELECT date, seal_rate FROM daily_stats").fetchall()
         return {r[0]: r[1] for r in rows if r[1] is not None}
 
+    def get_daily_stats(self, date: str) -> dict:
+        row = self._conn.execute(
+            "SELECT seal_rate, limit_up_count, open_count FROM daily_stats WHERE date = ?", [date]
+        ).fetchone()
+        if not row:
+            return {}
+        return {"seal_rate": row[0], "limit_up_count": row[1], "open_count": row[2]}
+
     def upsert_auction_seal(self, rows: list[dict]) -> None:
         self._conn.executemany(
             """

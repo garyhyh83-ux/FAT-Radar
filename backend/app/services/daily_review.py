@@ -206,3 +206,13 @@ async def generate_stock_decision(context: dict, llm) -> str:
         "请输出三段：\n1. 利好：\n2. 利空：\n3. 结论（三选一：适合打板 / 观望 / 回避 + 一句话理由）。"
     )
     return await llm.chat(build_system_prompt(), user)
+
+
+async def generate_attribution(context: dict, llm) -> str:
+    """模拟盘策略归因。"""
+    user = (
+        "模拟盘交易数据（JSON）：\n\n"
+        f"{json.dumps(context, ensure_ascii=False)}\n\n"
+        "分析这套策略的盈亏规律：指出在什么市场环境下有效/失效，哪些买卖方法贡献了收益，给出改进方向。"
+    )
+    return await llm.chat(build_system_prompt(), user)

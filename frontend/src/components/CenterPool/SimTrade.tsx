@@ -68,6 +68,13 @@ export default function SimTrade() {
     }
   }
 
+  const [attribution, setAttribution] = useState<string | null>(null)
+  useEffect(() => {
+    axios.get<{ content?: string }>('/api/radar/paper-trade-attribution')
+      .then(({ data }) => setAttribution(data?.content ?? null))
+      .catch(() => {})
+  }, [])
+
   useEffect(() => {
     const onResize = () => chartRef.current?.resize()
     window.addEventListener('resize', onResize)
@@ -237,6 +244,16 @@ export default function SimTrade() {
           </div>
         )}
       </div>
+
+      {attribution && (
+        <div className="border border-[#4A6488] bg-panel rounded p-3">
+          <div className="flex items-center gap-2 mb-1.5">
+            <span className="w-[3px] h-[12px] bg-amber rounded-sm" />
+            <span className="text-xs font-bold text-amber">策略归因（AI）</span>
+          </div>
+          <div className="text-xs text-gray leading-relaxed whitespace-pre-wrap">{attribution}</div>
+        </div>
+      )}
 
       <div className="text-[10px] text-gray leading-snug">
         口径：买入价=涨停价（收盘价近似），集合竞价/9:45/10:00 三种卖法均按次日开盘价近似（无分时数据），跌破均线=阴线开盘卖/阳线持有。数据源：本地 DuckDB 归档 · 非投资建议。
