@@ -51,17 +51,21 @@ export default function SimTrade() {
   }
 
   useEffect(() => {
-    if (!ref.current) return
-    const chart = echarts.init(ref.current)
-    chartRef.current = chart
-    const onResize = () => chart.resize()
+    const onResize = () => chartRef.current?.resize()
     window.addEventListener('resize', onResize)
-    return () => { window.removeEventListener('resize', onResize); chart.dispose() }
+    return () => {
+      window.removeEventListener('resize', onResize)
+      chartRef.current?.dispose()
+      chartRef.current = undefined
+    }
   }, [])
 
   const methods = useMemo(() => data ? Object.entries(data.methods) : [], [data])
 
   useEffect(() => {
+    // 数据加载后才渲染图表容器，故在此懒初始化
+    if (ref.current && !chartRef.current) chartRef.current = echarts.init(ref.current)
+
     if (!data || !chartRef.current || methods.length === 0) return
     const dates = data.trade_dates
     chartRef.current.setOption({
