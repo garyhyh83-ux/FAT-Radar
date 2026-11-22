@@ -141,7 +141,6 @@ export default function SimTrade() {
                 <tr className="text-left text-gray border-b border-panel">
                   <th className="px-3 py-2 font-normal">名称</th>
                   <th className="px-3 py-2 font-normal">代码</th>
-                  <th className="px-3 py-2 font-normal">概念</th>
                   <th className="px-3 py-2 font-normal">买入日期</th>
                   <th className="px-3 py-2 font-normal text-right">成本价</th>
                   <th className="px-3 py-2 font-normal">卖出日期</th>
@@ -151,11 +150,10 @@ export default function SimTrade() {
                 </tr>
               </thead>
               <tbody>
-                {sel.trades.map((t, i) => (
+                {[...sel.trades].reverse().map((t, i) => (
                   <tr key={i} className="border-b border-panel hover:bg-panel/40">
                     <td className="px-3 py-2" style={{ color: TEXT }}>{t.name}</td>
                     <td className="px-3 py-2 text-gray tabular">{t.code.split('.')[0]}</td>
-                    <td className="px-3 py-2 text-gray tabular">{t.concept.split('.')[0]}</td>
                     <td className="px-3 py-2 text-gray tabular">{t.buy_date}</td>
                     <td className="px-3 py-2 text-right tabular" style={{ color: TEXT }}>{t.buy_price.toFixed(2)}</td>
                     <td className="px-3 py-2 text-gray tabular">{t.sell_date}</td>
