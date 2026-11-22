@@ -7,6 +7,7 @@ interface RadarState {
   selectedSector: string | null
   lensTarget: string | null
   lensTargetName: string | null
+  lensHolding: Record<string, any> | null
   lastAlert: { text: string; ts: number } | null
   recentNewLimitUps: { sector: string; ts: number }[]
   networkStatus: 'online' | 'offline' | 'poor'
@@ -16,6 +17,7 @@ interface RadarState {
   clearFlash: (code: string) => void
   setSelectedSector: (s: string | null) => void
   setLensTarget: (c: string | null, name?: string | null) => void
+  setLensHolding: (h: Record<string, any> | null) => void
   setLastAlert: (a: { text: string; ts: number } | null) => void
   noteNewLimitUps: (reasons: string[] | null) => void
   setNetworkStatus: (s: 'online' | 'offline' | 'poor') => void
@@ -48,6 +50,7 @@ export const useRadarStore = create<RadarState>((set, get) => ({
   selectedSector: null,
   lensTarget: null,
   lensTargetName: null,
+  lensHolding: null,
   lastAlert: null,
   recentNewLimitUps: [],
   networkStatus: 'online',
@@ -73,6 +76,7 @@ export const useRadarStore = create<RadarState>((set, get) => ({
     }),
   setSelectedSector: (sector) => set({ selectedSector: sector }),
   setLensTarget: (code, name) => set({ lensTarget: code, lensTargetName: name ?? null }),
+  setLensHolding: (h) => set({ lensHolding: h }),
   setLastAlert: (a) => set({ lastAlert: a }),
   setNetworkStatus: (s) => set({ networkStatus: s }),
   noteNewLimitUps: (reasons) =>

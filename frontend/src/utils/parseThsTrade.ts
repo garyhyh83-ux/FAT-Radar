@@ -14,6 +14,7 @@ export interface HoldingPosition {
   quantity: number
   avgCost: number
   totalCost: number
+  buyTime: string
 }
 
 /** 6 位代码 → 带交易所后缀的 thscode。 */
@@ -56,12 +57,13 @@ export function netPositions(records: ThsTradeRecord[]): HoldingPosition[] {
   const map = new Map<string, HoldingPosition & { buyQty: number; buyAmount: number }>()
   for (const r of records) {
     const p = map.get(r.code) || {
-      code: r.code, name: r.name, quantity: 0, avgCost: 0, totalCost: 0, buyQty: 0, buyAmount: 0,
+      code: r.code, name: r.name, quantity: 0, avgCost: 0, totalCost: 0, buyTime: '', buyQty: 0, buyAmount: 0,
     }
     if (r.operation === 'buy') {
       p.quantity += r.quantity
       p.buyQty += r.quantity
       p.buyAmount += r.amount
+      if (!p.buyTime) p.buyTime = r.time
     } else {
       p.quantity -= r.quantity
     }
@@ -75,5 +77,6 @@ export function netPositions(records: ThsTradeRecord[]): HoldingPosition[] {
       quantity: p.quantity,
       avgCost: p.buyQty > 0 ? +(p.buyAmount / p.buyQty).toFixed(3) : 0,
       totalCost: +p.buyAmount.toFixed(2),
+      buyTime: p.buyTime,
     }))
 }

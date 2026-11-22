@@ -9,7 +9,9 @@ export default function StockLens() {
   const [visible, setVisible] = useState(false)
   const lensTarget = useRadarStore((s) => s.lensTarget)
   const lensTargetName = useRadarStore((s) => s.lensTargetName)
+  const lensHolding = useRadarStore((s) => s.lensHolding)
   const setLensTarget = useRadarStore((s) => s.setLensTarget)
+  const setLensHolding = useRadarStore((s) => s.setLensHolding)
   const mainSectors = useRadarStore((s) => s.snapshot?.main_sectors) ?? []
   const skyrocket = useRadarStore((s) => s.snapshot?.skyrocket) ?? []
 
@@ -33,14 +35,15 @@ export default function StockLens() {
   function close() {
     setVisible(false)
     setLensTarget(null)
+    setLensHolding(null)
   }
 
   useEffect(() => {
     if (!visible) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setVisible(false); setLensTarget(null) } }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setVisible(false); setLensTarget(null); setLensHolding(null) } }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [visible, setLensTarget])
+  }, [visible, setLensTarget, setLensHolding])
 
   if (!visible) return null
 
@@ -88,6 +91,38 @@ export default function StockLens() {
               <span className="w-[3px] h-[14px] bg-amber rounded-sm" />
               <span className="text-sm font-bold text-amber">个股透视镜</span>
             </div>
+            {lensHolding && (
+              <div className="text-xs border border-amber/40 bg-amber/5 rounded p-2 mb-2">
+                <div className="text-white font-bold mb-1.5">持仓信息</div>
+                <div className="space-y-1">
+                  {lensHolding.buyTime && (
+                    <div className="text-gray">买入时间 <span className="text-[#E5E7EB]">{lensHolding.buyTime}</span></div>
+                  )}
+                  <div className="text-gray">持股 <span className="tabular text-white font-bold">{lensHolding.quantity} 股</span></div>
+                  <div className="text-gray">
+                    成本 <span className="tabular text-white">{lensHolding.avgCost?.toFixed(3)}</span>
+                    {' · '}总成本 <span className="tabular text-white">{lensHolding.totalCost?.toFixed(2)}</span>
+                  </div>
+                  {lensHolding.lastPrice != null && (
+                    <div className="text-gray">现价 <span className="tabular text-white">{lensHolding.lastPrice.toFixed(2)}</span></div>
+                  )}
+                  {(() => {
+                    const lp = lensHolding.lastPrice
+                    const cost = lensHolding.avgCost
+                    if (lp == null || cost == null) return null
+                    const pnl = (lp - cost) * lensHolding.quantity
+                    const pct = cost > 0 ? ((lp - cost) / cost) * 100 : 0
+                    return (
+                      <div className="text-gray">
+                        浮动盈亏 <span className="tabular font-bold" style={{ color: pnl >= 0 ? '#FF3B5C' : '#00D084' }}>
+                          {pnl >= 0 ? '+' : ''}{pnl.toFixed(2)}（{pct >= 0 ? '+' : ''}{pct.toFixed(2)}%）
+                        </span>
+                      </div>
+                    )
+                  })()}
+                </div>
+              </div>
+            )}
             {lens && (
               <div className="text-xs">
                 {monitor && (
