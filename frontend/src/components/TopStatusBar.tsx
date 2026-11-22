@@ -107,7 +107,7 @@ export default function TopStatusBar() {
                 <div className="h-full rounded-full" style={{ width: `${stats.temperature}%`, background: tempColor(stats.temperature) }} />
               </div>
             </div>
-            <span className="tabular text-xs font-bold animate-breath" style={{ color: tempColor(stats.temperature) }}>{stats.temperature.toFixed(0)}°</span>
+            <span className="tabular text-base font-bold animate-breath" style={{ color: tempColor(stats.temperature) }}>{stats.temperature.toFixed(0)}°</span>
           </div>
         </div>
       )}
