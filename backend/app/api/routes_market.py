@@ -21,6 +21,23 @@ async def health(request: Request):
     return {"ok": True, "ready": getattr(request.app.state, "ready", False)}
 
 
+@router.get("/api/radar/news-detail")
+async def news_detail(request: Request, seq: str):
+    """公告详情与解读（seq 传快讯的 id）。"""
+    cache = request.app.state.cache
+    key = f"news_detail:{seq}"
+    cached = cache.get_json(key)
+    if cached is not None:
+        return cached
+    try:
+        data = await request.app.state.ths.get("/api/news/notice/detail", params={"seq": seq})
+    except Exception:
+        data = {}
+    result = data if isinstance(data, dict) else {}
+    cache.set_json(key, result, ttl=1800)
+    return result
+
+
 @router.get("/api/radar/snapshot")
 async def snapshot(cache: RedisCache = Depends(get_cache)):
     return {

@@ -123,6 +123,19 @@ export interface NewsFlashItem {
   url: string; create_time_ms: number | null;
 }
 
+export interface NewsDetail {
+  seq: string;
+  guid: string | null;
+  title: string;
+  report_period: string | null;
+  summary: { notice_type: string; items: { title: string; content: string }[] } | null;
+  monthly_report_interpretation: {
+    notice_type: string; has_findings: boolean;
+    findings: { title: string; blocks: { sub_title: string; content_html: string }[] }[];
+    summary_html: string;
+  } | null;
+}
+
 export interface HotTopicItem {
   id: string; title: string; url: string;
   pin_label: string; important_flag: number; source_created_at: string | null;

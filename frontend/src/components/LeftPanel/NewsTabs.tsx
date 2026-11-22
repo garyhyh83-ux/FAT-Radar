@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useRadarStore } from '../../store/useRadarStore'
+import NewsDetail from './NewsDetail'
 
 function fmtMs(ms: number | null | undefined): string {
   if (!ms) return ''
@@ -16,6 +17,7 @@ function fmtTopicTime(s: string | null): string {
 
 export default function NewsTabs() {
   const [tab, setTab] = useState<'news' | 'hot'>('news')
+  const [detailId, setDetailId] = useState<string | null>(null)
   const flash = useRadarStore((s) => s.snapshot?.news_flash) ?? []
   const topics = useRadarStore((s) => s.snapshot?.hot_topics) ?? []
 
@@ -37,11 +39,11 @@ export default function NewsTabs() {
             <div className="text-gray text-xs">暂无快讯</div>
           ) : (
             flash.slice(0, 10).map((f) => (
-              <a key={f.id} href={f.url} target="_blank" rel="noreferrer"
-                className="block border-t border-panel py-1.5 hover:opacity-80">
+              <div key={f.id} onClick={() => setDetailId(f.id)}
+                className="block border-t border-panel py-1.5 cursor-pointer hover:opacity-80">
                 <div className="text-xs leading-snug">{f.title}</div>
                 <div className="text-[10px] text-gray tabular mt-0.5">{fmtMs(f.create_time_ms)}</div>
-              </a>
+              </div>
             ))
           )
         ) : (
@@ -66,6 +68,8 @@ export default function NewsTabs() {
           )
         )}
       </div>
+
+      {detailId && <NewsDetail id={detailId} onClose={() => setDetailId(null)} />}
     </div>
   )
 }
