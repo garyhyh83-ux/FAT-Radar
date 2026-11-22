@@ -216,3 +216,14 @@ async def generate_attribution(context: dict, llm) -> str:
         "分析这套策略的盈亏规律：指出在什么市场环境下有效/失效，哪些买卖方法贡献了收益，给出改进方向。"
     )
     return await llm.chat(build_system_prompt(), user)
+
+
+async def generate_intraday_chat(context: dict, message: str, llm) -> str:
+    """模式二：盘中实时参谋（用户提问）。"""
+    user = (
+        "盘中实时数据（JSON）：\n\n"
+        f"{json.dumps(context, ensure_ascii=False)}\n\n"
+        f"我的问题/盘口现象：{message}\n\n"
+        "请按「模式二：盘中实时参谋与风控」的极简电报风格回复。"
+    )
+    return await llm.chat(build_system_prompt("现在是盘中，按模式二回复。"), user)

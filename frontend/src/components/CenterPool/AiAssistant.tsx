@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import axios from 'axios'
 import ReviewReport from './ReviewReport'
 import MarkdownContent from './MarkdownContent'
+import IntradayChat from './IntradayChat'
 
 export default function AiAssistant() {
-  const [mode, setMode] = useState<'premarket' | 'afterhours' | 'history'>('premarket')
+  const [mode, setMode] = useState<'premarket' | 'afterhours' | 'history' | 'chat'>('premarket')
   const [dates, setDates] = useState<string[]>([])
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const [reports, setReports] = useState<Record<string, string>>({})
@@ -34,10 +35,13 @@ export default function AiAssistant() {
         <span className="w-[3px] h-4 bg-amber rounded-sm shrink-0" />
         <button onClick={() => setMode('premarket')} className={btn(mode === 'premarket')}>盘前简报</button>
         <button onClick={() => setMode('afterhours')} className={btn(mode === 'afterhours')}>盘后复盘</button>
+        <button onClick={() => setMode('chat')} className={btn(mode === 'chat')}>盘中参谋</button>
         <button onClick={() => setMode('history')} className={btn(mode === 'history')}>历史</button>
       </div>
 
-      {mode !== 'history' ? (
+      {mode === 'chat' ? (
+        <IntradayChat />
+      ) : mode !== 'history' ? (
         <ReviewReport type={mode as 'premarket' | 'afterhours'} />
       ) : (
         <div className="space-y-3">

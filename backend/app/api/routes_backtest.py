@@ -126,6 +126,25 @@ async def paper_trade_attribution(request: Request):
     return result
 
 
+@router.post("/api/radar/intraday-chat")
+async def intraday_chat(request: Request):
+    """模式二：盘中实时参谋（问答）。"""
+    llm = getattr(request.app.state, "llm", None)
+    if llm is None:
+        return {"reply": ""}
+    body = await request.json()
+    message = body.get("message", "") if isinstance(body, dict) else ""
+    if not message.strip():
+        return {"reply": ""}
+    from app.services.daily_review import build_intraday_context, generate_intraday_chat
+    context = build_intraday_context(request.app.state.cache)
+    try:
+        reply = await generate_intraday_chat(context, message, llm)
+    except Exception:
+        return {"reply": ""}
+    return {"reply": reply}
+
+
 @router.get("/api/radar/user-trades")
 async def user_trades_get(request: Request, date: str):
     """某天的用户完整成交流水。"""

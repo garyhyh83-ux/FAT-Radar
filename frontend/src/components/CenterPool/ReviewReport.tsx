@@ -50,7 +50,7 @@ export default function ReviewReport({ type }: { type: 'premarket' | 'afterhours
       ) : review && review.content ? (
         <MarkdownContent content={review.content} />
       ) : (
-        <div className="text-gray text-xs py-2">{isPremarket ? '暂无盘前简报（盘前 8:30 自动生成）' : '暂无复盘报告（盘后 15:15 自动生成）'}</div>
+        <div className="text-gray text-xs py-2">{isPremarket ? '暂无盘前简报（盘前 8:30 自动生成）' : '暂无复盘报告（盘后 16:30 自动生成）'}</div>
       )}
 
       {review?.content && (
