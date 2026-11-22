@@ -82,7 +82,7 @@ def create_app(cache: RedisCache | None = None, archive: DuckDBArchive | None = 
                 scheduler.add_job(jobs.build_full_float_cap, "cron", hour=9, minute=25)
                 scheduler.add_job(jobs.archive_auction_seal, "cron", hour=9, minute=25, day_of_week="mon-fri")
                 scheduler.add_job(jobs.archive_eod, "cron", hour=15, minute=10, day_of_week="mon-fri")
-                scheduler.add_job(jobs.generate_daily_review, "cron", hour=16, minute=30, day_of_week="mon-fri")
+                scheduler.add_job(jobs.generate_daily_review, "cron", hour=18, minute=10, day_of_week="mon-fri")
                 scheduler.add_job(jobs.generate_premarket_review, "cron", hour=8, minute=30, day_of_week="mon-fri")
                 scheduler.add_job(jobs.generate_intraday_summary, "interval", seconds=300)
                 scheduler.add_job(jobs.poll_concept_rank, "interval", seconds=300)
