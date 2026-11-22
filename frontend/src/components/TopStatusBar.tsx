@@ -83,12 +83,15 @@ export default function TopStatusBar() {
         )
       })}
       {mt && mt.total > 0 && (
-        <div className="flex items-baseline gap-1.5 border-l border-panel pl-3">
-          <span className="text-gray text-xs">两市</span>
-          <span className="tabular text-sm text-red">{formatYi(mt.total)}</span>
-          {diff != null && (
-            <span className="text-[10px] text-gray">{mt.same_time ? '较昨同时' : '较上日'} <span className={`tabular ${diff >= 0 ? 'text-red' : 'text-green'}`}>{diff >= 0 ? '+' : ''}{formatYi(diff)}</span></span>
-          )}
+        <div className="flex items-center gap-2">
+          <span className="w-[3px] h-[14px] bg-amber rounded-sm shrink-0" />
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-gray text-xs">两市</span>
+            <span className="tabular text-sm text-red">{formatYi(mt.total)}</span>
+            {diff != null && (
+              <span className="text-[10px] text-gray">{mt.same_time ? '较昨同时' : '较上日'} <span className={`tabular ${diff >= 0 ? 'text-red' : 'text-green'}`}>{diff >= 0 ? '+' : ''}{formatYi(diff)}</span></span>
+            )}
+          </div>
         </div>
       )}
       {stats.temperature != null && (
