@@ -13,15 +13,15 @@ import { useRadarStore } from '../../store/useRadarStore'
 
 const tabs = [
   { key: 'concept', label: '概念板块', C: ConceptRank },
-  { key: 'limitup', label: '涨停股', C: LimitUpTable },
-  { key: 'auction', label: '竞价封单', C: AuctionCompare },
+  { key: 'limitup', label: '涨停', C: LimitUpTable },
+  { key: 'auction', label: '竞价', C: AuctionCompare },
   { key: 'first', label: '首板挖掘', C: FirstBoardTable },
-  { key: 'break', label: '炸板监控', C: BreakPoolTable },
+  { key: 'break', label: '炸板监', C: BreakPoolTable },
   { key: 'limitdown', label: '跌停', C: LimitDownTable },
   { key: 'backtest', label: '复盘', C: BacktestPanel },
   { key: 'sim', label: '模拟盘', C: SimTrade },
   { key: 'lhb', label: '龙虎榜', C: DragonTigerChart },
-  { key: 'abnormal', label: '异动个股', C: AbnormalMonitor },
+  { key: 'abnormal', label: '严重异动', C: AbnormalMonitor },
 ]
 
 export default function PoolTabs() {
