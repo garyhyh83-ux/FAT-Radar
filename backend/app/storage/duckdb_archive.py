@@ -128,6 +128,11 @@ class DuckDBArchive:
         rows = self._conn.execute("SELECT DISTINCT thscode FROM limit_up_pool").fetchall()
         return [r[0] for r in rows]
 
+    def clear_all(self) -> None:
+        """清空所有归档表（历史回测数据）。"""
+        for table in ["limit_up_pool", "daily_bars", "daily_stats", "auction_seal", "break_pool", "stock_concepts"]:
+            self._conn.execute(f"DELETE FROM {table}")
+
     def replace_break_pool(self, date: str, codes: list[str]) -> None:
         """按交易日幂等重建炸板池。"""
         self._conn.execute("DELETE FROM break_pool WHERE date = ?", [date])

@@ -112,3 +112,13 @@ async def backfill(request: Request, days: int = 30):
         return {"archived_days": 0, "error": "jobs 未初始化"}
     count = await jobs.backfill_archive(days)
     return {"archived_days": count}
+
+
+@router.post("/api/radar/archive/clear")
+async def archive_clear(request: Request):
+    """清空 DuckDB 归档（历史回测数据）。"""
+    archive = getattr(request.app.state, "archive", None)
+    if archive is None:
+        return {"cleared": False, "error": "归档未启用"}
+    archive.clear_all()
+    return {"cleared": True}
