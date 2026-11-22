@@ -99,6 +99,33 @@ async def daily_review_regenerate(request: Request):
     return request.app.state.cache.get_json(f"daily_review:{today}") or {}
 
 
+@router.get("/api/radar/premarket-review")
+async def premarket_review(request: Request):
+    """今日盘前简报。"""
+    today = now_cn().strftime("%Y-%m-%d")
+    cache = request.app.state.cache
+    cached = cache.get_json(f"premarket_review:{today}")
+    if cached is not None:
+        return cached
+    archive = getattr(request.app.state, "archive", None)
+    content = archive.get_report(today, "premarket") if archive else None
+    return {"content": content} if content else {}
+
+
+@router.post("/api/radar/premarket-review/regenerate")
+async def premarket_review_regenerate(request: Request):
+    """重新生成今日盘前简报。"""
+    jobs = getattr(request.app.state, "jobs", None)
+    if jobs is None:
+        return {"error": "jobs 未初始化"}
+    try:
+        await jobs.generate_premarket_review()
+    except Exception as e:
+        return {"error": f"{type(e).__name__}: {e}"}
+    today = now_cn().strftime("%Y-%m-%d")
+    return request.app.state.cache.get_json(f"premarket_review:{today}") or {}
+
+
 @router.get("/api/radar/reviews")
 async def reviews(request: Request, date: str):
     """某天的历史报告（盘前/盘后）。"""

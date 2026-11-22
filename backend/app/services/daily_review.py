@@ -117,3 +117,40 @@ async def generate_review(context: dict, llm) -> str:
         "4. ## 明日关注：1~3 条，基于连板晋级和主线延续的判断。"
     )
     return await llm.chat(SYSTEM_PROMPT, user)
+
+
+PREMARKET_SYSTEM_PROMPT = """你是 A 股盘前预案助手，服务专业打板选手。
+
+硬约束：
+1. 只基于我提供的 JSON 数据回答，不得编造任何数字、股票名或事实。
+2. 数据不足时明确说"数据不足"，不要臆测。
+3. 用简洁、判断性的语言，不啰嗦，不写套话。
+4. 输出末尾固定带一行"AI 生成 · 非投资建议"。
+5. 不给出具体的买卖指令，只做盘面解读。
+6. 这是盘前预案，不是事后复盘，要往前看（今日怎么操作）。"""
+
+
+def build_premarket_context(cache, overnight_titles: list[str]) -> dict:
+    """盘前简报上下文：昨日盘面数据 + 隔夜快讯标题 + 热门专题。"""
+    market = build_review_context(cache)
+    market.pop("date", None)
+    return {
+        "date": now_cn().strftime("%Y-%m-%d"),
+        "yesterday": market,
+        "overnight_news": overnight_titles,
+        "hot_topics": [t.get("title") for t in (cache.get_json("hot_topics") or [])][:5],
+    }
+
+
+async def generate_premarket_review(context: dict, llm) -> str:
+    """盘前预案 Prompt，返回 Markdown。"""
+    user = (
+        f"今天是 {context.get('date')} 盘前，数据如下（JSON）：\n\n"
+        f"{json.dumps(context, ensure_ascii=False)}\n\n"
+        "请输出 4 段，每段用「## 」标题：\n"
+        "1. ## 昨日复盘：一句话概括昨日盘面。\n"
+        "2. ## 隔夜消息面：提炼隔夜利好/利空的题材方向（基于 overnight_news 和 hot_topics）。\n"
+        "3. ## 今日预案：主线是否延续、关注哪些晋级方向、竞价策略建议。\n"
+        "4. ## 风险提示：今日需要注意的风险（退潮/分歧/隔夜利空）。"
+    )
+    return await llm.chat(PREMARKET_SYSTEM_PROMPT, user)

@@ -1,7 +1,7 @@
 import fakeredis
 from app.storage.redis_cache import RedisCache
 from app.storage.duckdb_archive import DuckDBArchive
-from app.services.daily_review import build_review_context, generate_review
+from app.services.daily_review import build_review_context, generate_review, build_premarket_context, generate_premarket_review
 
 
 def _cache():
@@ -54,6 +54,25 @@ async def test_generate_review():
             return "## 情绪判断\n测试\n\nAI 生成 · 非投资建议"
     content = await generate_review({"date": "2026-11-22"}, FakeLLM())
     assert "情绪判断" in content
+    assert "非投资建议" in content
+
+
+def test_build_premarket_context():
+    c = _cache()
+    c.set_json("hot_topics", [{"title": "算力政策"}, {"title": "储能招标"}])
+    ctx = build_premarket_context(c, ["央行降准", "隔夜纳指涨"])
+    assert ctx["yesterday"]["emotion"]["phase"] == "发酵期"
+    assert ctx["overnight_news"] == ["央行降准", "隔夜纳指涨"]
+    assert ctx["hot_topics"] == ["算力政策", "储能招标"]
+    assert "date" in ctx and "date" not in ctx["yesterday"]
+
+
+async def test_generate_premarket_review():
+    class FakeLLM:
+        async def chat(self, system, user, **kw):
+            return "## 昨日复盘\n测试\n\nAI 生成 · 非投资建议"
+    content = await generate_premarket_review({"date": "2026-11-23"}, FakeLLM())
+    assert "昨日复盘" in content
     assert "非投资建议" in content
 
 

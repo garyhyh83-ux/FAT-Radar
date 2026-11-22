@@ -4,7 +4,6 @@ import axios from 'axios'
 import type { BacktestResponse } from '../types/market'
 import BacktestV2Cards from './BacktestV2Cards'
 import LadderMatrix from './LadderMatrix'
-import ReviewReport from './CenterPool/ReviewReport'
 
 const RED = '#FF3B5C'
 const GREEN = '#00D084'
@@ -116,7 +115,6 @@ export default function BacktestPanel() {
 
   return (
     <div className="space-y-3">
-      <ReviewReport />
       <div className="relative" style={{ height: 220 }}>
         <div ref={ref} className="w-full h-full" />
         {empty && (

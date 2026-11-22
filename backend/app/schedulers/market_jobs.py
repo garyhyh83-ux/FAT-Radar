@@ -414,6 +414,40 @@ class MarketJobs:
             except Exception as e:
                 logger.warning("保存复盘报告到 DuckDB 失败: %s", e)
 
+    async def generate_premarket_review(self) -> None:
+        """盘前生成简报（LLM）：昨日数据 + 隔夜快讯，写 Redis + DuckDB。"""
+        if self._llm is None:
+            return
+        from app.services.daily_review import build_premarket_context, generate_premarket_review
+
+        today = now_cn().strftime("%Y-%m-%d")
+        overnight: list[str] = []
+        try:
+            data = await self._fetch("/api/news/flash/list", params={"tag_id": 21103, "seq": "0"})
+            for it in (data or {}).get("items", []) or []:
+                if isinstance(it, dict) and it.get("title"):
+                    overnight.append(it["title"])
+        except Exception as e:
+            logger.warning("拉取隔夜快讯失败: %s", e)
+
+        try:
+            context = build_premarket_context(self._cache, overnight[:30])
+            content = await generate_premarket_review(context, self._llm)
+        except Exception as e:
+            logger.warning("生成盘前简报失败: %s", e)
+            return
+
+        self._cache.set_json(
+            f"premarket_review:{today}",
+            {"content": content, "generated_at": now_cn().isoformat()},
+            ttl=7 * 86400,
+        )
+        if self._archive is not None:
+            try:
+                self._archive.save_report(today, "premarket", content, int(now_cn().timestamp() * 1000))
+            except Exception as e:
+                logger.warning("保存盘前简报到 DuckDB 失败: %s", e)
+
     async def paper_trade_tick(self) -> None:
         """实时模拟盘：每个交易日推进一次（卖出→买入→记净值）。"""
         from app.services.sim_trade import init_paper_state, advance_paper_trade
