@@ -23,14 +23,32 @@ function fmtPct(v: number): string {
 export default function SimTrade() {
   const [data, setData] = useState<SimTradeResponse | null>(null)
   const [method, setMethod] = useState('auction')
+  const [backfilling, setBackfilling] = useState(false)
+  const [backfillMsg, setBackfillMsg] = useState('')
   const ref = useRef<HTMLDivElement>(null)
   const chartRef = useRef<echarts.ECharts>()
 
-  useEffect(() => {
+  const loadData = () => {
     axios.get<SimTradeResponse>('/api/radar/sim-trade?days=20')
       .then(({ data }) => setData(data))
       .catch(() => {})
-  }, [])
+  }
+
+  useEffect(() => { loadData() }, [])
+
+  const backfill = async () => {
+    setBackfilling(true)
+    setBackfillMsg('正在补归档最近 30 个交易日…（约 30-60 秒，请稍候）')
+    try {
+      const { data } = await axios.post('/api/radar/backfill?days=30')
+      setBackfillMsg(`补归档完成：新增 ${data.archived_days} 个交易日`)
+      loadData()
+    } catch {
+      setBackfillMsg('补归档失败（请确认后端已重启）')
+    } finally {
+      setBackfilling(false)
+    }
+  }
 
   useEffect(() => {
     if (!ref.current) return
@@ -77,6 +95,13 @@ export default function SimTrade() {
           <div className="text-[10px] tracking-[0.18em] uppercase" style={{ color: AMBER }}>Paper Trading</div>
           <div className="text-lg font-bold" style={{ color: TEXT }}>模拟盘回测</div>
           <div className="text-xs text-gray">主线首板打板 · 启动资金 3 万 · 满仓 · T+1 · 四种卖法对比</div>
+        </div>
+        <div className="flex items-center gap-2">
+          {backfillMsg && <span className="text-[11px] text-gray">{backfillMsg}</span>}
+          <button onClick={backfill} disabled={backfilling}
+            className="px-3 py-1.5 rounded border border-amber text-amber text-xs hover:bg-amber/10 disabled:opacity-50 transition-colors">
+            {backfilling ? '补归档中…' : '补归档'}
+          </button>
         </div>
       </div>
 
