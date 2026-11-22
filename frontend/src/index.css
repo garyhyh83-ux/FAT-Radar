@@ -121,3 +121,29 @@ body {
   50% { opacity: 0.65; }
 }
 .animate-coin-glow { animation: coin-glow 2s ease-in-out infinite; }
+
+/* 启动画面：雷达旋转扫描 */
+@keyframes radar-spin {
+  to { transform: rotate(360deg); }
+}
+.animate-radar-spin {
+  animation: radar-spin 2.5s linear infinite;
+}
+
+/* 启动画面：标题金色呼吸发光 */
+@keyframes title-glow {
+  0%, 100% { text-shadow: 0 0 10px rgba(255, 184, 0, 0.4); }
+  50% { text-shadow: 0 0 22px rgba(255, 184, 0, 0.9), 0 0 48px rgba(255, 184, 0, 0.5); }
+}
+.animate-title-glow {
+  animation: title-glow 2s ease-in-out infinite;
+}
+
+/* 启动画面：流动加载条 */
+@keyframes loading-slide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+.animate-loading-slide {
+  animation: loading-slide 1.4s ease-in-out infinite;
+}

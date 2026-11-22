@@ -68,15 +68,30 @@ export default function App() {
   return (
     <div className="h-screen bg-bg grid grid-cols-12 grid-rows-[auto_1fr] gap-2 p-2 overflow-hidden scanlines">
       {(!ready || !snapshot) && (
-        <div className="fixed inset-0 z-[80] bg-[#0B0E14] flex flex-col items-center justify-center">
-          <div className="text-3xl font-bold tracking-[0.25em] text-amber">FAT-Radar</div>
-          <div className="text-gray text-sm mt-3">同花顺短线模式看盘系统</div>
-          <div className="mt-10 flex items-center gap-2">
-            <div className="w-2.5 h-2.5 rounded-full bg-amber animate-bounce" />
-            <div className="w-2.5 h-2.5 rounded-full bg-amber animate-bounce" style={{ animationDelay: '0.15s' }} />
-            <div className="w-2.5 h-2.5 rounded-full bg-amber animate-bounce" style={{ animationDelay: '0.3s' }} />
+        <div className="fixed inset-0 z-[80] bg-[#0B0E14] flex flex-col items-center justify-center overflow-hidden scanlines">
+          {/* 径向光晕背景 */}
+          <div className="absolute inset-0" style={{ background: 'radial-gradient(circle at 50% 46%, rgba(255,184,0,0.12) 0%, transparent 55%)' }} />
+
+          {/* 旋转雷达 */}
+          <div className="relative w-44 h-44 mb-10">
+            <div className="absolute inset-0 rounded-full border border-amber/40" />
+            <div className="absolute inset-5 rounded-full border border-amber/25" />
+            <div className="absolute inset-10 rounded-full border border-amber/15" />
+            <div className="absolute inset-0 rounded-full overflow-hidden animate-radar-spin"
+              style={{ background: 'conic-gradient(from 0deg, rgba(255,184,0,0.55), transparent 70deg, transparent 360deg)' }} />
+            <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-amber shadow-[0_0_12px_rgba(255,184,0,0.9)]" />
+            <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-amber/30 animate-ping" />
           </div>
-          <div className="text-gray text-sm mt-5">正在加载数据…</div>
+
+          {/* 标题 */}
+          <div className="text-3xl font-bold tracking-[0.3em] text-amber animate-title-glow">FAT-Radar</div>
+          <div className="text-gray text-sm mt-3 tracking-[0.2em]">同花顺短线模式看盘系统</div>
+
+          {/* 流动加载条 */}
+          <div className="mt-10 w-56 h-1 bg-[#1A1F2A] rounded-full overflow-hidden relative">
+            <div className="absolute top-0 left-0 h-full w-1/3 bg-amber rounded-full animate-loading-slide" />
+          </div>
+          <div className="text-gray text-xs mt-3 tracking-widest">正在加载数据…</div>
         </div>
       )}
       <div className="col-span-12"><TopStatusBar /></div>
