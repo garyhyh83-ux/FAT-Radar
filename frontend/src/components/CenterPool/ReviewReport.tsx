@@ -1,26 +1,7 @@
 import { useEffect, useState } from 'react'
 import axios from 'axios'
 import type { DailyReview } from '../../types/market'
-
-const RED = '#FF3B5C'
-const AMBER = '#FFB800'
-const TEXT = '#E5E7EB'
-
-function renderContent(content: string) {
-  return content.split('\n').map((line, i) => {
-    const trimmed = line.trim()
-    if (trimmed === '') return <div key={i} className="h-1" />
-    let color = TEXT
-    if (trimmed.startsWith('## 情绪判断') || trimmed.startsWith('## 昨日复盘')) color = RED
-    else if (trimmed.startsWith('## 主线题材') || trimmed.startsWith('## 今日预案') || trimmed.startsWith('## 隔夜消息面')) color = AMBER
-    else if (trimmed.startsWith('## 风险提示')) color = AMBER
-    else if (trimmed.startsWith('## 明日关注')) color = TEXT
-    if (trimmed.startsWith('## ')) {
-      return <div key={i} className="font-bold mt-2" style={{ color }}>{trimmed}</div>
-    }
-    return <div key={i} className="text-gray leading-relaxed text-xs">{line}</div>
-  })
-}
+import MarkdownContent from './MarkdownContent'
 
 export default function ReviewReport({ type }: { type: 'premarket' | 'afterhours' }) {
   const isPremarket = type === 'premarket'
@@ -67,7 +48,7 @@ export default function ReviewReport({ type }: { type: 'premarket' | 'afterhours
       {regenerating ? (
         <div className="text-gray text-xs py-3 text-center">正在生成…（约 10~30 秒）</div>
       ) : review && review.content ? (
-        <div className="text-sm">{renderContent(review.content)}</div>
+        <MarkdownContent content={review.content} />
       ) : (
         <div className="text-gray text-xs py-2">{isPremarket ? '暂无盘前简报（盘前 8:30 自动生成）' : '暂无复盘报告（盘后 15:15 自动生成）'}</div>
       )}
