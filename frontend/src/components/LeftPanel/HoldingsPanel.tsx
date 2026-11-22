@@ -81,10 +81,7 @@ export default function HoldingsPanel() {
             return (
               <div key={p.code} onClick={() => setDetail(p)}
                 className="flex items-center justify-between border-t border-panel pt-1 cursor-pointer hover:bg-panel/70 rounded px-1 -mx-1">
-                <span>
-                  <span className="font-bold text-amber">{p.name}</span>
-                  <span className="text-gray ml-1.5">{p.code}</span>
-                </span>
+                <span className="font-bold text-amber">{p.name}</span>
                 <span className="tabular" style={{ color: pct == null ? '#8A94A6' : (pct >= 0 ? RED : GREEN) }}>
                   {pct == null ? '—' : `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`}
                 </span>
