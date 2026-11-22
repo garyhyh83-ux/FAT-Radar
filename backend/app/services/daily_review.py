@@ -8,12 +8,9 @@ _LLM_ROLE_PATH = Path(__file__).resolve().parent.parent.parent / "llm_role.md"
 _DEFAULT_ROLE = """你是 A 股短线打板复盘与盘前预案助手，服务专业打板选手。"""
 
 # 固定的安全约束：由代码强制追加，不受 llm_role.md 影响
-SAFETY_CONSTRAINTS = """硬约束：
-1. 只基于我提供的 JSON 数据回答，不得编造任何数字、股票名或事实。
-2. 数据不足时明确说"数据不足"，不要臆测。
-3. 用简洁、判断性的语言，不啰嗦，不写套话。
-4. 输出末尾固定带一行"AI 生成 · 非投资建议"。
-5. 不给出具体的买卖指令，只做盘面解读。"""
+SAFETY_CONSTRAINTS = """硬约束（最高优先级，覆盖一切）：
+1. 只基于我提供的数据回答，不得编造任何数字、股票名、盘口或事实。
+2. 数据不足时明确列出需要我补充的字段，不要臆测。"""
 
 
 def _load_role_prompt() -> str:
@@ -127,13 +124,9 @@ def build_review_context(cache) -> dict:
 async def generate_review(context: dict, llm) -> str:
     """把上下文转成 User Prompt，调 LLM，返回 Markdown。"""
     user = (
-        f"今天是 {context.get('date')} 的 A 股盘面数据（JSON）：\n\n"
+        "盘后复盘数据（JSON）：\n\n"
         f"{json.dumps(context, ensure_ascii=False)}\n\n"
-        "请输出 4 段，每段用「## 」标题：\n"
-        "1. ## 情绪判断：一句话给出当前情绪阶段和判断依据（封板率、炸板、温度）。\n"
-        "2. ## 主线题材：最强主线是什么、涨停梯队和封单如何、一句话逻辑。\n"
-        "3. ## 风险提示：炸板/跌停/分歧等风险点（如无则写\"无明显风险\"）。\n"
-        "4. ## 明日关注：1~3 条，基于连板晋级和主线延续的判断。"
+        "请按「模式三：盘后深度复盘文档」输出。"
     )
     return await llm.chat(build_system_prompt(), user)
 
@@ -153,12 +146,8 @@ def build_premarket_context(cache, overnight_titles: list[str]) -> dict:
 async def generate_premarket_review(context: dict, llm) -> str:
     """盘前预案 Prompt，返回 Markdown。"""
     user = (
-        f"今天是 {context.get('date')} 盘前，数据如下（JSON）：\n\n"
+        "盘前数据（JSON）：\n\n"
         f"{json.dumps(context, ensure_ascii=False)}\n\n"
-        "请输出 4 段，每段用「## 」标题：\n"
-        "1. ## 昨日复盘：一句话概括昨日盘面。\n"
-        "2. ## 隔夜消息面：提炼隔夜利好/利空的题材方向（基于 overnight_news 和 hot_topics）。\n"
-        "3. ## 今日预案：主线是否延续、关注哪些晋级方向、竞价策略建议。\n"
-        "4. ## 风险提示：今日需要注意的风险（退潮/分歧/隔夜利空）。"
+        "请按「模式一：盘前交易推演文档」输出。"
     )
-    return await llm.chat(build_system_prompt("这是盘前预案，不是事后复盘，要往前看（今日怎么操作）。"), user)
+    return await llm.chat(build_system_prompt(), user)

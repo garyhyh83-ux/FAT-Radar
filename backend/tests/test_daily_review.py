@@ -54,10 +54,10 @@ def test_build_review_context():
 async def test_generate_review():
     class FakeLLM:
         async def chat(self, system, user, **kw):
-            return "## 情绪判断\n测试\n\nAI 生成 · 非投资建议"
+            assert "模式三" in user
+            return "## 市场大局与资金流向总结\n测试"
     content = await generate_review({"date": "2026-11-22"}, FakeLLM())
-    assert "情绪判断" in content
-    assert "非投资建议" in content
+    assert "市场大局" in content
 
 
 def test_build_premarket_context():
@@ -73,19 +73,18 @@ def test_build_premarket_context():
 async def test_generate_premarket_review():
     class FakeLLM:
         async def chat(self, system, user, **kw):
-            return "## 昨日复盘\n测试\n\nAI 生成 · 非投资建议"
+            assert "模式一" in user
+            return "## 大局观与情绪定调\n测试"
     content = await generate_premarket_review({"date": "2026-11-23"}, FakeLLM())
-    assert "昨日复盘" in content
-    assert "非投资建议" in content
+    assert "大局观" in content
 
 
 def test_build_system_prompt():
     p = build_system_prompt()
     assert "硬约束" in p
-    assert "非投资建议" in p
-    assert "打板" in p  # 角色定义已从 llm_role.md 加载
-    # 盘前追加的任务说明
-    assert "往前看" in build_system_prompt("这是盘前预案，不是事后复盘，要往前看。")
+    assert "只基于我提供的数据" in p  # 安全约束
+    assert "首板" in p  # 角色定义已从 llm_role.md 加载
+    assert "自定义追加" in build_system_prompt("自定义追加")
 
 
 def test_report_persistence():
