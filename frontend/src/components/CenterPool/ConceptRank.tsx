@@ -3,6 +3,7 @@ import axios from 'axios'
 import { useRadarStore } from '../../store/useRadarStore'
 import { formatAmount } from '../../utils/formatters'
 import type { ConceptRankItem } from '../../types/market'
+import MarkdownContent from './MarkdownContent'
 
 const RED = '#FF3B5C'
 const GREEN = '#00D084'
@@ -146,7 +147,7 @@ export default function ConceptRank() {
               <span className="text-amber font-bold">题材逻辑</span>
               <span className="text-gray shrink-0">{logicExpanded ? '收起 ▲' : '展开 ▼'}</span>
             </button>
-            {logicExpanded && <div className="text-gray leading-relaxed mt-1.5">{sectorLogic}</div>}
+            {logicExpanded && <div className="mt-1.5"><MarkdownContent content={sectorLogic} /></div>}
           </div>
         )}
         <div className="flex items-center gap-2 px-3 py-1 border-b border-panel text-[10px] text-gray shrink-0">
