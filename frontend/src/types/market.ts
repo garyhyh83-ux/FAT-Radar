@@ -217,6 +217,27 @@ export interface ConceptRankItem {
   tsi?: number;
 }
 
+export interface SimTradeRecord {
+  name: string; code: string; concept: string;
+  buy_date: string; buy_price: number;
+  sell_date: string; sell_price: number; sell_method: string;
+  shares: number; pnl: number; pnl_pct: number;
+}
+export interface SimTradeMethod {
+  label: string;
+  trades: SimTradeRecord[];
+  curve: { date: string; value: number }[];
+  final_value: number;
+  return_pct: number;
+  trade_count: number;
+}
+export interface SimTradeResponse {
+  days: number;
+  start_capital: number;
+  trade_dates: string[];
+  methods: Record<string, SimTradeMethod>;
+}
+
 export interface KlineResponse {
   thscode: string;
   snapshot: { last_price?: number; price_change_ratio_pct?: number; turnover?: number; volume?: number } | null;

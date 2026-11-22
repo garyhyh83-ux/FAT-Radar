@@ -1,0 +1,153 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import * as echarts from 'echarts'
+import axios from 'axios'
+import type { SimTradeResponse } from '../../types/market'
+import { formatAmount } from '../../utils/formatters'
+
+const RED = '#FF3B5C'
+const GREEN = '#00D084'
+const AMBER = '#FFB800'
+const TEXT = '#E5E7EB'
+
+const METHOD_COLORS: Record<string, string> = {
+  auction: AMBER,
+  t0945: RED,
+  t1000: '#38BDF8',
+  ma_break: '#A855F7',
+}
+
+function fmtPct(v: number): string {
+  return `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`
+}
+
+export default function SimTrade() {
+  const [data, setData] = useState<SimTradeResponse | null>(null)
+  const [method, setMethod] = useState('auction')
+  const ref = useRef<HTMLDivElement>(null)
+  const chartRef = useRef<echarts.ECharts>()
+
+  useEffect(() => {
+    axios.get<SimTradeResponse>('/api/radar/sim-trade?days=20')
+      .then(({ data }) => setData(data))
+      .catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    if (!ref.current) return
+    const chart = echarts.init(ref.current)
+    chartRef.current = chart
+    const onResize = () => chart.resize()
+    window.addEventListener('resize', onResize)
+    return () => { window.removeEventListener('resize', onResize); chart.dispose() }
+  }, [])
+
+  const methods = useMemo(() => data ? Object.entries(data.methods) : [], [data])
+
+  useEffect(() => {
+    if (!data || !chartRef.current || methods.length === 0) return
+    const dates = data.trade_dates
+    chartRef.current.setOption({
+      backgroundColor: 'transparent',
+      tooltip: { trigger: 'axis', backgroundColor: '#11151F', borderColor: '#2A2F3A', textStyle: { color: TEXT } },
+      legend: { textStyle: { color: TEXT, fontSize: 10 }, top: 0 },
+      grid: { left: 60, right: 20, top: 28, bottom: 28 },
+      xAxis: { type: 'category', data: dates, axisLabel: { color: '#6B7280', fontSize: 10 }, axisLine: { lineStyle: { color: '#2A2F3A' } } },
+      yAxis: { type: 'value', scale: true, axisLabel: { color: '#6B7280', fontSize: 10 }, splitLine: { lineStyle: { color: '#1A1F2A' } } },
+      series: methods.map(([key, m]) => ({
+        name: m.label,
+        type: 'line',
+        smooth: true,
+        showSymbol: false,
+        data: m.curve.map((c) => c.value),
+        lineStyle: { width: key === method ? 2.5 : 1.2, color: METHOD_COLORS[key] },
+        itemStyle: { color: METHOD_COLORS[key] },
+      })),
+    }, true)
+  }, [data, methods, method])
+
+  if (!data) return <div className="text-gray text-sm p-2">加载模拟盘…</div>
+
+  const sel = data.methods[method]
+
+  return (
+    <div className="space-y-3">
+      {/* 标题 */}
+      <div className="flex items-end justify-between gap-4 flex-wrap">
+        <div>
+          <div className="text-[10px] tracking-[0.18em] uppercase" style={{ color: AMBER }}>Paper Trading</div>
+          <div className="text-lg font-bold" style={{ color: TEXT }}>模拟盘回测</div>
+          <div className="text-xs text-gray">主线首板打板 · 启动资金 3 万 · 满仓 · T+1 · 四种卖法对比</div>
+        </div>
+      </div>
+
+      {/* 四法收益卡片 */}
+      <div className="grid grid-cols-4 gap-2">
+        {methods.map(([key, m]) => (
+          <button key={key} onClick={() => setMethod(key)}
+            className={`text-left rounded-lg border bg-panel px-3 py-2.5 transition-colors ${key === method ? 'border-amber' : 'border-[#2A2F3A] hover:border-[#4A6488]'}`}>
+            <div className="text-[10px] text-gray">{m.label}</div>
+            <div className="text-xl font-bold tabular mt-0.5" style={{ color: m.return_pct >= 0 ? RED : GREEN }}>{fmtPct(m.return_pct)}</div>
+            <div className="text-[10px] text-gray mt-0.5">{m.trade_count} 笔 · 终值 {formatAmount(m.final_value)}</div>
+          </button>
+        ))}
+      </div>
+
+      {/* 收益曲线 */}
+      <div className="border border-[#4A6488] bg-panel rounded p-3">
+        <div className="text-xs font-bold text-amber mb-1 flex items-center gap-2">
+          <span className="w-[3px] h-[12px] bg-amber rounded-sm" />
+          收益率曲线
+        </div>
+        <div ref={ref} className="w-full" style={{ height: 260 }} />
+      </div>
+
+      {/* 明细表 */}
+      <div className="border border-[#4A6488] bg-panel rounded overflow-hidden">
+        <div className="px-3 py-2 border-b border-panel flex items-center justify-between">
+          <span className="text-xs font-bold text-amber">{sel.label} · 交易明细</span>
+          <span className="text-[10px] text-gray">{sel.trade_count} 笔</span>
+        </div>
+        {sel.trades.length === 0 ? (
+          <div className="text-gray text-sm p-3">暂无成交（区间内无主线首板）</div>
+        ) : (
+          <div className="overflow-auto max-h-[320px]">
+            <table className="w-full text-xs">
+              <thead className="sticky top-0 bg-panel">
+                <tr className="text-left text-gray border-b border-panel">
+                  <th className="px-3 py-2 font-normal">名称</th>
+                  <th className="px-3 py-2 font-normal">代码</th>
+                  <th className="px-3 py-2 font-normal">概念</th>
+                  <th className="px-3 py-2 font-normal">买入日期</th>
+                  <th className="px-3 py-2 font-normal text-right">成本价</th>
+                  <th className="px-3 py-2 font-normal">卖出日期</th>
+                  <th className="px-3 py-2 font-normal text-right">卖出价</th>
+                  <th className="px-3 py-2 font-normal text-right">收益金额</th>
+                  <th className="px-3 py-2 font-normal text-right">收益率</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sel.trades.map((t, i) => (
+                  <tr key={i} className="border-b border-panel hover:bg-panel/40">
+                    <td className="px-3 py-2" style={{ color: TEXT }}>{t.name}</td>
+                    <td className="px-3 py-2 text-gray tabular">{t.code.split('.')[0]}</td>
+                    <td className="px-3 py-2 text-gray tabular">{t.concept.split('.')[0]}</td>
+                    <td className="px-3 py-2 text-gray tabular">{t.buy_date}</td>
+                    <td className="px-3 py-2 text-right tabular" style={{ color: TEXT }}>{t.buy_price.toFixed(2)}</td>
+                    <td className="px-3 py-2 text-gray tabular">{t.sell_date}</td>
+                    <td className="px-3 py-2 text-right tabular" style={{ color: TEXT }}>{t.sell_price.toFixed(2)}</td>
+                    <td className="px-3 py-2 text-right tabular" style={{ color: t.pnl >= 0 ? RED : GREEN }}>{t.pnl >= 0 ? '+' : ''}{t.pnl.toFixed(0)}</td>
+                    <td className="px-3 py-2 text-right tabular font-bold" style={{ color: t.pnl_pct >= 0 ? RED : GREEN }}>{fmtPct(t.pnl_pct * 100)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <div className="text-[10px] text-gray leading-snug">
+        口径：买入价=涨停价（收盘价近似），集合竞价/9:45/10:00 三种卖法均按次日开盘价近似（无分时数据），跌破均线=阴线开盘卖/阳线持有。数据源：本地 DuckDB 归档 · 非投资建议。
+      </div>
+    </div>
+  )
+}
