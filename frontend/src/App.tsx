@@ -23,6 +23,9 @@ export default function App() {
   const setLastAlert = useRadarStore((s) => s.setLastAlert)
   const snapshot = useRadarStore((s) => s.snapshot)
   const [ready, setReady] = useState(true)
+  const [progress, setProgress] = useState(0)
+  const [stepIdx, setStepIdx] = useState(0)
+  const LOADING_STEPS = ['加载涨停池…', '加载概念目录…', '加载龙虎榜…', '加载市场情绪…', '初始化雷达…']
 
   // 后端就绪检测：冷启动期间提示，避免刷新时看到 500
   useEffect(() => {
@@ -34,6 +37,13 @@ export default function App() {
     check()
     const timer = setInterval(check, 5000)
     return () => clearInterval(timer)
+  }, [])
+
+  // 启动画面：模拟进度 + 加载状态轮播
+  useEffect(() => {
+    const t1 = setInterval(() => setProgress((p) => (p >= 92 ? 92 : p + Math.random() * 2.5 + 0.8)), 180)
+    const t2 = setInterval(() => setStepIdx((i) => (i + 1) % LOADING_STEPS.length), 700)
+    return () => { clearInterval(t1); clearInterval(t2) }
   }, [])
 
   useEffect(() => {
@@ -72,11 +82,16 @@ export default function App() {
           {/* 径向光晕背景 */}
           <div className="absolute inset-0" style={{ background: 'radial-gradient(circle at 50% 46%, rgba(255,184,0,0.12) 0%, transparent 55%)' }} />
 
-          {/* 旋转雷达 */}
-          <div className="relative w-44 h-44 mb-10">
+          {/* 旋转雷达 + 目标点 */}
+          <div className="relative w-44 h-44 mb-8">
             <div className="absolute inset-0 rounded-full border border-amber/40" />
             <div className="absolute inset-5 rounded-full border border-amber/25" />
             <div className="absolute inset-10 rounded-full border border-amber/15" />
+            {/* 雷达目标点 */}
+            <div className="absolute left-[24%] top-[32%] w-1.5 h-1.5 rounded-full bg-amber animate-ping" />
+            <div className="absolute left-[68%] top-[45%] w-1.5 h-1.5 rounded-full bg-amber/80 animate-ping" style={{ animationDelay: '0.4s' }} />
+            <div className="absolute left-[40%] top-[70%] w-1.5 h-1.5 rounded-full bg-amber/70 animate-ping" style={{ animationDelay: '0.8s' }} />
+            <div className="absolute left-[62%] top-[22%] w-1.5 h-1.5 rounded-full bg-amber/60 animate-ping" style={{ animationDelay: '1.2s' }} />
             <div className="absolute inset-0 rounded-full overflow-hidden animate-radar-spin"
               style={{ background: 'conic-gradient(from 0deg, rgba(255,184,0,0.55), transparent 70deg, transparent 360deg)' }} />
             <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-amber shadow-[0_0_12px_rgba(255,184,0,0.9)]" />
@@ -87,11 +102,16 @@ export default function App() {
           <div className="text-3xl font-bold tracking-[0.3em] text-amber animate-title-glow">FAT-Radar</div>
           <div className="text-gray text-sm mt-3 tracking-[0.2em]">同花顺短线模式看盘系统</div>
 
+          {/* 进度数字跳动 */}
+          <div className="mt-6 text-4xl font-bold tabular text-amber/90">{Math.floor(progress)}<span className="text-base text-gray">%</span></div>
+
           {/* 流动加载条 */}
-          <div className="mt-10 w-56 h-1 bg-[#1A1F2A] rounded-full overflow-hidden relative">
-            <div className="absolute top-0 left-0 h-full w-1/3 bg-amber rounded-full animate-loading-slide" />
+          <div className="mt-3 w-56 h-1 bg-[#1A1F2A] rounded-full overflow-hidden relative">
+            <div className="absolute top-0 left-0 h-full bg-amber rounded-full" style={{ width: `${Math.max(8, progress)}%`, transition: 'width 0.3s' }} />
           </div>
-          <div className="text-gray text-xs mt-3 tracking-widest">正在加载数据…</div>
+
+          {/* 加载状态轮播 */}
+          <div className="text-gray text-xs mt-3 tracking-widest tabular">{LOADING_STEPS[stepIdx]}</div>
         </div>
       )}
       <div className="col-span-12"><TopStatusBar /></div>
