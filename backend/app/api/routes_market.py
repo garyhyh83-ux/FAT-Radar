@@ -76,8 +76,9 @@ async def sector_logic(request: Request, thscode: str):
 
     from app.services.daily_review import generate_sector_logic
 
-    main_sectors = cache.get_json("main_sectors") or []
-    sector = next((s for s in main_sectors if s.get("index_code") == thscode), None)
+    # 从 concept_rank（全量概念）匹配 tsi / limit_up_count；main_sectors 只有 top3 会漏
+    concept_rank = cache.get_json("concept_rank") or []
+    sector = next((s for s in concept_rank if s.get("thscode") == thscode), None)
 
     stocks = await fetch_concept_stocks(client, thscode, cache)
     limit_up_pool = cache.get_snapshot("limit_up_pool") or {}
@@ -92,12 +93,16 @@ async def sector_logic(request: Request, thscode: str):
                 "seal_money": pool_item.get("seal_money"),
             })
 
+    # 最高板 / 封单额从涨停股列表实时计算（不依赖 main_sectors）
+    max_board = max((s["board"] for s in limit_up_stocks), default=None)
+    seal_money_sum = sum((s.get("seal_money") or 0) for s in limit_up_stocks)
+
     context = {
         "name": (sector or {}).get("name"),
         "tsi": (sector or {}).get("tsi"),
-        "limit_up_count": (sector or {}).get("limit_up_count"),
-        "seal_money": (sector or {}).get("seal_money"),
-        "max_board": (sector or {}).get("max_board"),
+        "limit_up_count": (sector or {}).get("limit_up_count") or len(limit_up_stocks),
+        "seal_money": round(seal_money_sum / 1e8, 2) if seal_money_sum else None,
+        "max_board": max_board,
         "limit_up_stocks": limit_up_stocks,
     }
     try:

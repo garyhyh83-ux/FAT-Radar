@@ -26,6 +26,7 @@ export default function ConceptRank() {
   const [selected, setSelected] = useState<ConceptRankItem | null>(null)
   const [stocks, setStocks] = useState<ConceptRankItem[]>([])
   const [sectorLogic, setSectorLogic] = useState<string | null>(null)
+  const [logicExpanded, setLogicExpanded] = useState(false)
   const [sortBy, setSortBy] = useState<'pct' | 'tsi'>('tsi')
   const setLensTarget = useRadarStore((s) => s.setLensTarget)
   const selectedSector = useRadarStore((s) => s.selectedSector)
@@ -82,6 +83,7 @@ export default function ConceptRank() {
   // 题材逻辑解读（选中概念时拉取）
   useEffect(() => {
     if (!selected) { setSectorLogic(null); return }
+    setLogicExpanded(false)
     let cancelled = false
     axios.get<{ content?: string }>(`/api/radar/sector-logic?thscode=${selected.thscode}`)
       .then(({ data }) => { if (!cancelled) setSectorLogic(data?.content ?? null) })
@@ -140,8 +142,11 @@ export default function ConceptRank() {
         </div>
         {sectorLogic && (
           <div className="px-3 py-2 border-b border-panel text-xs shrink-0">
-            <div className="text-amber font-bold mb-0.5">题材逻辑</div>
-            <div className="text-gray leading-relaxed">{sectorLogic}</div>
+            <button onClick={() => setLogicExpanded(!logicExpanded)} className="w-full flex items-center justify-between text-left">
+              <span className="text-amber font-bold">题材逻辑</span>
+              <span className="text-gray shrink-0">{logicExpanded ? '收起 ▲' : '展开 ▼'}</span>
+            </button>
+            {logicExpanded && <div className="text-gray leading-relaxed mt-1.5">{sectorLogic}</div>}
           </div>
         )}
         <div className="flex items-center gap-2 px-3 py-1 border-b border-panel text-[10px] text-gray shrink-0">
