@@ -36,7 +36,11 @@ export default function PoolTabs() {
       <div className="flex items-center gap-2 mb-2">
         {tabs.map((t, i) => (
           <Fragment key={t.key}>
-            {i > 0 && <span className="w-px h-4 bg-[#4A6488] shrink-0" />}
+            {i > 0 ? (
+              <span className="w-px h-4 bg-[#4A6488] shrink-0" />
+            ) : (
+              <span className="w-[3px] h-4 bg-amber rounded-sm shrink-0" />
+            )}
             <button onClick={() => setActive(t.key)}
               className={`px-3 py-1 rounded text-sm ${active === t.key ? 'bg-red text-white' : 'bg-panel text-gray'}`}>
               {t.label}
