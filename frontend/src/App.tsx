@@ -126,8 +126,13 @@ export default function App() {
           <SentimentCycle />
           <div className="flex-1 min-w-0"><SectorPanel /></div>
         </div>
-        <div className="grid grid-cols-2 gap-2"><SkyrocketList /><MainlineSurge /></div>
-        <HoldingsPanel />
+        <div className="grid grid-cols-2 gap-2 items-stretch">
+          <SkyrocketList />
+          <div className="flex flex-col gap-2 min-h-0">
+            <MainlineSurge />
+            <HoldingsPanel />
+          </div>
+        </div>
         <NegativeSectors />
       </div>
       <div className="col-span-6 min-h-0"><PoolTabs /></div>
