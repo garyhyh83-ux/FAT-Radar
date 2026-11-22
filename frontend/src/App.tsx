@@ -10,6 +10,7 @@ import SentimentCycle from './components/SentimentCycle'
 import MainlineSurge from './components/LeftPanel/MainlineSurge'
 import SkyrocketList from './components/LeftPanel/SkyrocketList'
 import NegativeSectors from './components/LeftPanel/NegativeSectors'
+import HoldingsPanel from './components/LeftPanel/HoldingsPanel'
 import NewsTabs from './components/LeftPanel/NewsTabs'
 import PoolTabs from './components/CenterPool/PoolTabs'
 import LadderTree from './components/RightInspector/LadderTree'
@@ -126,6 +127,7 @@ export default function App() {
           <div className="flex-1 min-w-0"><SectorPanel /></div>
         </div>
         <div className="grid grid-cols-2 gap-2"><SkyrocketList /><MainlineSurge /></div>
+        <HoldingsPanel />
         <NegativeSectors />
       </div>
       <div className="col-span-6 min-h-0"><PoolTabs /></div>
