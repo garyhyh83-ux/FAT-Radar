@@ -1,7 +1,10 @@
 import fakeredis
 from app.storage.redis_cache import RedisCache
 from app.storage.duckdb_archive import DuckDBArchive
-from app.services.daily_review import build_review_context, generate_review, build_premarket_context, generate_premarket_review
+from app.services.daily_review import (
+    build_review_context, generate_review,
+    build_premarket_context, generate_premarket_review, build_system_prompt,
+)
 
 
 def _cache():
@@ -74,6 +77,15 @@ async def test_generate_premarket_review():
     content = await generate_premarket_review({"date": "2026-11-23"}, FakeLLM())
     assert "昨日复盘" in content
     assert "非投资建议" in content
+
+
+def test_build_system_prompt():
+    p = build_system_prompt()
+    assert "硬约束" in p
+    assert "非投资建议" in p
+    assert "打板" in p  # 角色定义已从 llm_role.md 加载
+    # 盘前追加的任务说明
+    assert "往前看" in build_system_prompt("这是盘前预案，不是事后复盘，要往前看。")
 
 
 def test_report_persistence():
