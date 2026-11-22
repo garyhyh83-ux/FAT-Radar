@@ -10,7 +10,7 @@ class LLMClient:
         self._base = base_url.rstrip("/")
         self._model = model
 
-    async def chat(self, system: str, user: str, temperature: float = 0.6, max_tokens: int = 1200) -> str:
+    async def chat(self, system: str, user: str, temperature: float = 0.6, max_tokens: int = 4000) -> str:
         url = f"{self._base}/chat/completions"
         headers = {"Authorization": f"Bearer {self._key}", "Content-Type": "application/json"}
         payload = {
