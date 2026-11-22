@@ -100,14 +100,14 @@ export default function TopStatusBar() {
           <div className="flex items-center gap-1.5">
             <span className="text-gray text-xs">热度</span>
             <div className="flex items-center">
-              <div className="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0" style={{ borderColor: tempColor(stats.temperature) }}>
+              <div className="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 animate-breath" style={{ borderColor: tempColor(stats.temperature) }}>
                 <div className="w-2 h-2 rounded-full" style={{ background: tempColor(stats.temperature) }} />
               </div>
               <div className="h-2 w-24 bg-panel rounded-full overflow-hidden -ml-1">
                 <div className="h-full rounded-full" style={{ width: `${stats.temperature}%`, background: tempColor(stats.temperature) }} />
               </div>
             </div>
-            <span className="tabular text-xs font-bold" style={{ color: tempColor(stats.temperature) }}>{stats.temperature.toFixed(0)}°</span>
+            <span className="tabular text-xs font-bold animate-breath" style={{ color: tempColor(stats.temperature) }}>{stats.temperature.toFixed(0)}°</span>
           </div>
         </div>
       )}
