@@ -88,6 +88,32 @@ async def user_holdings_set(request: Request):
     return positions
 
 
+@router.get("/api/radar/holdings-quotes")
+async def holdings_quotes(request: Request, codes: str):
+    """批量获取持仓股实时快照（last_price / price_change_ratio_pct）。codes 为逗号分隔 thscode。"""
+    cache = request.app.state.cache
+    client = request.app.state.ths
+    key = f"holdings_quotes:{codes}"
+    cached = cache.get_json(key)
+    if cached is not None:
+        return cached
+    result: dict = {}
+    try:
+        data = await client.get("/api/a-share/prices/snapshot", params={"thscodes": codes})
+        for it in (data or {}).get("item") or []:
+            if not isinstance(it, dict):
+                continue
+            code = it.get("thscode") or it.get("ticker")
+            result[code] = {
+                "last_price": it.get("last_price"),
+                "price_change_ratio_pct": it.get("price_change_ratio_pct"),
+            }
+    except Exception:
+        pass
+    cache.set_json(key, result, ttl=30)
+    return result
+
+
 @router.get("/api/radar/daily-review")
 async def daily_review(request: Request):
     """今日盘后复盘报告。"""

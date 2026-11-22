@@ -16,6 +16,14 @@ export interface HoldingPosition {
   totalCost: number
 }
 
+/** 6 位代码 → 带交易所后缀的 thscode。 */
+export function toThscode(code: string): string {
+  if (code.includes('.')) return code
+  if (code.startsWith('6') || code.startsWith('9')) return code + '.SH'
+  if (code.startsWith('4') || code.startsWith('8')) return code + '.BJ'
+  return code + '.SZ'
+}
+
 /**
  * 解析同花顺交割单（tab 分隔）：
  * 成交时间	证券代码	证券名称	操作	成交数量	成交均价	成交金额	合同编号	委托时间	成交编号
