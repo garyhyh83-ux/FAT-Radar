@@ -21,6 +21,7 @@ export default function App() {
   const applyEvents = useRadarStore((s) => s.applyEvents)
   const applyStats = useRadarStore((s) => s.applyStats)
   const setLastAlert = useRadarStore((s) => s.setLastAlert)
+  const snapshot = useRadarStore((s) => s.snapshot)
   const [ready, setReady] = useState(true)
 
   // 后端就绪检测：冷启动期间提示，避免刷新时看到 500
@@ -66,9 +67,16 @@ export default function App() {
 
   return (
     <div className="h-screen bg-bg grid grid-cols-12 grid-rows-[auto_1fr] gap-2 p-2 overflow-hidden scanlines">
-      {!ready && (
-        <div className="fixed top-1 left-1/2 -translate-x-1/2 z-[70] px-4 py-1.5 rounded bg-amber text-black text-sm font-bold shadow-lg">
-          后端启动中，正在加载数据…
+      {(!ready || !snapshot) && (
+        <div className="fixed inset-0 z-[80] bg-[#0B0E14] flex flex-col items-center justify-center">
+          <div className="text-3xl font-bold tracking-[0.25em] text-amber">FAT-Radar</div>
+          <div className="text-gray text-sm mt-3">同花顺短线模式看盘系统</div>
+          <div className="mt-10 flex items-center gap-2">
+            <div className="w-2.5 h-2.5 rounded-full bg-amber animate-bounce" />
+            <div className="w-2.5 h-2.5 rounded-full bg-amber animate-bounce" style={{ animationDelay: '0.15s' }} />
+            <div className="w-2.5 h-2.5 rounded-full bg-amber animate-bounce" style={{ animationDelay: '0.3s' }} />
+          </div>
+          <div className="text-gray text-sm mt-5">正在加载数据…</div>
         </div>
       )}
       <div className="col-span-12"><TopStatusBar /></div>
