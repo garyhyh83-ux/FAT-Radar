@@ -152,3 +152,37 @@ async def generate_premarket_review(context: dict, llm) -> str:
         "请按「模式一：盘前交易推演文档」输出。"
     )
     return await llm.chat(build_system_prompt(), user)
+
+
+def build_intraday_context(cache) -> dict:
+    """盘中实时上下文：情绪 + 主线 + 炸板数。"""
+    stats = cache.get_json("stats") or {}
+    sentiment = stats.get("sentiment") or {}
+    main_sectors = cache.get_json("main_sectors") or []
+    break_pool = cache.get_snapshot("break_pool") or {}
+    return {
+        "time": now_cn().strftime("%H:%M"),
+        "emotion": {
+            "seal_rate": stats.get("seal_rate"),
+            "limit_up_count": stats.get("limit_up_stock_count"),
+            "open_count": stats.get("open_stock_count"),
+            "limit_down_count": stats.get("limit_down_stock_count"),
+            "temperature": stats.get("temperature"),
+            "phase": sentiment.get("phase"),
+        },
+        "main_sectors": [
+            {"name": s.get("name"), "tsi": s.get("tsi"), "limit_up_count": s.get("limit_up_count"), "label": s.get("label")}
+            for s in main_sectors[:3]
+        ],
+        "break_count": len(break_pool),
+    }
+
+
+async def generate_intraday_summary(context: dict, llm) -> str:
+    """盘中一句话盘面综述。"""
+    user = (
+        "盘中实时数据（JSON）：\n\n"
+        f"{json.dumps(context, ensure_ascii=False)}\n\n"
+        "请用一句话（≤80字）概括当前盘面，指出最值得注意的变化（情绪/主线/风险）。"
+    )
+    return await llm.chat(build_system_prompt("这是盘中盘面综述，保持极简电报风格。"), user)

@@ -38,6 +38,12 @@ async def news_detail(request: Request, seq: str):
     return result
 
 
+@router.get("/api/radar/intraday-summary")
+async def intraday_summary(cache: RedisCache = Depends(get_cache)):
+    """盘中盘面综述（一句话）。"""
+    return cache.get_json("intraday_summary") or {}
+
+
 @router.get("/api/radar/snapshot")
 async def snapshot(cache: RedisCache = Depends(get_cache)):
     return {

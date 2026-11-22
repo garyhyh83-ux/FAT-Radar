@@ -449,6 +449,35 @@ class MarketJobs:
             except Exception as e:
                 logger.warning("保存盘前简报到 DuckDB 失败: %s", e)
 
+    async def generate_intraday_summary(self) -> None:
+        """盘中盘面综述（LLM），带防抖动，写 Redis。"""
+        if self._llm is None:
+            return
+        from app.services.daily_review import build_intraday_context, generate_intraday_summary as _gen
+
+        if detect_phase(now_cn()) not in ("intraday", "auction"):
+            return
+
+        context = build_intraday_context(self._cache)
+        e = context["emotion"]
+        names = ",".join(s["name"] for s in context["main_sectors"])
+        sig = f"{e.get('phase')}|{e.get('seal_rate')}|{e.get('limit_up_count')}|{e.get('open_count')}|{names}"
+        if self._cache.get_json("intraday_summary_sig") == sig:
+            return
+
+        try:
+            content = await _gen(context, self._llm)
+        except Exception as ex:
+            logger.warning("生成盘面综述失败: %s", ex)
+            return
+
+        self._cache.set_json(
+            "intraday_summary",
+            {"content": content, "generated_at": now_cn().isoformat()},
+            ttl=600,
+        )
+        self._cache.set_json("intraday_summary_sig", sig, ttl=600)
+
     async def paper_trade_tick(self) -> None:
         """实时模拟盘：每个交易日推进一次（卖出→买入→记净值）。"""
         from app.services.sim_trade import init_paper_state, advance_paper_trade

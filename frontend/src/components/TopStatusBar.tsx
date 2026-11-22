@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+import axios from 'axios'
 import { useRadarStore } from '../store/useRadarStore'
 import { pctColor, formatYi } from '../utils/formatters'
 
@@ -47,6 +49,15 @@ export default function TopStatusBar() {
   const lastAlert = useRadarStore((s) => s.lastAlert)
   const networkStatus = useRadarStore((s) => s.networkStatus)
   const net = NET_STATUS[networkStatus] ?? NET_STATUS.online
+  const [intraday, setIntraday] = useState<{ content?: string } | null>(null)
+  useEffect(() => {
+    const load = () => axios.get('/api/radar/intraday-summary')
+      .then(({ data }) => setIntraday(data && data.content ? data : null))
+      .catch(() => {})
+    load()
+    const t = setInterval(load, 60000)
+    return () => clearInterval(t)
+  }, [])
   const now = new Date()
   const dateText = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 星期${'日一二三四五六'[now.getDay()]}`
   if (!stats) return <div className="h-12 flex items-center px-4 text-sm text-gray">{dateText}</div>
@@ -114,6 +125,11 @@ export default function TopStatusBar() {
       {stats.seal_rate != null && stats.seal_rate < 0.55 && (
         <span className="bg-amber/20 border border-amber text-amber px-2 py-0.5 rounded text-xs animate-breath shrink-0">
           ⚠ 分歧/退潮预警：封板率 {(stats.seal_rate * 100).toFixed(1)}%，炸板 {stats.open_stock_count ?? 0} 家
+        </span>
+      )}
+      {intraday && intraday.content && (
+        <span className="bg-amber/10 border border-amber/40 text-amber px-2 py-0.5 rounded text-xs shrink-0 max-w-[360px] truncate" title={intraday.content}>
+          📡 {intraday.content}
         </span>
       )}
       <div className="flex-1" />
