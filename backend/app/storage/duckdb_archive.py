@@ -59,6 +59,14 @@ class DuckDBArchive:
             )
             """
         )
+        self._conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS llm_reports (
+                date VARCHAR, report_type VARCHAR, content TEXT, created_at_ms INTEGER,
+                PRIMARY KEY (date, report_type)
+            )
+            """
+        )
 
     def append_limit_up(self, rows: list[dict]) -> None:
         self._conn.executemany(
@@ -132,6 +140,24 @@ class DuckDBArchive:
         """清空所有归档表（历史回测数据）。"""
         for table in ["limit_up_pool", "daily_bars", "daily_stats", "auction_seal", "break_pool", "stock_concepts"]:
             self._conn.execute(f"DELETE FROM {table}")
+
+    def save_report(self, date: str, report_type: str, content: str, created_at_ms: int) -> None:
+        """保存/覆盖一份 LLM 报告。"""
+        self._conn.execute(
+            "INSERT OR REPLACE INTO llm_reports (date, report_type, content, created_at_ms) VALUES (?, ?, ?, ?)",
+            [date, report_type, content, created_at_ms],
+        )
+
+    def get_report(self, date: str, report_type: str) -> str | None:
+        row = self._conn.execute(
+            "SELECT content FROM llm_reports WHERE date = ? AND report_type = ?",
+            [date, report_type],
+        ).fetchone()
+        return row[0] if row else None
+
+    def list_report_dates(self) -> list[str]:
+        rows = self._conn.execute("SELECT DISTINCT date FROM llm_reports ORDER BY date DESC").fetchall()
+        return [r[0] for r in rows]
 
     def replace_break_pool(self, date: str, codes: list[str]) -> None:
         """按交易日幂等重建炸板池。"""

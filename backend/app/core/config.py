@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     duckdb_path: str = "data/radar.duckdb"
 
+    llm_api_key: str = ""
+    llm_base_url: str = "https://api.deepseek.com"
+    llm_model: str = "deepseek-chat"
+
     auction_freq_seconds: float = 4.0
     high_freq_seconds: float = 4.0
     mid_freq_seconds: float = 45.0

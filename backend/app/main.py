@@ -10,6 +10,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from app.core.config import get_settings, detect_phase, now_cn
 from app.core.ws_manager import ConnectionManager
 from app.clients.ths_client import ThsClient
+from app.clients.llm_client import LLMClient
 from app.api.routes_market import router as market_router
 from app.api.routes_stock import router as stock_router
 from app.api.routes_backtest import router as backtest_router
@@ -57,7 +58,8 @@ def create_app(cache: RedisCache | None = None, archive: DuckDBArchive | None = 
                     Path(settings.duckdb_path).parent.mkdir(parents=True, exist_ok=True)
                     app.state.archive = DuckDBArchive(settings.duckdb_path)
                 jobs = MarketJobs(client=app.state.ths, cache=app.state.cache,
-                                  ws=app.state.ws_manager, cfg=settings, archive=app.state.archive)
+                                  ws=app.state.ws_manager, cfg=settings, archive=app.state.archive,
+                                  llm=app.state.llm)
                 app.state.jobs = jobs
                 # 冷启动：先拉核心数据（快），市值字典后台异步补
                 app.state.ready = False
@@ -80,6 +82,7 @@ def create_app(cache: RedisCache | None = None, archive: DuckDBArchive | None = 
                 scheduler.add_job(jobs.build_full_float_cap, "cron", hour=9, minute=25)
                 scheduler.add_job(jobs.archive_auction_seal, "cron", hour=9, minute=25, day_of_week="mon-fri")
                 scheduler.add_job(jobs.archive_eod, "cron", hour=15, minute=10, day_of_week="mon-fri")
+                scheduler.add_job(jobs.generate_daily_review, "cron", hour=15, minute=15, day_of_week="mon-fri")
                 scheduler.add_job(jobs.poll_concept_rank, "interval", seconds=300)
                 scheduler.start()
                 app.state.scheduler = scheduler
@@ -99,6 +102,8 @@ def create_app(cache: RedisCache | None = None, archive: DuckDBArchive | None = 
     app.state.cache = cache
     app.state.ws_manager = ConnectionManager()
     app.state.ths = ThsClient(api_key=settings.ths_api_key, base_url=settings.ths_base_url)
+    app.state.llm = LLMClient(api_key=settings.llm_api_key, base_url=settings.llm_base_url, model=settings.llm_model) \
+        if settings.llm_api_key else None
     app.state.archive = archive
     app.state.ready = False
     app.include_router(market_router)

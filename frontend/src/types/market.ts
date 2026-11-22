@@ -264,6 +264,11 @@ export interface PaperTradeState {
   last_date: string | null;
 }
 
+export interface DailyReview {
+  content?: string;
+  generated_at?: string;
+}
+
 export interface KlineResponse {
   thscode: string;
   snapshot: { last_price?: number; price_change_ratio_pct?: number; turnover?: number; volume?: number } | null;

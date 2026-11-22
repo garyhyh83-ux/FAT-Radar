@@ -1,6 +1,7 @@
 from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Request
 from app.storage.redis_cache import RedisCache
+from app.core.config import now_cn
 from app.services.backtest import compute_backtest
 from app.services.backtest_v2 import compute_backtest_v2, compute_backtest_v2_local
 from app.services.sim_trade import simulate_trade, init_paper_state
@@ -69,3 +70,48 @@ async def paper_trade_reset(request: Request):
     state = init_paper_state()
     cache.set_json("paper_trade", state)
     return state
+
+
+@router.get("/api/radar/daily-review")
+async def daily_review(request: Request):
+    """今日盘后复盘报告。"""
+    today = now_cn().strftime("%Y-%m-%d")
+    cache = request.app.state.cache
+    cached = cache.get_json(f"daily_review:{today}")
+    if cached is not None:
+        return cached
+    archive = getattr(request.app.state, "archive", None)
+    content = archive.get_report(today, "afterhours") if archive else None
+    return {"content": content} if content else {}
+
+
+@router.post("/api/radar/daily-review/regenerate")
+async def daily_review_regenerate(request: Request):
+    """重新生成今日复盘报告。"""
+    jobs = getattr(request.app.state, "jobs", None)
+    if jobs is None:
+        return {"error": "jobs 未初始化"}
+    await jobs.generate_daily_review()
+    today = now_cn().strftime("%Y-%m-%d")
+    return request.app.state.cache.get_json(f"daily_review:{today}") or {}
+
+
+@router.get("/api/radar/reviews")
+async def reviews(request: Request, date: str):
+    """某天的历史报告（盘前/盘后）。"""
+    archive = getattr(request.app.state, "archive", None)
+    if archive is None:
+        return {"date": date, "reports": {}}
+    reports = {}
+    for t in ("premarket", "afterhours"):
+        c = archive.get_report(date, t)
+        if c:
+            reports[t] = c
+    return {"date": date, "reports": reports}
+
+
+@router.get("/api/radar/review-dates")
+async def review_dates(request: Request):
+    """已有报告的日期列表（降序）。"""
+    archive = getattr(request.app.state, "archive", None)
+    return archive.list_report_dates() if archive else []

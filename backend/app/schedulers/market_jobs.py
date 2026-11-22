@@ -28,12 +28,13 @@ AUCTION_LOT = 100
 
 
 class MarketJobs:
-    def __init__(self, client, cache: RedisCache, ws, cfg: Settings | None, archive=None):
+    def __init__(self, client, cache: RedisCache, ws, cfg: Settings | None, archive=None, llm=None):
         self._client = client
         self._cache = cache
         self._ws = ws
         self._cfg = cfg or Settings()
         self._archive = archive
+        self._llm = llm
 
     async def _fetch(self, path: str, **kwargs):
         try:
@@ -387,6 +388,28 @@ class MarketJobs:
         from app.services.concept_rank import fetch_concept_rank
         concepts = await fetch_concept_rank(self._client, self._cache)
         self._cache.set_json("concept_rank", concepts, ttl=600)
+
+    async def generate_daily_review(self) -> None:
+        """盘后生成复盘报告（LLM），写 Redis + DuckDB。"""
+        if self._llm is None:
+            return
+        from app.services.daily_review import build_review_context, generate_review
+
+        today = now_cn().strftime("%Y-%m-%d")
+        try:
+            context = build_review_context(self._cache)
+            content = await generate_review(context, self._llm)
+        except Exception as e:
+            logger.warning("生成复盘报告失败: %s", e)
+            return
+
+        self._cache.set_json(
+            f"daily_review:{today}",
+            {"content": content, "generated_at": now_cn().isoformat()},
+            ttl=7 * 86400,
+        )
+        if self._archive is not None:
+            self._archive.save_report(today, "afterhours", content, int(now_cn().timestamp() * 1000))
 
     async def paper_trade_tick(self) -> None:
         """实时模拟盘：每个交易日推进一次（卖出→买入→记净值）。"""

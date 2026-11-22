@@ -1,0 +1,94 @@
+from __future__ import annotations
+import json
+from app.core.config import now_cn
+
+SYSTEM_PROMPT = """你是 A 股短线打板复盘助手，服务专业打板选手。
+
+硬约束：
+1. 只基于我提供的 JSON 数据回答，不得编造任何数字、股票名或事实。
+2. 数据不足时明确说"数据不足"，不要臆测。
+3. 用简洁、判断性的语言，不啰嗦，不写套话。
+4. 输出末尾固定带一行"AI 生成 · 非投资建议"。
+5. 不给出具体的买卖指令，只做盘面解读。"""
+
+
+def build_review_context(cache) -> dict:
+    """从 Redis 缓存收集当天盘面数据，组装成精简 JSON（供 LLM 输入）。"""
+    stats = cache.get_json("stats") or {}
+    main_sectors = cache.get_json("main_sectors") or []
+    negative_sectors = cache.get_json("negative_sectors") or []
+    abnormal = cache.get_json("abnormal_monitor") or []
+    anomaly = cache.get_json("anomaly_analysis") or []
+    dragon_tiger = cache.get_json("dragon_tiger") or {}
+    paper = cache.get_json("paper_trade") or {}
+
+    sentiment = stats.get("sentiment") or {}
+    promo = stats.get("promotion_rates") or {}
+
+    severe_count = sum(1 for it in abnormal if it.get("monitor_type") in (1, 2))
+    monitor_count = len(abnormal) - severe_count
+    anomaly_tags = [it.get("tag_name") for it in anomaly if it.get("tag_name")]
+
+    stock_items = dragon_tiger.get("stock_items") or []
+    org_net = sum(it.get("org_net_value") or 0 for it in stock_items)
+    hot_money_net = sum(it.get("hot_money_net_value") or 0 for it in stock_items)
+
+    holding = paper.get("holding")
+    start_capital = paper.get("start_capital") or 0
+    final_value = paper.get("capital") or 0
+    if holding:
+        final_value += (holding.get("shares") or 0) * (holding.get("price") or 0)
+    return_pct = round((final_value - start_capital) / start_capital * 100, 2) if start_capital else None
+
+    return {
+        "date": now_cn().strftime("%Y-%m-%d"),
+        "emotion": {
+            "seal_rate": stats.get("seal_rate"),
+            "limit_up_count": stats.get("limit_up_stock_count"),
+            "open_count": stats.get("open_stock_count"),
+            "limit_down_count": stats.get("limit_down_stock_count"),
+            "max_board": stats.get("max_board"),
+            "temperature": stats.get("temperature"),
+            "phase": sentiment.get("phase"),
+            "advice": sentiment.get("advice"),
+            "promotion_1to2": promo.get("1to2"),
+            "promotion_2to3": promo.get("2to3"),
+        },
+        "main_sectors": [
+            {"name": s.get("name"), "limit_up_count": s.get("limit_up_count"), "tsi": s.get("tsi"), "label": s.get("label")}
+            for s in main_sectors[:3]
+        ],
+        "negative_sectors": [
+            {"name": s.get("name"), "down_count": s.get("down_count")}
+            for s in negative_sectors[:3]
+        ],
+        "abnormal": {
+            "severe_count": severe_count,
+            "monitor_count": monitor_count,
+            "anomaly_tags": anomaly_tags[:10],
+        },
+        "dragon_tiger": {
+            "stock_count": dragon_tiger.get("stock_count"),
+            "org_net": org_net,
+            "hot_money_net": hot_money_net,
+        },
+        "paper_trade": {
+            "holding": holding.get("name") if holding else None,
+            "return_pct": return_pct,
+            "trade_count": len(paper.get("trades") or []),
+        },
+    }
+
+
+async def generate_review(context: dict, llm) -> str:
+    """把上下文转成 User Prompt，调 LLM，返回 Markdown。"""
+    user = (
+        f"今天是 {context.get('date')} 的 A 股盘面数据（JSON）：\n\n"
+        f"{json.dumps(context, ensure_ascii=False)}\n\n"
+        "请输出 4 段，每段用「## 」标题：\n"
+        "1. ## 情绪判断：一句话给出当前情绪阶段和判断依据（封板率、炸板、温度）。\n"
+        "2. ## 主线题材：最强主线是什么、涨停梯队和封单如何、一句话逻辑。\n"
+        "3. ## 风险提示：炸板/跌停/分歧等风险点（如无则写\"无明显风险\"）。\n"
+        "4. ## 明日关注：1~3 条，基于连板晋级和主线延续的判断。"
+    )
+    return await llm.chat(SYSTEM_PROMPT, user)
