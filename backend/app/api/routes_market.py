@@ -102,3 +102,13 @@ async def concept_stocks(request: Request, thscode: str):
     stocks = await fetch_concept_stocks(request.app.state.ths, thscode, cache)
     cache.set_json(key, stocks, ttl=300)
     return stocks
+
+
+@router.post("/api/radar/backfill")
+async def backfill(request: Request, days: int = 30):
+    """一次性补归档最近 N 个交易日（涨停池/炸板池/概念映射/日线）。"""
+    jobs = getattr(request.app.state, "jobs", None)
+    if jobs is None:
+        return {"archived_days": 0, "error": "jobs 未初始化"}
+    count = await jobs.backfill_archive(days)
+    return {"archived_days": count}

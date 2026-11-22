@@ -117,11 +117,16 @@ class DuckDBArchive:
 
     def pool_rows(self, date: str) -> list[dict]:
         rows = self._conn.execute(
-            "SELECT thscode, name, reason, continue_day_cnt, seal_money FROM limit_up_pool WHERE date = ?",
+            "SELECT thscode, name, reason, continue_day_cnt, seal_money, limit_up_time "
+            "FROM limit_up_pool WHERE date = ?",
             [date],
         ).fetchall()
         return [{"thscode": r[0], "name": r[1], "reason": r[2],
-                 "continue_day_cnt": r[3], "seal_money": r[4]} for r in rows]
+                 "continue_day_cnt": r[3], "seal_money": r[4], "limit_up_time": r[5]} for r in rows]
+
+    def all_pool_codes(self) -> list[str]:
+        rows = self._conn.execute("SELECT DISTINCT thscode FROM limit_up_pool").fetchall()
+        return [r[0] for r in rows]
 
     def replace_break_pool(self, date: str, codes: list[str]) -> None:
         """按交易日幂等重建炸板池。"""

@@ -3,6 +3,7 @@ from fastapi import APIRouter, HTTPException, Request
 from app.storage.redis_cache import RedisCache
 from app.services.backtest import compute_backtest
 from app.services.backtest_v2 import compute_backtest_v2, compute_backtest_v2_local
+from app.services.sim_trade import simulate_trade
 
 router = APIRouter()
 
@@ -45,3 +46,12 @@ async def backtest_v2_local(request: Request, days: int = 30):
         raise HTTPException(status_code=503, detail="归档未启用")
     float_cap = request.app.state.cache.get_json("float_cap") or {}
     return compute_backtest_v2_local(archive, float_cap, days)
+
+
+@router.get("/api/radar/sim-trade")
+async def sim_trade(request: Request, days: int = 20):
+    days = max(1, min(days, 30))
+    archive = request.app.state.archive
+    if archive is None:
+        raise HTTPException(status_code=503, detail="归档未启用")
+    return simulate_trade(archive, days)

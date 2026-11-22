@@ -984,6 +984,91 @@ class MarketJobs:
             "open_count": stats.get("open_stock_count") if isinstance(stats, dict) else None,
         })
 
+    async def _fetch_concept_rows(self, codes: list[str]) -> list[tuple[str, str]]:
+        """个股->概念映射（当前关系，历史近似）。"""
+        rows: list[tuple[str, str]] = []
+        for i in range(0, len(codes), 100):
+            batch = codes[i:i + 100]
+            data = await self._fetch("/api/a-share-index/constituents/ths-index-list-by-stock",
+                                     params={"thscode": ",".join(batch), "type": "cn_concept"})
+            if isinstance(data, dict):
+                for entry in (data.get("item") or []):
+                    code = entry.get("thscode")
+                    if not code:
+                        continue
+                    for x in (entry.get("index_list") or []):
+                        if isinstance(x, dict) and x.get("thscode") and not is_noise_concept(x.get("name", "")):
+                            rows.append((code, x["thscode"]))
+        return rows
+
+    async def _backfill_bars(self, codes: list[str], start_ms: int, end_ms: int) -> None:
+        """批量拉日线并归档。"""
+        rows = []
+        for i in range(0, len(codes), 10):
+            batch = codes[i:i + 10]
+            data = await self._fetch("/api/a-share/prices/historical-batch",
+                                     params={"thscodes": ",".join(batch), "interval": "1d",
+                                             "start": start_ms, "end": end_ms, "adjust": "none"})
+            if not isinstance(data, dict):
+                continue
+            for stock in (data.get("item", []) or []):
+                if not isinstance(stock, dict):
+                    continue
+                code = stock.get("thscode")
+                for b in (stock.get("item", []) or []):
+                    if not isinstance(b, dict):
+                        continue
+                    date = _ms_to_date(b.get("date_ms"))
+                    if date is None:
+                        continue
+                    rows.append({
+                        "date": date, "thscode": code,
+                        "open_price": b.get("open_price"),
+                        "high_price": b.get("high_price"),
+                        "low_price": b.get("low_price"),
+                        "close_price": b.get("close_price"),
+                    })
+        if rows:
+            self._archive.upsert_daily_bars(rows)
+
+    async def backfill_archive(self, days: int = 30) -> int:
+        """一次性补归档最近 N 个交易日（涨停池/炸板池/概念映射/日线）。返回归档天数。"""
+        if self._archive is None:
+            return 0
+        ladder = await self._fetch("/api/a-share/special-data/limit-up-ladder")
+        date_list = [d for d in ((ladder or {}).get("window") or {}).get("date_list", []) if d]
+        if not date_list:
+            return 0
+        date_list = date_list[:days]
+
+        existing = set(self._archive.trading_dates(days))
+        all_codes: set[str] = set()
+        count = 0
+        for d in date_list:
+            if d in existing:
+                continue
+            d_ms = _day_ms(d)
+            pool = await self._fetch_pool_all(d_ms)
+            if pool is None:
+                continue
+            self._archive.replace_limit_up(d, _pool_rows(d, pool))
+            bp = await self._fetch("/api/a-share/special-data/limit-break-pool",
+                                   params={"date_ms": d_ms, "page": 1, "size": 200})
+            break_codes = [it.get("thscode") for it in (bp.get("item") or []) if it.get("thscode")] if isinstance(bp, dict) else []
+            self._archive.replace_break_pool(d, break_codes)
+            codes = [it.get("thscode") for it in pool if it.get("thscode")]
+            concept_rows = await self._fetch_concept_rows(codes)
+            self._archive.replace_stock_concepts(d, concept_rows)
+            all_codes.update(codes)
+            count += 1
+
+        # 日线（覆盖整个窗口 + 最后一日次日）
+        if all_codes and date_list:
+            start_ms = _day_ms(date_list[-1])
+            end_ms = _day_ms(date_list[0]) + 86_400_000
+            await self._backfill_bars(list(all_codes), start_ms, end_ms)
+        return count
+
     async def tick_high(self) -> None:
         phase = detect_phase(now_cn())
         if phase == "auction":

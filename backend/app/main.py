@@ -57,6 +57,7 @@ def create_app(cache: RedisCache | None = None, archive: DuckDBArchive | None = 
                     app.state.archive = DuckDBArchive(settings.duckdb_path)
                 jobs = MarketJobs(client=app.state.ths, cache=app.state.cache,
                                   ws=app.state.ws_manager, cfg=settings, archive=app.state.archive)
+                app.state.jobs = jobs
                 # 冷启动：盘后/盘前先拉一遍最近交易日数据，避免空数据
                 try:
                     await jobs.daily_dict_load()
