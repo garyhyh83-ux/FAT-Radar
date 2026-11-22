@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import axios from 'axios'
 import { useRadarStore } from '../../store/useRadarStore'
 import { fetchStockLens } from '../../services/api'
 import { formatAmount } from '../../utils/formatters'
@@ -6,6 +7,7 @@ import KLineChart from './KLineChart'
 
 export default function StockLens() {
   const [lens, setLens] = useState<any>(null)
+  const [decision, setDecision] = useState<string | null>(null)
   const [visible, setVisible] = useState(false)
   const lensTarget = useRadarStore((s) => s.lensTarget)
   const lensTargetName = useRadarStore((s) => s.lensTargetName)
@@ -30,6 +32,15 @@ export default function StockLens() {
       setVisible(true)
       void query(lensTarget)
     }
+  }, [lensTarget])
+
+  useEffect(() => {
+    if (!lensTarget) { setDecision(null); return }
+    let cancelled = false
+    axios.get<{ content?: string }>(`/api/radar/stock-decision?thscode=${lensTarget}`)
+      .then(({ data }) => { if (!cancelled) setDecision(data?.content ?? null) })
+      .catch(() => {})
+    return () => { cancelled = true }
   }, [lensTarget])
 
   function close() {
@@ -91,6 +102,12 @@ export default function StockLens() {
               <span className="w-[3px] h-[14px] bg-amber rounded-sm" />
               <span className="text-sm font-bold text-amber">个股透视镜</span>
             </div>
+            {decision && (
+              <div className="text-xs border border-[#4A6488] bg-panel rounded p-2 mb-2">
+                <div className="text-amber font-bold mb-1">决策摘要</div>
+                <div className="text-gray leading-relaxed whitespace-pre-wrap">{decision}</div>
+              </div>
+            )}
             {lensHolding && (
               <div className="text-xs border border-amber/40 bg-amber/5 rounded p-2 mb-2">
                 <div className="text-white font-bold mb-1.5">持仓信息</div>

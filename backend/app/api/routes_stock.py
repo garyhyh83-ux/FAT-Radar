@@ -133,6 +133,69 @@ async def _fetch_hot_rank(client, thscode: str) -> dict | None:
     return None
 
 
+@router.get("/api/radar/stock-decision")
+async def stock_decision(thscode: str, request: Request):
+    """个股决策摘要：利好/利空/结论。"""
+    cache = request.app.state.cache
+    client = request.app.state.ths
+    llm = getattr(request.app.state, "llm", None)
+    if llm is None:
+        return {}
+    key = f"stock_decision:{thscode}"
+    cached = cache.get_json(key)
+    if cached is not None:
+        return cached
+
+    from app.services.daily_review import generate_stock_decision
+
+    concepts = await _fetch_concepts(client, thscode)
+    anomaly = await _fetch_anomaly(client, thscode)
+    dt = await _fetch_dragon_tiger(client, thscode)
+    monitor = await _fetch_monitor(client, thscode)
+    hot_rank = await _fetch_hot_rank(client, thscode)
+
+    last_price = None
+    pct = None
+    name = None
+    try:
+        snap = await client.get("/api/a-share/prices/snapshot", params={"thscodes": thscode})
+        items = (snap or {}).get("item") or []
+        if items:
+            it = items[0]
+            last_price = it.get("last_price")
+            pct = it.get("price_change_ratio_pct")
+            name = it.get("name")
+    except Exception:
+        pass
+
+    limit_up_pool = cache.get_snapshot("limit_up_pool") or {}
+    board_cnt = (limit_up_pool.get(thscode) or {}).get("continue_day_cnt") or 0
+
+    dt_item = {}
+    if isinstance(dt, dict):
+        dt_items = dt.get("item") or []
+        if dt_items:
+            dt_item = dt_items[0] or {}
+
+    context = {
+        "name": name,
+        "code": thscode,
+        "concepts": [c.get("name") for c in concepts if c.get("name")],
+        "anomaly": {"tag": (anomaly or {}).get("tag_name"), "content": (anomaly or {}).get("analysis_content")},
+        "dragon_tiger": {"org_net": dt_item.get("org_net_value"), "hot_money_net": dt_item.get("hot_money_net_value")},
+        "monitor": (monitor or {}).get("monitor_label"),
+        "hot_rank": hot_rank,
+        "kline": {"continue_day_cnt": board_cnt, "change_pct": pct, "last_price": last_price},
+    }
+    try:
+        content = await generate_stock_decision(context, llm)
+    except Exception:
+        return {}
+    result = {"content": content}
+    cache.set_json(key, result, ttl=300)
+    return result
+
+
 @router.get("/api/radar/stock-kline/{thscode}")
 async def stock_kline(thscode: str, request: Request):
     cache: RedisCache = request.app.state.cache

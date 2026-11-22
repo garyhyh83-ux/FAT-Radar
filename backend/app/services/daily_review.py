@@ -186,3 +186,23 @@ async def generate_intraday_summary(context: dict, llm) -> str:
         "请用一句话（≤80字）概括当前盘面，指出最值得注意的变化（情绪/主线/风险）。"
     )
     return await llm.chat(build_system_prompt("这是盘中盘面综述，保持极简电报风格。"), user)
+
+
+async def generate_sector_logic(context: dict, llm) -> str:
+    """主线题材逻辑解读：为什么这个题材强。"""
+    user = (
+        "题材数据（JSON）：\n\n"
+        f"{json.dumps(context, ensure_ascii=False)}\n\n"
+        "请解释这个题材为什么强：用一句话概括核心催化，再列举1~2个代表性涨停股佐证。"
+    )
+    return await llm.chat(build_system_prompt(), user)
+
+
+async def generate_stock_decision(context: dict, llm) -> str:
+    """个股决策摘要：利好/利空/结论。"""
+    user = (
+        "个股数据（JSON）：\n\n"
+        f"{json.dumps(context, ensure_ascii=False)}\n\n"
+        "请输出三段：\n1. 利好：\n2. 利空：\n3. 结论（三选一：适合打板 / 观望 / 回避 + 一句话理由）。"
+    )
+    return await llm.chat(build_system_prompt(), user)

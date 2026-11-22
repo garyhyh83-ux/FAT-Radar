@@ -25,6 +25,7 @@ export default function ConceptRank() {
   const [concepts, setConcepts] = useState<ConceptRankItem[]>([])
   const [selected, setSelected] = useState<ConceptRankItem | null>(null)
   const [stocks, setStocks] = useState<ConceptRankItem[]>([])
+  const [sectorLogic, setSectorLogic] = useState<string | null>(null)
   const [sortBy, setSortBy] = useState<'pct' | 'tsi'>('tsi')
   const setLensTarget = useRadarStore((s) => s.setLensTarget)
   const selectedSector = useRadarStore((s) => s.selectedSector)
@@ -78,6 +79,16 @@ export default function ConceptRank() {
     return () => { cancelled = true; clearInterval(timer) }
   }, [selected])
 
+  // 题材逻辑解读（选中概念时拉取）
+  useEffect(() => {
+    if (!selected) { setSectorLogic(null); return }
+    let cancelled = false
+    axios.get<{ content?: string }>(`/api/radar/sector-logic?thscode=${selected.thscode}`)
+      .then(({ data }) => { if (!cancelled) setSectorLogic(data?.content ?? null) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [selected])
+
   return (
     <div className="grid grid-cols-2 gap-2 h-full">
       {/* 左：概念涨幅排行 */}
@@ -127,6 +138,12 @@ export default function ConceptRank() {
           </div>
           <div className="text-[10px] text-gray mt-0.5">关联个股按涨跌幅降序 · 共 {stocks.length} 只 · 点击看透视镜</div>
         </div>
+        {sectorLogic && (
+          <div className="px-3 py-2 border-b border-panel text-xs shrink-0">
+            <div className="text-amber font-bold mb-0.5">题材逻辑</div>
+            <div className="text-gray leading-relaxed">{sectorLogic}</div>
+          </div>
+        )}
         <div className="flex items-center gap-2 px-3 py-1 border-b border-panel text-[10px] text-gray shrink-0">
           <span className="w-6 text-center">#</span>
           <span className="w-14">代码</span>

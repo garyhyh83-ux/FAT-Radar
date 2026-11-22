@@ -54,6 +54,54 @@ async def intraday_summary_regenerate(request: Request):
     return request.app.state.cache.get_json("intraday_summary") or {}
 
 
+@router.get("/api/radar/sector-logic")
+async def sector_logic(request: Request, thscode: str):
+    """主线题材逻辑解读：为什么这个题材强。"""
+    cache = request.app.state.cache
+    client = request.app.state.ths
+    llm = getattr(request.app.state, "llm", None)
+    if llm is None:
+        return {}
+    key = f"sector_logic:{thscode}"
+    cached = cache.get_json(key)
+    if cached is not None:
+        return cached
+
+    from app.services.daily_review import generate_sector_logic
+
+    main_sectors = cache.get_json("main_sectors") or []
+    sector = next((s for s in main_sectors if s.get("index_code") == thscode), None)
+
+    stocks = await fetch_concept_stocks(client, thscode, cache)
+    limit_up_pool = cache.get_snapshot("limit_up_pool") or {}
+    limit_up_stocks = []
+    for s in stocks:
+        if (s.get("board_cnt") or 0) >= 1:
+            pool_item = limit_up_pool.get(s.get("thscode")) or {}
+            limit_up_stocks.append({
+                "name": s.get("name"),
+                "board": s.get("board_cnt"),
+                "reason": pool_item.get("limit_up_reason"),
+                "seal_money": pool_item.get("seal_money"),
+            })
+
+    context = {
+        "name": (sector or {}).get("name"),
+        "tsi": (sector or {}).get("tsi"),
+        "limit_up_count": (sector or {}).get("limit_up_count"),
+        "seal_money": (sector or {}).get("seal_money"),
+        "max_board": (sector or {}).get("max_board"),
+        "limit_up_stocks": limit_up_stocks,
+    }
+    try:
+        content = await generate_sector_logic(context, llm)
+    except Exception:
+        return {}
+    result = {"content": content}
+    cache.set_json(key, result, ttl=600)
+    return result
+
+
 @router.get("/api/radar/snapshot")
 async def snapshot(cache: RedisCache = Depends(get_cache)):
     return {
