@@ -1,24 +1,29 @@
 # FAT-Radar 同花顺短线模式看盘系统
 
-基于同花顺（Fuyao）公开 REST API 的 A 股短线看盘终端：首板 / 一进二 / 炸板回封监控 + 题材主线 Treemap + 集合竞价抢筹 + 情绪/晋级率回测 + 龙虎榜 + 盘中声音/桌面预警。
+基于同花顺（Fuyao）公开 REST API 的 A 股短线看盘终端：首板 / 一进二 / 炸板回封监控 + 题材主线 + 集合竞价抢筹 + 情绪/晋级率回测 + 龙虎榜 + 模拟盘 + 持仓股 + **大模型 AI 助手**（盘前推演 / 盘中参谋 / 盘后复盘 / 盘中综述 / 题材逻辑 / 个股决策 / 模拟盘归因）。
 
-- 后端：FastAPI + APScheduler 分级轮询 + Redis 实时快照 + DuckDB 盘后归档
+- 后端：FastAPI + APScheduler 分级轮询 + Redis 实时快照 + DuckDB 盘后归档 + DeepSeek 大模型接入
 - 前端：React 18 + TypeScript + Vite + TailwindCSS（暗黑极客风三栏工作台）
 
 ## 目录结构
 
 ```
 ├── docker-compose.yml      # 编排 backend / frontend / redis
-├── .env.example            # 环境变量模板（THS_API_KEY 等）
+├── .env.example            # 环境变量模板（THS_API_KEY / LLM_API_KEY 等）
 ├── backend/                # FastAPI 后端
 │   ├── Dockerfile
 │   ├── requirements.txt
+│   ├── llm_role.md         # 大模型角色定位（三阶段工作模式，可自定义）
 │   └── app/
 ├── frontend/               # React 前端
 │   ├── Dockerfile
 │   ├── nginx.conf          # 反代 /api 与 /ws 到 backend
 │   ├── vite.config.ts
 │   └── src/
+├── docs/
+│   ├── 大模型接入设计方案.md  # 大模型接入设计（已全阶段落地）
+│   ├── 部署文档.md            # 部署文档
+│   └── 盘前检查清单.md
 └── prd.md                  # 产品与技术方案
 ```
 
@@ -32,7 +37,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-后端默认监听 `http://localhost:8000`，健康检查 `GET /api/health`。本地运行时需要本机有 Redis（默认 `redis://localhost:6379/0`），也可通过 `.env` 覆盖（复制 `.env.example` 为 `.env` 并填入 `THS_API_KEY`）。
+后端默认监听 `http://localhost:8000`，健康检查 `GET /api/health`。本地运行时需要本机有 Redis（默认 `redis://localhost:6379/0`），也可通过 `.env` 覆盖（复制 `.env.example` 为 `.env` 并填入 `THS_API_KEY`）。启用 AI 助手功能需额外配置 `LLM_API_KEY`（DeepSeek）。
 
 ### 前端
 
@@ -86,5 +91,7 @@ curl -s -H "X-api-key: $KEY" "$BASE/api/a-share/auction/snapshot?thscodes=600519
 
 ## 设计文档
 
-- 设计规格（含 as-built 补充）：[docs/superpowers/specs/2026-11-16-ths-short-term-radar-mvp-design.md](docs/superpowers/specs/2026-11-16-ths-short-term-radar-mvp-design.md)
-- 实施计划：[docs/superpowers/plans/2026-11-16-ths-short-term-radar-mvp.md](docs/superpowers/plans/2026-11-16-ths-short-term-radar-mvp.md)
+- 产品功能说明书（as-built）：[prd.md](prd.md)
+- 大模型接入设计方案：[docs/大模型接入设计方案.md](docs/大模型接入设计方案.md)
+- 部署文档：[docs/部署文档.md](docs/部署文档.md)
+- 盘前检查清单：[docs/盘前检查清单.md](docs/盘前检查清单.md)
