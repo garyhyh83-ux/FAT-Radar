@@ -11,7 +11,12 @@ class RedisCache:
 
     def get_json(self, key: str):
         raw = self._r.get(key)
-        return json.loads(raw) if raw else None
+        if not raw:
+            return None
+        try:
+            return json.loads(raw)
+        except Exception:
+            return None
 
     def set_snapshot(self, pool: str, items: dict) -> None:
         self.set_json(f"snapshot:{pool}", items)
