@@ -21,7 +21,8 @@ export default function NewsTabs() {
 
   return (
     <div className="bg-panel rounded p-3">
-      <div className="flex items-center justify-between mb-2">
+      <div className="flex items-center gap-2 mb-2">
+        <span className="w-[3px] h-[14px] bg-amber rounded-sm shrink-0" />
         <div className="flex rounded border border-[#2A2F3A] overflow-hidden text-xs">
           <button onClick={() => setTab('news')}
             className={`px-3 py-1 transition-colors ${tab === 'news' ? 'bg-panel text-red font-bold' : 'text-gray hover:text-white'}`}>财经快讯</button>
