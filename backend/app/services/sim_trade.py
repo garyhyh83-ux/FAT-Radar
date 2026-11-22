@@ -188,3 +188,101 @@ def _sell_price(method: str, bar) -> float | None:
             return bar["open"]
         return None
     return bar["open"]
+
+
+def init_paper_state(start_capital: float = START_CAPITAL) -> dict:
+    """实时模拟盘初始状态。"""
+    return {
+        "start_capital": start_capital,
+        "capital": start_capital,
+        "holding": None,
+        "trades": [],
+        "curve": [],
+        "last_date": None,
+    }
+
+
+def advance_paper_trade(state: dict, date: str, pool: list[dict], break_codes: set,
+                        concepts: dict[str, set[str]], open_price_map: dict[str, float],
+                        close_price_map: dict[str, float]) -> dict:
+    """实时模拟盘单日推进：卖出（集合竞价开盘价）→ 买入（主线首板涨停价）→ 记净值。"""
+    holding = state["holding"]
+
+    # 1. 卖出（有持仓且非买入日）
+    if holding and holding["buy_date"] != date:
+        code = holding["code"]
+        if not _is_sealed(pool, code):
+            open_price = open_price_map.get(code)
+            if open_price:
+                shares = holding["shares"]
+                amount = open_price * shares
+                pnl = amount - holding["price"] * shares
+                state["trades"].append({
+                    "name": holding["name"],
+                    "code": code,
+                    "concept": holding["concept"],
+                    "buy_date": holding["buy_date"],
+                    "buy_price": round(holding["price"], 2),
+                    "sell_date": date,
+                    "sell_price": round(open_price, 2),
+                    "sell_method": "集合竞价开盘价",
+                    "shares": shares,
+                    "pnl": round(pnl, 2),
+                    "pnl_pct": round(pnl / (holding["price"] * shares), 4) if holding["price"] * shares else 0.0,
+                })
+                state["capital"] = amount
+                holding = None
+                state["holding"] = None
+
+    # 2. 买入（空仓）
+    if not holding:
+        ml = _mainline_concept(pool, break_codes, concepts)
+        if ml:
+            buy = _find_first_board_live(pool, concepts, ml, close_price_map)
+            if buy:
+                shares = int(state["capital"] / buy["price"] / 100) * 100
+                if shares > 0:
+                    state["holding"] = {
+                        "code": buy["code"],
+                        "name": buy["name"],
+                        "concept": buy["concept"],
+                        "buy_date": date,
+                        "price": buy["price"],
+                        "shares": shares,
+                    }
+                    state["capital"] -= shares * buy["price"]
+
+    # 3. 当日净值
+    value = state["capital"]
+    h = state["holding"]
+    if h:
+        price = close_price_map.get(h["code"], h["price"])
+        value += h["shares"] * price
+    state["curve"].append({"date": date, "value": round(value, 2)})
+    state["last_date"] = date
+    return state
+
+
+def _find_first_board_live(pool: list[dict], concepts: dict[str, set[str]], mainline_code: str,
+                           close_price_map: dict[str, float]) -> dict | None:
+    """实时：主线概念里第一个上板的首板（continue_day_cnt==1，涨停时间最早）。"""
+    candidates = []
+    for it in pool:
+        if (it["continue_day_cnt"] or 0) != 1:
+            continue
+        if mainline_code not in (concepts.get(it["thscode"]) or set()):
+            continue
+        price = close_price_map.get(it["thscode"])
+        if not price:
+            continue
+        candidates.append({
+            "code": it["thscode"],
+            "name": it["name"],
+            "concept": mainline_code,
+            "price": price,
+            "time": it.get("limit_up_time") or "99:99",
+        })
+    if not candidates:
+        return None
+    candidates.sort(key=lambda x: x["time"])
+    return candidates[0]

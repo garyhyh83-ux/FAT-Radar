@@ -238,6 +238,19 @@ export interface SimTradeResponse {
   methods: Record<string, SimTradeMethod>;
 }
 
+export interface PaperTradeHolding {
+  code: string; name: string; concept: string;
+  buy_date: string; price: number; shares: number;
+}
+export interface PaperTradeState {
+  start_capital: number;
+  capital: number;
+  holding: PaperTradeHolding | null;
+  trades: SimTradeRecord[];
+  curve: { date: string; value: number }[];
+  last_date: string | null;
+}
+
 export interface KlineResponse {
   thscode: string;
   snapshot: { last_price?: number; price_change_ratio_pct?: number; turnover?: number; volume?: number } | null;

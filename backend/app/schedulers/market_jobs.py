@@ -388,6 +388,43 @@ class MarketJobs:
         concepts = await fetch_concept_rank(self._client, self._cache)
         self._cache.set_json("concept_rank", concepts, ttl=600)
 
+    async def paper_trade_tick(self) -> None:
+        """实时模拟盘：每个交易日推进一次（卖出→买入→记净值）。"""
+        from app.services.sim_trade import init_paper_state, advance_paper_trade
+        today = now_cn().strftime("%Y-%m-%d")
+        state = self._cache.get_json("paper_trade") or init_paper_state()
+        if state.get("last_date") == today:
+            return
+
+        pool = self._cache.get_snapshot("limit_up_pool") or {}
+        break_codes = set((self._cache.get_snapshot("break_pool") or {}).keys())
+        pool_list = list(pool.values())
+        if not pool_list:
+            return
+
+        # 概念映射
+        codes = [it["thscode"] for it in pool_list if it.get("thscode")]
+        concept_rows = await self._fetch_concept_rows(codes)
+        concepts: dict[str, set[str]] = {}
+        for code, concept in concept_rows:
+            concepts.setdefault(code, set()).add(concept)
+
+        # 买入价 = 涨停价（池内 last_price）
+        close_price_map = {it["thscode"]: it.get("last_price") or 0 for it in pool_list if it.get("thscode")}
+
+        # 卖出价 = 集合竞价开盘价（仅持仓股，从快照拉 open_price）
+        open_price_map: dict[str, float] = {}
+        holding_code = (state.get("holding") or {}).get("code")
+        if holding_code:
+            snap = await self._fetch("/api/a-share/prices/snapshot", params={"thscodes": holding_code})
+            if isinstance(snap, dict):
+                for q in (snap.get("item") or []):
+                    if q.get("thscode") and q.get("open_price"):
+                        open_price_map[q["thscode"]] = q["open_price"]
+
+        state = advance_paper_trade(state, today, pool_list, break_codes, concepts, open_price_map, close_price_map)
+        self._cache.set_json("paper_trade", state)
+
     async def poll_abnormal_history(self) -> None:
         """异动监控历史（近一月异动，拉全 state=history 后按 30 天过滤）。"""
         all_items = []
@@ -1083,6 +1120,7 @@ class MarketJobs:
     async def tick_mid(self) -> None:
         if detect_phase(now_cn()) in ("intraday", "afterhours"):
             await self.poll_mid_freq()
+            await self.paper_trade_tick()
 
 
 def _yesterday_midnight_ms() -> int:

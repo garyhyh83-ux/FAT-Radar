@@ -3,7 +3,7 @@ from fastapi import APIRouter, HTTPException, Request
 from app.storage.redis_cache import RedisCache
 from app.services.backtest import compute_backtest
 from app.services.backtest_v2 import compute_backtest_v2, compute_backtest_v2_local
-from app.services.sim_trade import simulate_trade
+from app.services.sim_trade import simulate_trade, init_paper_state
 
 router = APIRouter()
 
@@ -55,3 +55,17 @@ async def sim_trade(request: Request, days: int = 20):
     if archive is None:
         raise HTTPException(status_code=503, detail="归档未启用")
     return simulate_trade(archive, days)
+
+
+@router.get("/api/radar/paper-trade")
+async def paper_trade(request: Request):
+    cache = request.app.state.cache
+    return cache.get_json("paper_trade") or init_paper_state()
+
+
+@router.post("/api/radar/paper-trade/reset")
+async def paper_trade_reset(request: Request):
+    cache = request.app.state.cache
+    state = init_paper_state()
+    cache.set_json("paper_trade", state)
+    return state

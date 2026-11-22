@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as echarts from 'echarts'
 import axios from 'axios'
-import type { SimTradeResponse } from '../../types/market'
+import type { SimTradeResponse, PaperTradeState } from '../../types/market'
 import { formatAmount } from '../../utils/formatters'
 
 const RED = '#FF3B5C'
@@ -34,7 +34,25 @@ export default function SimTrade() {
       .catch(() => {})
   }
 
-  useEffect(() => { loadData() }, [])
+  const [paper, setPaper] = useState<PaperTradeState | null>(null)
+
+  const loadPaper = () => {
+    axios.get<PaperTradeState>('/api/radar/paper-trade')
+      .then(({ data }) => setPaper(data))
+      .catch(() => {})
+  }
+
+  useEffect(() => {
+    loadData()
+    loadPaper()
+    const timer = setInterval(loadPaper, 30000)  // 实时状态 30s 轮询
+    return () => clearInterval(timer)
+  }, [])
+
+  const resetPaper = async () => {
+    await axios.post('/api/radar/paper-trade/reset')
+    loadPaper()
+  }
 
   const backfill = async () => {
     setBackfilling(true)
@@ -115,6 +133,30 @@ export default function SimTrade() {
 
   return (
     <div className="space-y-3">
+      {/* 实时模拟盘 */}
+      {paper && (
+        <div className="border border-amber/40 bg-amber/5 rounded-lg p-3">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-2">
+              <span className="w-[3px] h-[14px] bg-amber rounded-sm" />
+              <span className="text-sm font-bold text-amber">实时模拟盘</span>
+              <span className="text-[10px] text-gray">启动资金 3 万 · 集合竞价开盘价卖 · T+1</span>
+            </div>
+            <div className="flex items-center gap-3 text-xs">
+              <span className="text-gray">现金 <span className="tabular text-white font-bold">{formatAmount(paper.capital)}</span></span>
+              <button onClick={resetPaper} className="px-2 py-0.5 rounded border border-[#2A2F3A] text-gray text-[10px] hover:border-red hover:text-red">重置</button>
+            </div>
+          </div>
+          {paper.holding ? (
+            <div className="mt-2 text-xs text-[#E5E7EB]">
+              持仓 <b className="text-amber">{paper.holding.name}</b>（{paper.holding.code.split('.')[0]}）· 买入 {paper.holding.buy_date} · 成本 {paper.holding.price.toFixed(2)} · {paper.holding.shares} 股
+            </div>
+          ) : (
+            <div className="mt-2 text-xs text-gray">空仓 · 等待主线首板</div>
+          )}
+        </div>
+      )}
+
       {/* 标题 */}
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
