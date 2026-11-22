@@ -93,6 +93,7 @@ export default function TopStatusBar() {
       )}
       {stats.temperature != null && (
         <div className="flex items-center gap-2">
+          <span className="w-[3px] h-[14px] bg-amber rounded-sm shrink-0" />
           <div className="flex items-center gap-1.5">
             <span className="text-gray text-xs">热度</span>
             <div className="flex items-center">
