@@ -24,4 +24,5 @@ def test_snapshot_endpoint():
 
 def test_health():
     client = _client_with_redis()
-    assert client.get("/api/health").json() == {"ok": True}
+    body = client.get("/api/health").json()
+    assert body["ok"] is True

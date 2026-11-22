@@ -1,4 +1,5 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import axios from 'axios'
 import { fetchSnapshot } from './services/api'
 import { connectRadarSocket } from './services/socket'
 import { initAlerts, alertOnEvents } from './services/alert'
@@ -20,6 +21,19 @@ export default function App() {
   const applyEvents = useRadarStore((s) => s.applyEvents)
   const applyStats = useRadarStore((s) => s.applyStats)
   const setLastAlert = useRadarStore((s) => s.setLastAlert)
+  const [ready, setReady] = useState(true)
+
+  // 后端就绪检测：冷启动期间提示，避免刷新时看到 500
+  useEffect(() => {
+    const check = () => {
+      axios.get('/api/health')
+        .then(({ data }) => setReady(data.ready !== false))
+        .catch(() => setReady(false))
+    }
+    check()
+    const timer = setInterval(check, 5000)
+    return () => clearInterval(timer)
+  }, [])
 
   useEffect(() => {
     initAlerts()
@@ -52,6 +66,11 @@ export default function App() {
 
   return (
     <div className="h-screen bg-bg grid grid-cols-12 grid-rows-[auto_1fr] gap-2 p-2 overflow-hidden scanlines">
+      {!ready && (
+        <div className="fixed top-1 left-1/2 -translate-x-1/2 z-[70] px-4 py-1.5 rounded bg-amber text-black text-sm font-bold shadow-lg">
+          后端启动中，正在加载数据…
+        </div>
+      )}
       <div className="col-span-12"><TopStatusBar /></div>
       <div className="col-span-3 flex flex-col gap-2 min-h-0 overflow-y-auto">
         <div className="flex gap-2 items-stretch">

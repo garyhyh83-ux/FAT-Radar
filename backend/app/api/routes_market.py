@@ -17,8 +17,8 @@ def get_cache(request: Request) -> RedisCache:
 
 
 @router.get("/api/health")
-async def health():
-    return {"ok": True}
+async def health(request: Request):
+    return {"ok": True, "ready": getattr(request.app.state, "ready", False)}
 
 
 @router.get("/api/radar/snapshot")

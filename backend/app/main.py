@@ -1,4 +1,5 @@
 from __future__ import annotations
+import asyncio
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
@@ -58,11 +59,12 @@ def create_app(cache: RedisCache | None = None, archive: DuckDBArchive | None = 
                 jobs = MarketJobs(client=app.state.ths, cache=app.state.cache,
                                   ws=app.state.ws_manager, cfg=settings, archive=app.state.archive)
                 app.state.jobs = jobs
-                # 冷启动：盘后/盘前先拉一遍最近交易日数据，避免空数据
+                # 冷启动：先拉核心数据（快），市值字典后台异步补
+                app.state.ready = False
                 try:
                     await jobs.daily_dict_load()
                     await jobs.archive_auction_seal()
-                    await jobs.build_full_float_cap()
+                    asyncio.create_task(jobs.build_full_float_cap())  # 慢，后台跑，不阻塞启动
                     latest_ms = await _latest_trading_day_ms(app.state.ths)
                     display_date = _ms_to_date(latest_ms)
                     await jobs.poll_limit_up_pool(date_ms=latest_ms)
@@ -70,6 +72,7 @@ def create_app(cache: RedisCache | None = None, archive: DuckDBArchive | None = 
                     await jobs.poll_mid_freq(date=display_date)
                 except Exception as e:
                     print(f"[main] 冷启动填充失败: {e}", flush=True)
+                app.state.ready = True
                 scheduler = AsyncIOScheduler(timezone="Asia/Shanghai")
                 scheduler.add_job(jobs.tick_high, "interval", seconds=settings.high_freq_seconds)
                 scheduler.add_job(jobs.tick_mid, "interval", seconds=settings.mid_freq_seconds)
@@ -97,6 +100,7 @@ def create_app(cache: RedisCache | None = None, archive: DuckDBArchive | None = 
     app.state.ws_manager = ConnectionManager()
     app.state.ths = ThsClient(api_key=settings.ths_api_key, base_url=settings.ths_base_url)
     app.state.archive = archive
+    app.state.ready = False
     app.include_router(market_router)
     app.include_router(ws_router)
     app.include_router(stock_router)
