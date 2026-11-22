@@ -449,13 +449,13 @@ class MarketJobs:
             except Exception as e:
                 logger.warning("保存盘前简报到 DuckDB 失败: %s", e)
 
-    async def generate_intraday_summary(self) -> None:
+    async def generate_intraday_summary(self, force: bool = False) -> None:
         """盘中盘面综述（LLM），带防抖动，写 Redis。"""
         if self._llm is None:
             return
         from app.services.daily_review import build_intraday_context, generate_intraday_summary as _gen
 
-        if detect_phase(now_cn()) not in ("intraday", "auction"):
+        if not force and detect_phase(now_cn()) not in ("intraday", "auction"):
             return
 
         context = build_intraday_context(self._cache)

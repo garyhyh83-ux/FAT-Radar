@@ -44,6 +44,16 @@ async def intraday_summary(cache: RedisCache = Depends(get_cache)):
     return cache.get_json("intraday_summary") or {}
 
 
+@router.post("/api/radar/intraday-summary/regenerate")
+async def intraday_summary_regenerate(request: Request):
+    """手动重新生成盘中盘面综述（绕过时段检查，供测试）。"""
+    jobs = getattr(request.app.state, "jobs", None)
+    if jobs is None:
+        return {"error": "jobs 未初始化"}
+    await jobs.generate_intraday_summary(force=True)
+    return request.app.state.cache.get_json("intraday_summary") or {}
+
+
 @router.get("/api/radar/snapshot")
 async def snapshot(cache: RedisCache = Depends(get_cache)):
     return {
