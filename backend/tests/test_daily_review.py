@@ -36,6 +36,7 @@ def _cache():
 
 def test_build_review_context():
     ctx = build_review_context(_cache())
+    assert ctx["user_trades"] == []
     assert ctx["emotion"]["seal_rate"] == 0.62
     assert ctx["emotion"]["phase"] == "发酵期"
     assert ctx["main_sectors"][0]["name"] == "储能"
@@ -49,6 +50,12 @@ def test_build_review_context():
     assert ctx["dragon_tiger"]["org_net"] == 1e8
     assert ctx["paper_trade"]["return_pct"] == 3.0
     assert ctx["paper_trade"]["trade_count"] == 1
+
+
+def test_build_review_context_with_user_trades():
+    trades = [{"time": "10:48", "code": "002148", "name": "北纬科技", "operation": "buy", "quantity": 1500, "price": 10.08, "amount": 15120}]
+    ctx = build_review_context(_cache(), trades)
+    assert ctx["user_trades"] == trades
 
 
 async def test_generate_review():

@@ -28,7 +28,7 @@ def build_system_prompt(extra: str = "") -> str:
     return "\n\n".join(p for p in parts if p)
 
 
-def build_review_context(cache) -> dict:
+def build_review_context(cache, user_trades: list[dict] | None = None) -> dict:
     """从 Redis 缓存收集当天盘面数据，组装成精简 JSON（供 LLM 输入）。"""
     stats = cache.get_json("stats") or {}
     main_sectors = cache.get_json("main_sectors") or []
@@ -74,6 +74,7 @@ def build_review_context(cache) -> dict:
 
     return {
         "date": now_cn().strftime("%Y-%m-%d"),
+        "user_trades": user_trades or [],
         "emotion": {
             "seal_rate": stats.get("seal_rate"),
             "limit_up_count": stats.get("limit_up_stock_count"),

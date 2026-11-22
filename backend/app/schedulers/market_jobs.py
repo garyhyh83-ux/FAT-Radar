@@ -396,8 +396,9 @@ class MarketJobs:
         from app.services.daily_review import build_review_context, generate_review
 
         today = now_cn().strftime("%Y-%m-%d")
+        user_trades = self._archive.get_user_trades(today) if self._archive is not None else []
         try:
-            context = build_review_context(self._cache)
+            context = build_review_context(self._cache, user_trades)
             content = await generate_review(context, self._llm)
         except Exception as e:
             logger.warning("生成复盘报告失败: %s", e)
