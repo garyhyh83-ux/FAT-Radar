@@ -40,6 +40,27 @@ def build_review_context(cache) -> dict:
         final_value += (holding.get("shares") or 0) * (holding.get("price") or 0)
     return_pct = round((final_value - start_capital) / start_capital * 100, 2) if start_capital else None
 
+    # 连板梯队（2板及以上分布）
+    levels = {"2板": 0, "3板": 0, "4板": 0, "5板": 0, "6板": 0, "7板+": 0}
+    for it in (cache.get_json("ladder") or []):
+        cnt = it.get("continue_day_cnt") or 0
+        if cnt == 2:
+            levels["2板"] += 1
+        elif cnt == 3:
+            levels["3板"] += 1
+        elif cnt == 4:
+            levels["4板"] += 1
+        elif cnt == 5:
+            levels["5板"] += 1
+        elif cnt == 6:
+            levels["6板"] += 1
+        elif cnt >= 7:
+            levels["7板+"] += 1
+
+    # 涨停池总封单额（亿元）
+    limit_up_pool = list((cache.get_snapshot("limit_up_pool") or {}).values())
+    total_seal_money = sum(it.get("seal_money") or 0 for it in limit_up_pool)
+
     return {
         "date": now_cn().strftime("%Y-%m-%d"),
         "emotion": {
@@ -54,8 +75,17 @@ def build_review_context(cache) -> dict:
             "promotion_1to2": promo.get("1to2"),
             "promotion_2to3": promo.get("2to3"),
         },
+        "ladder": levels,
+        "total_seal_money": round(total_seal_money / 1e8, 2),
         "main_sectors": [
-            {"name": s.get("name"), "limit_up_count": s.get("limit_up_count"), "tsi": s.get("tsi"), "label": s.get("label")}
+            {
+                "name": s.get("name"),
+                "limit_up_count": s.get("limit_up_count"),
+                "tsi": s.get("tsi"),
+                "label": s.get("label"),
+                "seal_money": round((s.get("seal_money") or 0) / 1e8, 2),
+                "max_board": s.get("max_board"),
+            }
             for s in main_sectors[:3]
         ],
         "negative_sectors": [

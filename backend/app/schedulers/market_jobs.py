@@ -729,6 +729,8 @@ class MarketJobs:
                 "index_code": c,
                 "index_pct": None,
                 "label": label,
+                "seal_money": st.get("seal", 0),
+                "max_board": st.get("board", 1),
             })
 
         # 精确映射失败（概念计数为空）时降级回原来的词频聚合

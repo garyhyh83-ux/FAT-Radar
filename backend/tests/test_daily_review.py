@@ -12,8 +12,13 @@ def _cache():
         "sentiment": {"phase": "发酵期", "advice": "进攻窗口"},
         "promotion_rates": {"1to2": 0.25, "2to3": 0.13},
     })
-    c.set_json("main_sectors", [{"name": "储能", "limit_up_count": 6, "tsi": 72.0, "label": "主线"}])
+    c.set_json("main_sectors", [{"name": "储能", "limit_up_count": 6, "tsi": 72.0, "label": "主线", "seal_money": 6e8, "max_board": 4}])
     c.set_json("negative_sectors", [{"name": "白酒", "down_count": 4}])
+    c.set_json("ladder", [
+        {"continue_day_cnt": 2}, {"continue_day_cnt": 2}, {"continue_day_cnt": 3},
+        {"continue_day_cnt": 7}, {"continue_day_cnt": 1},
+    ])
+    c.set_snapshot("limit_up_pool", {"a": {"seal_money": 2e8}, "b": {"seal_money": 3e8}})
     c.set_json("abnormal_monitor", [{"monitor_type": 1}, {"monitor_type": 2}, {"monitor_type": 3}])
     c.set_json("anomaly_analysis", [{"tag_name": "快速拉升"}, {"tag_name": "大涨"}])
     c.set_json("dragon_tiger", {"stock_count": 55, "stock_items": [
@@ -28,6 +33,10 @@ def test_build_review_context():
     assert ctx["emotion"]["seal_rate"] == 0.62
     assert ctx["emotion"]["phase"] == "发酵期"
     assert ctx["main_sectors"][0]["name"] == "储能"
+    assert ctx["main_sectors"][0]["seal_money"] == 6.0
+    assert ctx["main_sectors"][0]["max_board"] == 4
+    assert ctx["ladder"] == {"2板": 2, "3板": 1, "4板": 0, "5板": 0, "6板": 0, "7板+": 1}
+    assert ctx["total_seal_money"] == 5.0
     assert ctx["abnormal"]["severe_count"] == 2
     assert ctx["abnormal"]["monitor_count"] == 1
     assert ctx["abnormal"]["anomaly_tags"] == ["快速拉升", "大涨"]
