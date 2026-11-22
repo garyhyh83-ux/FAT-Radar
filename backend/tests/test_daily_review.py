@@ -89,7 +89,7 @@ def test_build_system_prompt():
 
 def test_report_persistence():
     db = DuckDBArchive(":memory:")
-    db.save_report("2026-11-22", "afterhours", "复盘内容", 123)
+    db.save_report("2026-11-22", "afterhours", "复盘内容", 1795340241405)
     assert db.get_report("2026-11-22", "afterhours") == "复盘内容"
     assert db.get_report("2026-11-22", "premarket") is None
     assert db.list_report_dates() == ["2026-11-22"]

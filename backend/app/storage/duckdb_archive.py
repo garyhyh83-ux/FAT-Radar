@@ -62,11 +62,16 @@ class DuckDBArchive:
         self._conn.execute(
             """
             CREATE TABLE IF NOT EXISTS llm_reports (
-                date VARCHAR, report_type VARCHAR, content TEXT, created_at_ms INTEGER,
+                date VARCHAR, report_type VARCHAR, content TEXT, created_at_ms BIGINT,
                 PRIMARY KEY (date, report_type)
             )
             """
         )
+        # 迁移：旧表 created_at_ms 为 INTEGER(INT32)，会溢出毫秒时间戳，改为 BIGINT
+        try:
+            self._conn.execute("ALTER TABLE llm_reports ALTER created_at_ms TYPE BIGINT")
+        except Exception:
+            pass
 
     def append_limit_up(self, rows: list[dict]) -> None:
         self._conn.executemany(
@@ -145,9 +150,13 @@ class DuckDBArchive:
         """保存/覆盖一份 LLM 报告（幂等，首次调用确保表存在）。"""
         self._conn.execute(
             "CREATE TABLE IF NOT EXISTS llm_reports ("
-            "date VARCHAR, report_type VARCHAR, content TEXT, created_at_ms INTEGER, "
+            "date VARCHAR, report_type VARCHAR, content TEXT, created_at_ms BIGINT, "
             "PRIMARY KEY (date, report_type))"
         )
+        try:
+            self._conn.execute("ALTER TABLE llm_reports ALTER created_at_ms TYPE BIGINT")
+        except Exception:
+            pass
         self._conn.execute(
             "INSERT OR REPLACE INTO llm_reports (date, report_type, content, created_at_ms) VALUES (?, ?, ?, ?)",
             [date, report_type, content, created_at_ms],
