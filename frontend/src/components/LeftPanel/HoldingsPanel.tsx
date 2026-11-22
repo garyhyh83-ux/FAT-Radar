@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
 import type { PaperTradeState } from '../../types/market'
 import { useRadarStore } from '../../store/useRadarStore'
-import { parseThsTradeList, netPositions, toThscode, type HoldingPosition } from '../../utils/parseThsTrade'
+import {
+  parseThsTradeList, netPositions, toThscode,
+  type HoldingPosition, type ThsTradeRecord,
+} from '../../utils/parseThsTrade'
 
 const RED = '#FF3B5C'
 const GREEN = '#00D084'
@@ -12,15 +15,24 @@ interface Quote {
   price_change_ratio_pct?: number | null
 }
 
+function todayStr(): string {
+  const d = new Date()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${m}-${day}`
+}
+
 export default function HoldingsPanel() {
   const [paper, setPaper] = useState<PaperTradeState | null>(null)
-  const [holdings, setHoldings] = useState<HoldingPosition[]>([])
+  const [records, setRecords] = useState<ThsTradeRecord[]>([])
   const [quotes, setQuotes] = useState<Record<string, Quote>>({})
   const [showModal, setShowModal] = useState(false)
   const [text, setText] = useState('')
-  const [preview, setPreview] = useState<HoldingPosition[] | null>(null)
+  const [preview, setPreview] = useState<ThsTradeRecord[] | null>(null)
   const setLensTarget = useRadarStore((s) => s.setLensTarget)
   const setLensHolding = useRadarStore((s) => s.setLensHolding)
+
+  const holdings = useMemo(() => netPositions(records), [records])
 
   useEffect(() => {
     const load = () => axios.get<PaperTradeState>('/api/radar/paper-trade')
@@ -31,10 +43,10 @@ export default function HoldingsPanel() {
     return () => clearInterval(t)
   }, [])
 
-  const loadHoldings = () => axios.get<HoldingPosition[]>('/api/radar/user-holdings')
-    .then(({ data }) => setHoldings(data || []))
+  const loadRecords = () => axios.get<ThsTradeRecord[]>(`/api/radar/user-trades?date=${todayStr()}`)
+    .then(({ data }) => setRecords(data || []))
     .catch(() => {})
-  useEffect(() => { loadHoldings() }, [])
+  useEffect(() => { loadRecords() }, [])
 
   useEffect(() => {
     if (holdings.length === 0) return
@@ -47,12 +59,12 @@ export default function HoldingsPanel() {
     return () => clearInterval(t)
   }, [holdings])
 
-  const parse = () => setPreview(netPositions(parseThsTradeList(text)))
+  const parse = () => setPreview(parseThsTradeList(text))
 
   const save = async () => {
-    if (!preview) return
-    await axios.post('/api/radar/user-holdings', { positions: preview })
-    setHoldings(preview)
+    if (!preview || preview.length === 0) return
+    await axios.post('/api/radar/user-trades', { date: todayStr(), records: preview })
+    setRecords(preview)
     setShowModal(false)
     setText('')
     setPreview(null)
@@ -65,6 +77,7 @@ export default function HoldingsPanel() {
   }
 
   const h = paper?.holding
+  const previewPositions = preview ? netPositions(preview) : []
 
   return (
     <div className="bg-panel rounded p-3">
@@ -116,11 +129,13 @@ export default function HoldingsPanel() {
               placeholder={'成交时间\t证券代码\t证券名称\t操作\t成交数量\t成交均价\t成交金额…'} />
             <div className="flex items-center gap-2 mt-2">
               <button onClick={parse} className="px-3 py-1.5 rounded bg-amber text-black text-xs font-bold hover:opacity-90">解析</button>
-              {preview && <span className="text-xs text-gray">解析到 {preview.length} 只持仓</span>}
+              {preview && (
+                <span className="text-xs text-gray">{preview.length} 条成交 · {previewPositions.length} 只持仓</span>
+              )}
             </div>
             {preview && (
               <div className="mt-2 flex-1 overflow-auto space-y-1 text-xs">
-                {preview.map((p) => (
+                {previewPositions.map((p) => (
                   <div key={p.code} className="flex justify-between border-t border-panel pt-1">
                     <span><span className="text-[#E5E7EB]">{p.name}</span> <span className="text-gray">{p.code}</span></span>
                     <span className="tabular text-gray">{p.quantity} 股 · 成本 {p.avgCost.toFixed(2)}</span>

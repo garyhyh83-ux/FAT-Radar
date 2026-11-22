@@ -6,6 +6,9 @@ export interface ThsTradeRecord {
   quantity: number
   price: number
   amount: number
+  contractNo: string
+  orderTime: string
+  tradeNo: string
 }
 
 export interface HoldingPosition {
@@ -47,7 +50,10 @@ export function parseThsTradeList(text: string): ThsTradeRecord[] {
     if (opText.includes('买入')) operation = 'buy'
     else if (opText.includes('卖出')) operation = 'sell'
     if (!operation) continue
-    records.push({ time: cols[0], code, name, operation, quantity, price, amount })
+    records.push({
+      time: cols[0], code, name, operation, quantity, price, amount,
+      contractNo: cols[7] || '', orderTime: cols[8] || '', tradeNo: cols[9] || '',
+    })
   }
   return records
 }

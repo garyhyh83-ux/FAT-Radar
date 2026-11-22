@@ -72,20 +72,23 @@ async def paper_trade_reset(request: Request):
     return state
 
 
-@router.get("/api/radar/user-holdings")
-async def user_holdings_get(request: Request):
-    """用户自选/持仓（从同花顺交割单解析而来）。"""
-    return request.app.state.cache.get_json("user_holdings") or []
+@router.get("/api/radar/user-trades")
+async def user_trades_get(request: Request, date: str):
+    """某天的用户完整成交流水。"""
+    archive = getattr(request.app.state, "archive", None)
+    return archive.get_user_trades(date) if archive else []
 
 
-@router.post("/api/radar/user-holdings")
-async def user_holdings_set(request: Request):
-    """保存用户自选/持仓列表。"""
-    cache = request.app.state.cache
+@router.post("/api/radar/user-trades")
+async def user_trades_set(request: Request):
+    """保存某天的用户完整成交流水（用于复盘）。"""
+    archive = getattr(request.app.state, "archive", None)
     body = await request.json()
-    positions = body.get("positions", []) if isinstance(body, dict) else body
-    cache.set_json("user_holdings", positions)
-    return positions
+    date = body.get("date") if isinstance(body, dict) else None
+    records = body.get("records", []) if isinstance(body, dict) else body
+    if archive is not None and date:
+        archive.save_user_trades(date, records)
+    return {"date": date, "count": len(records)}
 
 
 @router.get("/api/radar/holdings-quotes")

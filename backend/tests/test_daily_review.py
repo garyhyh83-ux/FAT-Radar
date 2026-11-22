@@ -93,3 +93,18 @@ def test_report_persistence():
     assert db.get_report("2026-11-22", "afterhours") == "复盘内容"
     assert db.get_report("2026-11-22", "premarket") is None
     assert db.list_report_dates() == ["2026-11-22"]
+
+
+def test_user_trades_persistence():
+    db = DuckDBArchive(":memory:")
+    db.save_user_trades("2026-11-22", [
+        {"time": "10:48:22", "code": "002148", "name": "北纬科技", "operation": "buy",
+         "quantity": 1500, "price": 10.08, "amount": 15120.0,
+         "contractNo": "c1", "orderTime": "10:48:22", "tradeNo": "t1"},
+    ])
+    rows = db.get_user_trades("2026-11-22")
+    assert len(rows) == 1
+    assert rows[0]["name"] == "北纬科技"
+    assert rows[0]["quantity"] == 1500
+    assert rows[0]["contractNo"] == "c1"
+    assert db.get_user_trades("2026-11-23") == []

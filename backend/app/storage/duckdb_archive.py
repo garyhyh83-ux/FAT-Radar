@@ -72,6 +72,15 @@ class DuckDBArchive:
             self._conn.execute("ALTER TABLE llm_reports ALTER created_at_ms TYPE BIGINT")
         except Exception:
             pass
+        self._conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS user_trades (
+                date VARCHAR, time VARCHAR, code VARCHAR, name VARCHAR,
+                operation VARCHAR, quantity INTEGER, price DOUBLE, amount DOUBLE,
+                contract_no VARCHAR, order_time VARCHAR, trade_no VARCHAR
+            )
+            """
+        )
 
     def append_limit_up(self, rows: list[dict]) -> None:
         self._conn.executemany(
@@ -168,6 +177,26 @@ class DuckDBArchive:
             [date, report_type],
         ).fetchone()
         return row[0] if row else None
+
+    def save_user_trades(self, date: str, records: list[dict]) -> None:
+        """按交易日幂等保存用户完整成交流水。"""
+        self._conn.execute("DELETE FROM user_trades WHERE date = ?", [date])
+        if records:
+            self._conn.executemany(
+                "INSERT INTO user_trades VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                [(date, r["time"], r["code"], r["name"], r["operation"],
+                  r["quantity"], r["price"], r["amount"],
+                  r.get("contractNo"), r.get("orderTime"), r.get("tradeNo")) for r in records],
+            )
+
+    def get_user_trades(self, date: str) -> list[dict]:
+        rows = self._conn.execute(
+            "SELECT time, code, name, operation, quantity, price, amount, contract_no, order_time, trade_no "
+            "FROM user_trades WHERE date = ? ORDER BY time", [date],
+        ).fetchall()
+        return [{"time": r[0], "code": r[1], "name": r[2], "operation": r[3],
+                 "quantity": r[4], "price": r[5], "amount": r[6],
+                 "contractNo": r[7], "orderTime": r[8], "tradeNo": r[9]} for r in rows]
 
     def list_report_dates(self) -> list[str]:
         rows = self._conn.execute("SELECT DISTINCT date FROM llm_reports ORDER BY date DESC").fetchall()
