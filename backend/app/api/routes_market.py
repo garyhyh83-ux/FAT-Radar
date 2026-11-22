@@ -44,6 +44,13 @@ async def intraday_summary(cache: RedisCache = Depends(get_cache)):
     return cache.get_json("intraday_summary") or {}
 
 
+@router.get("/api/radar/intraday-summaries")
+async def intraday_summaries(cache: RedisCache = Depends(get_cache), date: str | None = None):
+    """盘中盘面综述历史列表（按日，最新在前）。"""
+    d = date or now_cn().strftime("%Y-%m-%d")
+    return cache.get_json(f"intraday_summaries:{d}") or []
+
+
 @router.post("/api/radar/intraday-summary/regenerate")
 async def intraday_summary_regenerate(request: Request):
     """手动重新生成盘中盘面综述（绕过时段检查，供测试）。"""

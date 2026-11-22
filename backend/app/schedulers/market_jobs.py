@@ -471,12 +471,18 @@ class MarketJobs:
             logger.warning("生成盘面综述失败: %s", ex)
             return
 
+        today = now_cn().strftime("%Y-%m-%d")
         self._cache.set_json(
             "intraday_summary",
             {"content": content, "generated_at": now_cn().isoformat()},
             ttl=600,
         )
         self._cache.set_json("intraday_summary_sig", sig, ttl=600)
+        # 追加历史（按日，最多保留 100 条，供盘中综述列表回看）
+        key = f"intraday_summaries:{today}"
+        summaries = self._cache.get_json(key) or []
+        summaries.insert(0, {"time": now_cn().strftime("%H:%M"), "content": content})
+        self._cache.set_json(key, summaries[:100], ttl=7 * 86400)
 
     async def paper_trade_tick(self) -> None:
         """实时模拟盘：每个交易日推进一次（卖出→买入→记净值）。"""

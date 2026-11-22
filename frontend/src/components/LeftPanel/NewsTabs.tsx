@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import axios from 'axios'
 import { useRadarStore } from '../../store/useRadarStore'
 
 function fmtMs(ms: number | null | undefined): string {
@@ -14,10 +15,28 @@ function fmtTopicTime(s: string | null): string {
   return m ? `${m[1]} ${m[2]}` : s
 }
 
+interface Summary {
+  time: string
+  content: string
+}
+
 export default function NewsTabs() {
-  const [tab, setTab] = useState<'news' | 'hot'>('news')
+  const [tab, setTab] = useState<'news' | 'hot' | 'summary'>('news')
   const flash = useRadarStore((s) => s.snapshot?.news_flash) ?? []
   const topics = useRadarStore((s) => s.snapshot?.hot_topics) ?? []
+  const [summaries, setSummaries] = useState<Summary[]>([])
+
+  useEffect(() => {
+    const load = () => axios.get<Summary[]>('/api/radar/intraday-summaries')
+      .then(({ data }) => setSummaries(data || []))
+      .catch(() => {})
+    load()
+    const t = setInterval(load, 60000)
+    return () => clearInterval(t)
+  }, [])
+
+  const tabBtn = (active: boolean) =>
+    `px-3 py-1 transition-colors ${active ? 'bg-panel font-bold' : 'text-gray hover:text-white'}`
 
   return (
     <div className="bg-panel rounded p-3">
@@ -25,9 +44,11 @@ export default function NewsTabs() {
         <span className="w-[3px] h-[14px] bg-amber rounded-sm shrink-0" />
         <div className="flex rounded border border-[#2A2F3A] overflow-hidden text-xs">
           <button onClick={() => setTab('news')}
-            className={`px-3 py-1 transition-colors ${tab === 'news' ? 'bg-panel text-red font-bold' : 'text-gray hover:text-white'}`}>财经快讯</button>
+            className={`${tabBtn(tab === 'news')} ${tab === 'news' ? 'text-red' : ''}`}>财经快讯</button>
           <button onClick={() => setTab('hot')}
-            className={`px-3 py-1 transition-colors ${tab === 'hot' ? 'bg-panel text-amber font-bold' : 'text-gray hover:text-white'}`}>一眼热点</button>
+            className={`${tabBtn(tab === 'hot')} ${tab === 'hot' ? 'text-amber' : ''}`}>一眼热点</button>
+          <button onClick={() => setTab('summary')}
+            className={`${tabBtn(tab === 'summary')} ${tab === 'summary' ? 'text-amber' : ''}`}>盘面综述</button>
         </div>
       </div>
 
@@ -42,6 +63,17 @@ export default function NewsTabs() {
                 <div className="text-xs leading-snug">{f.title}</div>
                 <div className="text-[10px] text-gray tabular mt-0.5">{fmtMs(f.create_time_ms)}</div>
               </a>
+            ))
+          )
+        ) : tab === 'summary' ? (
+          summaries.length === 0 ? (
+            <div className="text-gray text-xs">暂无盘中综述（盘中每 5 分钟生成，数据变化时记录）</div>
+          ) : (
+            summaries.map((s, i) => (
+              <div key={i} className="border-t border-panel py-2">
+                <div className="text-[10px] text-amber tabular mb-0.5">📡 {s.time}</div>
+                <div className="text-xs leading-snug text-gray">{s.content}</div>
+              </div>
             ))
           )
         ) : (
