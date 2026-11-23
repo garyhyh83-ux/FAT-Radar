@@ -4,10 +4,13 @@ import { useRadarStore } from '../../store/useRadarStore'
 import { fetchStockLens } from '../../services/api'
 import { formatAmount } from '../../utils/formatters'
 import KLineChart from './KLineChart'
+import MarkdownContent from '../CenterPool/MarkdownContent'
 
 export default function StockLens() {
   const [lens, setLens] = useState<any>(null)
-  const [decision, setDecision] = useState<string | null>(null)
+  const [aiResult, setAiResult] = useState<string | null>(null)
+  const [aiLoading, setAiLoading] = useState(false)
+  const [aiVisible, setAiVisible] = useState(false)
   const [visible, setVisible] = useState(false)
   const lensTarget = useRadarStore((s) => s.lensTarget)
   const lensTargetName = useRadarStore((s) => s.lensTargetName)
@@ -34,24 +37,32 @@ export default function StockLens() {
     }
   }, [lensTarget])
 
-  useEffect(() => {
-    if (!lensTarget) { setDecision(null); return }
-    let cancelled = false
-    axios.get<{ content?: string }>(`/api/radar/stock-decision?thscode=${lensTarget}`)
-      .then(({ data }) => { if (!cancelled) setDecision(data?.content ?? null) })
-      .catch(() => {})
-    return () => { cancelled = true }
-  }, [lensTarget])
+  const fetchAI = async () => {
+    if (!lensTarget) return
+    setAiLoading(true)
+    setAiVisible(true)
+    setAiResult(null)
+    try {
+      const { data } = await axios.get<{ content?: string }>(`/api/radar/stock-decision?thscode=${lensTarget}`)
+      setAiResult(data?.content ?? '(无内容)')
+    } catch {
+      setAiResult('(请求失败)')
+    } finally {
+      setAiLoading(false)
+    }
+  }
 
   function close() {
     setVisible(false)
     setLensTarget(null)
     setLensHolding(null)
+    setAiVisible(false)
+    setAiResult(null)
   }
 
   useEffect(() => {
     if (!visible) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setVisible(false); setLensTarget(null); setLensHolding(null) } }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setVisible(false); setLensTarget(null); setLensHolding(null); setAiVisible(false) } }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [visible, setLensTarget, setLensHolding])
@@ -98,16 +109,16 @@ export default function StockLens() {
 
           {/* 右：透视镜 */}
           <div className="min-w-0 overflow-auto pr-1 border-l border-[#3E6DB5] pl-4">
-            <div className="flex items-center gap-2 mb-2">
-              <span className="w-[3px] h-[14px] bg-amber rounded-sm" />
-              <span className="text-sm font-bold text-amber">个股透视镜</span>
-            </div>
-            {decision && (
-              <div className="text-xs border border-[#4A6488] bg-panel rounded p-2 mb-2">
-                <div className="text-amber font-bold mb-1">决策摘要</div>
-                <div className="text-gray leading-relaxed whitespace-pre-wrap">{decision}</div>
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <span className="w-[3px] h-[14px] bg-amber rounded-sm" />
+                <span className="text-sm font-bold text-amber">个股透视镜</span>
               </div>
-            )}
+              <button onClick={fetchAI} disabled={aiLoading}
+                className="px-2 py-0.5 rounded border border-amber text-amber text-[10px] hover:bg-amber/10 disabled:opacity-50 transition-colors shrink-0">
+                {aiLoading ? '解读中…' : 'AI解读'}
+              </button>
+            </div>
             {lensHolding && (
               <div className="text-xs border border-amber/40 bg-amber/5 rounded p-2 mb-2">
                 <div className="text-white font-bold mb-1.5">持仓信息</div>
@@ -246,6 +257,25 @@ export default function StockLens() {
           </div>
         </div>
       </div>
+
+      {aiVisible && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60" onClick={() => setAiVisible(false)}>
+          <div className="bg-[#11151F] border border-[#4A6488] rounded-lg p-4 w-[600px] max-w-[92vw] max-h-[80vh] flex flex-col"
+            onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-sm font-bold text-amber">AI解读 {lensTargetName ? `· ${lensTargetName}` : ''}</span>
+              <button onClick={() => setAiVisible(false)} className="text-gray hover:text-white text-lg leading-none">×</button>
+            </div>
+            <div className="flex-1 overflow-auto">
+              {aiLoading ? (
+                <div className="text-gray text-xs py-4 text-center">解读中…（约 10~30 秒）</div>
+              ) : (
+                <MarkdownContent content={aiResult || ''} />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </>
   )
 }
