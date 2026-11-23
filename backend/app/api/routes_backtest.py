@@ -145,6 +145,43 @@ async def intraday_chat(request: Request):
     return {"reply": reply}
 
 
+@router.get("/api/radar/next-day-candidates")
+async def next_day_candidates(request: Request):
+    """AI 筛选次日一进二候选（首板挖掘）。"""
+    cache = request.app.state.cache
+    llm = getattr(request.app.state, "llm", None)
+    if llm is None:
+        return []
+    key = "next_day_candidates"
+    cached = cache.get_json(key)
+    if cached is not None:
+        return cached
+
+    from app.services.daily_review import generate_next_day_candidates, parse_json_array
+
+    main_sectors = cache.get_json("main_sectors") or []
+    first_boards = cache.get_json("first_board_signals") or []
+    stats = cache.get_json("stats") or {}
+    context = {
+        "emotion": (stats.get("sentiment") or {}).get("phase"),
+        "mainline": [{"name": s.get("name"), "tsi": s.get("tsi")} for s in main_sectors[:3]],
+        "first_boards": [
+            {"thscode": f.get("thscode"), "name": f.get("name"), "reason": f.get("reason"),
+             "seal_money": round((f.get("seal_money") or 0) / 1e8, 2),
+             "limit_up_time": f.get("limit_up_time"),
+             "concepts": f.get("concepts")}
+            for f in first_boards
+        ],
+    }
+    try:
+        content = await generate_next_day_candidates(context, llm)
+        candidates = parse_json_array(content)
+    except Exception:
+        candidates = []
+    cache.set_json(key, candidates, ttl=1800)
+    return candidates
+
+
 @router.get("/api/radar/user-trades")
 async def user_trades_get(request: Request, date: str | None = None):
     """某天的用户完整成交流水；date 缺省时取最新有流水的交易日。"""

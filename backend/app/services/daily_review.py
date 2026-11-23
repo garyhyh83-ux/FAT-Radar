@@ -227,3 +227,32 @@ async def generate_intraday_chat(context: dict, message: str, llm) -> str:
         "请按「模式二：盘中实时参谋与风控」的极简电报风格回复。"
     )
     return await llm.chat(build_system_prompt("现在是盘中，按模式二回复。"), user)
+
+
+async def generate_next_day_candidates(context: dict, llm) -> str:
+    """次日一进二候选：AI 从今日首板中筛选。"""
+    user = (
+        "今日盘面数据（JSON）：\n\n"
+        f"{json.dumps(context, ensure_ascii=False)}\n\n"
+        "筛选出最适合次日做一进二（1板→2板）的个股，重点关注：主线延续、爆量换手、封单质量、题材逻辑。"
+        "只输出 JSON 数组，格式：[{\"thscode\":\"股票代码\",\"name\":\"名称\",\"reason\":\"一句话理由\"}]，最多 10 只。不要输出任何其他文字。"
+    )
+    return await llm.chat(build_system_prompt(), user)
+
+
+def parse_json_array(content: str) -> list:
+    """从 LLM 输出中提取 JSON 数组（容错 markdown 围栏/多余文字）。"""
+    text = (content or "").strip()
+    if text.startswith("```"):
+        text = text.strip("`")
+        if text.startswith("json"):
+            text = text[4:]
+    start = text.find("[")
+    end = text.rfind("]")
+    if start == -1 or end == -1 or end <= start:
+        return []
+    try:
+        data = json.loads(text[start:end + 1])
+        return data if isinstance(data, list) else []
+    except Exception:
+        return []

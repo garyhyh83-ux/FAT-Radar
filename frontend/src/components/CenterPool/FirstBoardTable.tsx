@@ -1,36 +1,44 @@
+import { useEffect, useState } from 'react'
+import axios from 'axios'
 import { createColumnHelper } from '@tanstack/react-table'
-import { useRadarStore } from '../../store/useRadarStore'
 import PoolTable from './PoolTable'
-import { formatAmount, hasConcept } from '../../utils/formatters'
-import type { FirstBoardSignal } from '../../types/market'
 
-const col = createColumnHelper<FirstBoardSignal>()
+interface NextDayCandidate {
+  thscode: string
+  name: string
+  reason: string
+}
+
+const col = createColumnHelper<NextDayCandidate>()
 
 const columns = [
-  col.accessor('limit_up_time', { header: '封板' }),
   col.accessor('name', {
     header: '名称',
-    cell: (c) => {
-      const isMainline = c.row.original.tags.includes('主线')
-      return (
-        <span className={`inline-flex items-center gap-1 ${isMainline ? 'text-red font-medium' : ''}`}>
-          {c.getValue()}
-          {c.row.original.resealed && (
-            <span className="px-1 rounded bg-green/20 text-green text-[10px]">[回封]</span>
-          )}
-        </span>
-      )
-    },
+    cell: (c) => <span className="text-red font-medium">{c.getValue()}</span>,
   }),
-  col.accessor('reason', { header: '题材', cell: (c) => c.getValue() ?? '-' }),
-  col.accessor('seal_money', { header: '封单额', cell: (c) => formatAmount(c.getValue()) }),
-  col.accessor('tags', { header: '标签', cell: (c) => c.getValue().join('/') || '-' }),
-  col.accessor('score', { header: '分' }),
+  col.accessor('thscode', { header: '代码', cell: (c) => c.getValue()?.split('.')[0] ?? '-' }),
+  col.accessor('reason', { header: '一进二逻辑', cell: (c) => c.getValue() ?? '-' }),
 ]
 
 export default function FirstBoardTable() {
-  const signals = useRadarStore((s) => s.snapshot?.first_board_signals) ?? []
-  const selectedSector = useRadarStore((s) => s.selectedSector)
-  const data = selectedSector ? signals.filter((sig) => hasConcept(sig.concepts, selectedSector)) : signals
-  return <PoolTable columns={columns} data={data} rowClassName={(sig) => (sig.tags.includes('主线') ? 'bg-red/5' : '')} />
+  const [candidates, setCandidates] = useState<NextDayCandidate[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    axios.get<NextDayCandidate[]>('/api/radar/next-day-candidates')
+      .then(({ data }) => setCandidates(data || []))
+      .catch(() => setCandidates([]))
+      .finally(() => setLoading(false))
+  }, [])
+
+  return (
+    <div className="space-y-2">
+      <div className="text-[10px] text-gray">AI 复盘筛选 · 次日一进二重点观察（点击看透视镜）</div>
+      {loading ? (
+        <div className="text-gray text-sm p-3">分析中…（约 10~30 秒）</div>
+      ) : (
+        <PoolTable columns={columns} data={candidates} />
+      )}
+    </div>
+  )
 }
