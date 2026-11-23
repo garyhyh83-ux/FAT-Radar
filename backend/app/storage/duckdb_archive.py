@@ -198,6 +198,10 @@ class DuckDBArchive:
                  "quantity": r[4], "price": r[5], "amount": r[6],
                  "contractNo": r[7], "orderTime": r[8], "tradeNo": r[9]} for r in rows]
 
+    def list_user_trade_dates(self) -> list[str]:
+        rows = self._conn.execute("SELECT DISTINCT date FROM user_trades ORDER BY date DESC").fetchall()
+        return [r[0] for r in rows]
+
     def list_report_dates(self) -> list[str]:
         rows = self._conn.execute("SELECT DISTINCT date FROM llm_reports ORDER BY date DESC").fetchall()
         return [r[0] for r in rows]

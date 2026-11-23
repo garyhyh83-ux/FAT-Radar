@@ -43,7 +43,7 @@ export default function HoldingsPanel() {
     return () => clearInterval(t)
   }, [])
 
-  const loadRecords = () => axios.get<ThsTradeRecord[]>(`/api/radar/user-trades?date=${todayStr()}`)
+  const loadRecords = () => axios.get<ThsTradeRecord[]>('/api/radar/user-trades')
     .then(({ data }) => setRecords(data || []))
     .catch(() => {})
   useEffect(() => { loadRecords() }, [])

@@ -146,10 +146,17 @@ async def intraday_chat(request: Request):
 
 
 @router.get("/api/radar/user-trades")
-async def user_trades_get(request: Request, date: str):
-    """某天的用户完整成交流水。"""
+async def user_trades_get(request: Request, date: str | None = None):
+    """某天的用户完整成交流水；date 缺省时取最新有流水的交易日。"""
     archive = getattr(request.app.state, "archive", None)
-    return archive.get_user_trades(date) if archive else []
+    if archive is None:
+        return []
+    if date is None:
+        dates = archive.list_user_trade_dates()
+        if not dates:
+            return []
+        date = dates[0]
+    return archive.get_user_trades(date)
 
 
 @router.post("/api/radar/user-trades")
