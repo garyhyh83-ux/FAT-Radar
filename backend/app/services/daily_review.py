@@ -56,20 +56,27 @@ def build_review_context(cache, user_trades: list[dict] | None = None) -> dict:
         final_value += (holding.get("shares") or 0) * (holding.get("price") or 0)
     return_pct = round((final_value - start_capital) / start_capital * 100, 2) if start_capital else None
 
-    # 连板梯队（最新交易日的 boards 结构：two_board ~ seven_over）
-    ladder_items = sorted(cache.get_json("ladder") or [], key=lambda it: it.get("date") or "", reverse=True)
-    boards = (ladder_items[0].get("boards") or {}) if ladder_items else {}
-    levels = {
-        "2板": len(boards.get("two_board") or []),
-        "3板": len(boards.get("three_board") or []),
-        "4板": len(boards.get("four_board") or []),
-        "5板": len(boards.get("five_board") or []),
-        "6板": len(boards.get("six_board") or []),
-        "7板+": len(boards.get("seven_over") or []),
-    }
+    # 涨停池（与连板天梯 UI 同源，实时准确）
+    limit_up_pool = list((cache.get_snapshot("limit_up_pool") or {}).values())
+
+    # 连板梯队（从涨停池按 continue_day_cnt 统计，与连板天梯 UI 口径一致）
+    levels = {"2板": 0, "3板": 0, "4板": 0, "5板": 0, "6板": 0, "7板+": 0}
+    for it in limit_up_pool:
+        cnt = it.get("continue_day_cnt") or 0
+        if cnt == 2:
+            levels["2板"] += 1
+        elif cnt == 3:
+            levels["3板"] += 1
+        elif cnt == 4:
+            levels["4板"] += 1
+        elif cnt == 5:
+            levels["5板"] += 1
+        elif cnt == 6:
+            levels["6板"] += 1
+        elif cnt >= 7:
+            levels["7板+"] += 1
 
     # 涨停池总封单额（亿元）
-    limit_up_pool = list((cache.get_snapshot("limit_up_pool") or {}).values())
     total_seal_money = sum(it.get("seal_money") or 0 for it in limit_up_pool)
 
     return {
