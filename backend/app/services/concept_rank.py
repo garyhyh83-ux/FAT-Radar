@@ -1,7 +1,8 @@
 from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
-from app.services.tsi import compute_tsi, aggregate_concept_stats
+from app.services.tsi import concept_tsi, aggregate_concept_stats
+from app.services.sector_aggregator import is_noise_concept
 
 _BATCH = 50
 _CN_TZ = timezone(timedelta(hours=8))
@@ -14,7 +15,7 @@ async def fetch_concept_rank(client, cache) -> list[dict]:
     )
     items = []
     if isinstance(catalog, dict):
-        items = catalog.get("item") or []
+        items = [it for it in (catalog.get("item") or []) if not is_noise_concept(it.get("name"))]
 
     codes = [it.get("thscode") for it in items if it.get("thscode")]
     quotes = await _batch_snapshot(client, codes, "/api/a-share-index/prices/snapshot")
@@ -27,6 +28,7 @@ async def fetch_concept_rank(client, cache) -> list[dict]:
         if avg and cur:
             amplification[c] = cur / avg
     stats = await _concept_stats(client)
+    tsi_map = concept_tsi(stats, amplification)
 
     concepts = []
     for it in items:
@@ -35,7 +37,7 @@ async def fetch_concept_rank(client, cache) -> list[dict]:
         pct = q.get("price_change_ratio_pct")
         st = stats.get(thscode, {})
         lu = st.get("lu", 0)
-        tsi = compute_tsi(lu, st.get("seal", 0.0), st.get("board", 0), st.get("break", 0), amplification.get(thscode))
+        tsi = tsi_map.get(thscode, 0)
         concepts.append({
             "thscode": thscode,
             "name": it.get("name"),
@@ -269,7 +271,7 @@ async def _concept_stats(client) -> dict:
             for item in (data.get("item") or []):
                 stock = item.get("thscode")
                 if stock:
-                    stock_concepts[stock] = [idx.get("thscode") for idx in (item.get("index_list") or []) if idx.get("thscode")]
+                    stock_concepts[stock] = [idx.get("thscode") for idx in (item.get("index_list") or []) if idx.get("thscode") and not is_noise_concept(idx.get("name"))]
 
     stats: dict[str, dict] = {}
     for stock, concepts in stock_concepts.items():
