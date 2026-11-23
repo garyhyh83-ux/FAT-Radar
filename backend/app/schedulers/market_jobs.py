@@ -1208,6 +1208,8 @@ class MarketJobs:
         phase = detect_phase(now_cn())
         if phase == "auction":
             await self.poll_auction()
+            # 竞价时段今日尚未开盘，清空「首板一字封单」，避免沿用上一交易日数据
+            self._cache.set_json("first_board_one_line", [])
         elif phase == "intraday":
             if self._cache.get_json("float_cap_date") != now_cn().strftime("%Y-%m-%d"):
                 await self.build_full_float_cap()
