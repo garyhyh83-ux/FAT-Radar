@@ -160,7 +160,11 @@ async def next_day_candidates(request: Request):
     from app.services.daily_review import generate_next_day_candidates, parse_json_array
 
     main_sectors = cache.get_json("main_sectors") or []
-    first_boards = cache.get_json("first_board_signals") or []
+    # 剔除首板一字（开盘即封死，买不进，不适合一进二）
+    first_boards = [
+        f for f in (cache.get_json("first_board_signals") or [])
+        if not ((f.get("limit_up_time") or "99:99") <= "09:30" and (f.get("open_times") or 0) == 0)
+    ]
     stats = cache.get_json("stats") or {}
     context = {
         "emotion": (stats.get("sentiment") or {}).get("phase"),
