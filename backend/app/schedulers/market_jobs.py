@@ -968,7 +968,10 @@ class MarketJobs:
         if isinstance(catalog, dict):
             self._cache.set_json("concept_catalog",
                                  {it["name"]: it["thscode"] for it in catalog.get("item", [])})
-        yesterday_ms = _yesterday_midnight_ms()
+        prev_date = await self._get_prev_trading_date()
+        if not prev_date:
+            return
+        yesterday_ms = _day_ms(prev_date)
         all_items = []
         page = 1
         while True:
