@@ -7,7 +7,6 @@ import { useRadarStore } from './store/useRadarStore'
 import TopStatusBar from './components/TopStatusBar'
 import SectorPanel from './components/LeftPanel/SectorPanel'
 import SentimentCycle from './components/SentimentCycle'
-import MainlineSurge from './components/LeftPanel/MainlineSurge'
 import SkyrocketList from './components/LeftPanel/SkyrocketList'
 import NegativeSectors from './components/LeftPanel/NegativeSectors'
 import HoldingsPanel from './components/LeftPanel/HoldingsPanel'
@@ -128,10 +127,7 @@ export default function App() {
         </div>
         <div className="grid grid-cols-2 gap-2 items-stretch">
           <SkyrocketList />
-          <div className="flex flex-col gap-2 min-h-0">
-            <MainlineSurge />
-            <HoldingsPanel />
-          </div>
+          <HoldingsPanel />
         </div>
         <NegativeSectors />
       </div>
