@@ -18,7 +18,8 @@ def test_detect_phase_weekend():
     assert detect_phase(datetime(2026, 11, 15, 10, 0)) == "closed"
 
 def test_detect_phase_preopen_gap():
-    assert detect_phase(datetime(2026, 11, 16, 9, 28)) == "premarket"
+    # 9:25-9:30 开盘前仍算竞价，继续轮询避免数据滞后
+    assert detect_phase(datetime(2026, 11, 16, 9, 28)) == "auction"
 
 
 def test_detect_phase_lunch():

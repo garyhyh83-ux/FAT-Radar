@@ -1212,7 +1212,8 @@ class MarketJobs:
     async def tick_high(self) -> None:
         phase = detect_phase(now_cn())
         if phase == "auction":
-            await self.poll_auction()
+            stage = "final" if now_cn().strftime("%H:%M") >= "09:25" else "live"
+            await self.poll_auction(stage)
             # 竞价时段今日尚未开盘，清空「首板一字封单」，避免沿用上一交易日数据
             self._cache.set_json("first_board_one_line", [])
         elif phase == "intraday":

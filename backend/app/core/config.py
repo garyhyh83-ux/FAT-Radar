@@ -40,13 +40,13 @@ def detect_phase(now: datetime) -> str:
     if now.weekday() >= 5:  # 周六周日
         return "closed"
     t = now.time()
-    if time(9, 15) <= t <= time(9, 25):
+    if time(9, 15) <= t < time(9, 30):  # 集合竞价 + 开盘前（9:25-9:30 继续轮询，避免数据滞后）
         return "auction"
     if time(9, 30) <= t <= time(11, 30) or time(13, 0) <= t <= time(15, 0):
         return "intraday"
     if time(11, 30) < t < time(13, 0):
         return "lunch"
-    if t < time(9, 30):
+    if t < time(9, 15):
         return "premarket"
     return "afterhours"
 
