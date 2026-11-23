@@ -908,7 +908,7 @@ class MarketJobs:
         first_board_one_line = [
             {"thscode": it.thscode, "name": it.name,
              "reason": it.limit_up_reason,
-             "seal_money": it.seal_money,
+             "seal_money": it.max_seal_money or it.seal_money or 0,
              "limit_up_time": it.limit_up_time}
             for it in items
             if it.continue_day_cnt == 1
