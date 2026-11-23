@@ -41,6 +41,15 @@ const NET_STATUS: Record<string, { label: string; color: string }> = {
   poor: { label: '网络不佳', color: '#FFB800' },
 }
 
+function renderSummary(content: string) {
+  return content.split(/(\*\*[^*]+\*\*)/g).map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return <span key={i} className="font-bold" style={{ color: '#FF3B5C' }}>{part.slice(2, -2)}</span>
+    }
+    return <span key={i}>{part}</span>
+  })
+}
+
 export default function TopStatusBar() {
   const stats = useRadarStore((s) => s.snapshot?.stats)
   const phase = useRadarStore((s) => s.snapshot?.phase)
@@ -129,7 +138,7 @@ export default function TopStatusBar() {
       )}
       {intraday && intraday.content && (
         <span className="bg-amber/10 border border-amber/40 text-amber px-2 py-0.5 rounded text-xs shrink-0 max-w-[360px] truncate" title={intraday.content}>
-          📡 {intraday.content}
+          📡 {renderSummary(intraday.content)}
         </span>
       )}
       <div className="flex-1" />

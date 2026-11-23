@@ -162,11 +162,25 @@ async def generate_premarket_review(context: dict, llm) -> str:
 
 
 def build_intraday_context(cache) -> dict:
-    """盘中实时上下文：情绪 + 主线 + 炸板数。"""
+    """盘中实时上下文：情绪 + 主线（含爆发原因）+ 炸板数。"""
     stats = cache.get_json("stats") or {}
     sentiment = stats.get("sentiment") or {}
     main_sectors = cache.get_json("main_sectors") or []
     break_pool = cache.get_snapshot("break_pool") or {}
+    limit_up_pool = list((cache.get_snapshot("limit_up_pool") or {}).values())
+
+    mainline = next((s for s in main_sectors if s.get("label") == "主线"), None)
+    mainline_reasons: list[str] = []
+    if mainline:
+        mainline_name = mainline.get("name")
+        seen: list[str] = []
+        for it in limit_up_pool:
+            if mainline_name and mainline_name in (it.get("concepts") or []):
+                r = it.get("limit_up_reason")
+                if r and r not in seen:
+                    seen.append(r)
+        mainline_reasons = seen[:8]
+
     return {
         "time": now_cn().strftime("%H:%M"),
         "emotion": {
@@ -181,6 +195,12 @@ def build_intraday_context(cache) -> dict:
             {"name": s.get("name"), "tsi": s.get("tsi"), "limit_up_count": s.get("limit_up_count"), "label": s.get("label")}
             for s in main_sectors[:3]
         ],
+        "mainline": {
+            "name": (mainline or {}).get("name"),
+            "tsi": (mainline or {}).get("tsi"),
+            "limit_up_count": (mainline or {}).get("limit_up_count"),
+            "reasons": mainline_reasons,
+        },
         "break_count": len(break_pool),
     }
 
@@ -190,7 +210,8 @@ async def generate_intraday_summary(context: dict, llm) -> str:
     user = (
         "盘中实时数据（JSON）：\n\n"
         f"{json.dumps(context, ensure_ascii=False)}\n\n"
-        "请用一句话（≤80字）概括当前盘面，指出最值得注意的变化（情绪/主线/风险）。"
+        "用一句话（≤80字）概括当前盘面，指出最值得注意的变化（情绪/主线/风险）。"
+        "若存在主线题材，务必说明主线爆发的核心原因，并用 **双星号** 把「主线名称+爆发原因」括起来。"
     )
     return await llm.chat(build_system_prompt("这是盘中盘面综述，保持极简电报风格。"), user)
 
