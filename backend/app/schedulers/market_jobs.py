@@ -542,11 +542,13 @@ class MarketJobs:
         self._cache.set_json("abnormal_monitor_history", recent)
 
     async def poll_anomaly_analysis(self) -> None:
-        """当日个股异动解读（快速拉升/大涨等，作接近异动信号）。"""
+        """当日个股异动解读：只保留涨停/跌停/快速拉升/快速下挫等接近严重异动的极端信号。"""
         data = await self._fetch("/api/a-share/special-data/anomaly-analysis-list")
         if not isinstance(data, dict):
             return
-        self._cache.set_json("anomaly_analysis", data.get("item") or [])
+        severe = {"涨停", "跌停", "快速拉升", "快速下挫"}
+        items = [it for it in (data.get("item") or []) if it.get("tag_name") in severe]
+        self._cache.set_json("anomaly_analysis", items)
 
     async def poll_market_indexes(self) -> None:
         data = await self._fetch("/api/a-share-index/prices/snapshot",
