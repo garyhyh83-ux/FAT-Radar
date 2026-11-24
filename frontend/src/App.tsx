@@ -136,7 +136,7 @@ export default function App() {
         <NegativeSectors />
       </div>
       <div className="col-span-6 min-h-0"><PoolTabs /></div>
-      <div className="col-span-3 flex flex-col gap-2 min-h-0 overflow-y-auto"><LadderTree /><NewsTabs /></div>
+      <div className="col-span-3 flex flex-col gap-2 min-h-0 overflow-hidden"><LadderTree /><NewsTabs /></div>
       <AlertToast />
       <StockLens />
     </div>

@@ -30,36 +30,38 @@ export default function LadderTree() {
   const boards = Object.entries(byBoard).sort((a, b) => Number(b[0]) - Number(a[0]))
 
   return (
-    <div className="bg-panel rounded p-3">
-      <h2 className="text-sm font-bold mb-2 text-red">连板天梯</h2>
-      {boards.map(([n, items]) => {
-        const boardNum = Number(n)
-        const promoKey = boardNum >= 5 ? '5plus' : PROMO_KEY[boardNum]
-        const promoRate = promoKey ? stats?.promotion_rates?.[promoKey] : undefined
-        return (
-          <div key={n} className="mb-2">
-            <div className="text-amber text-sm font-bold">
-              {n} 板（{items.length}）
-              {promoRate != null && (
-                <span className="ml-1.5 text-xs font-normal text-gray">晋级率：<span className={promoColor(promoRate)}>{formatPct(promoRate)}</span></span>
-              )}
+    <div className="bg-panel rounded p-3 flex flex-col flex-1 min-h-0">
+      <h2 className="text-sm font-bold mb-2 text-red shrink-0">连板天梯</h2>
+      <div className="overflow-y-auto min-h-0">
+        {boards.map(([n, items]) => {
+          const boardNum = Number(n)
+          const promoKey = boardNum >= 5 ? '5plus' : PROMO_KEY[boardNum]
+          const promoRate = promoKey ? stats?.promotion_rates?.[promoKey] : undefined
+          return (
+            <div key={n} className="mb-2">
+              <div className="text-amber text-sm font-bold">
+                {n} 板（{items.length}）
+                {promoRate != null && (
+                  <span className="ml-1.5 text-xs font-normal text-gray">晋级率：<span className={promoColor(promoRate)}>{formatPct(promoRate)}</span></span>
+                )}
+              </div>
+              <div className="space-y-0.5">
+                {items.map((it) => {
+                  const main = isMain(it)
+                  return (
+                    <div key={it.thscode}
+                      onClick={() => setLensTarget(it.thscode, it.name)}
+                      className="flex items-baseline gap-2 px-1 py-0.5 rounded cursor-pointer hover:bg-panel/70 text-xs">
+                      <span className={`shrink-0 ${main ? 'text-red font-medium mainline-name' : 'text-white'}`}>{it.name}</span>
+                      <span className="text-gray truncate min-w-0">{it.limit_up_reason ?? '-'}</span>
+                    </div>
+                  )
+                })}
+              </div>
             </div>
-            <div className="space-y-0.5">
-              {items.map((it) => {
-                const main = isMain(it)
-                return (
-                  <div key={it.thscode}
-                    onClick={() => setLensTarget(it.thscode, it.name)}
-                    className="flex items-baseline gap-2 px-1 py-0.5 rounded cursor-pointer hover:bg-panel/70 text-xs">
-                    <span className={`shrink-0 ${main ? 'text-red font-medium mainline-name' : 'text-white'}`}>{it.name}</span>
-                    <span className="text-gray truncate min-w-0">{it.limit_up_reason ?? '-'}</span>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        )
-      })}
+          )
+        })}
+      </div>
     </div>
   )
 }
