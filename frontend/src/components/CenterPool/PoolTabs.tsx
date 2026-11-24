@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react'
 import LimitUpTable from './LimitUpTable'
 import AuctionCompare from './AuctionCompare'
-import WatchlistScan from './WatchlistScan'
+import SectorRotation from './SectorRotation'
 import BreakPoolTable from './BreakPoolTable'
 import LimitDownTable from './LimitDownTable'
 import BacktestPanel from '../BacktestPanel'
@@ -16,7 +16,7 @@ const tabs = [
   { key: 'concept', label: '概念板块', C: ConceptRank },
   { key: 'limitup', label: '涨停', C: LimitUpTable },
   { key: 'auction', label: '竞价', C: AuctionCompare },
-  { key: 'watch', label: '备选扫描', C: WatchlistScan },
+  { key: 'rotation', label: '题材轮动', C: SectorRotation },
   { key: 'break', label: '炸板', C: BreakPoolTable },
   { key: 'limitdown', label: '跌停', C: LimitDownTable },
   { key: 'backtest', label: '复盘', C: BacktestPanel },
