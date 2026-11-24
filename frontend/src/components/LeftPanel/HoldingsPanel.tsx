@@ -33,6 +33,7 @@ export default function HoldingsPanel() {
   const setLensHolding = useRadarStore((s) => s.setLensHolding)
 
   const holdings = useMemo(() => netPositions(records), [records])
+  const h = paper?.holding
 
   useEffect(() => {
     const load = () => axios.get<PaperTradeState>('/api/radar/paper-trade')
@@ -49,15 +50,18 @@ export default function HoldingsPanel() {
   useEffect(() => { loadRecords() }, [])
 
   useEffect(() => {
-    if (holdings.length === 0) return
-    const codes = holdings.map((p) => toThscode(p.code)).join(',')
-    const load = () => axios.get<Record<string, Quote>>(`/api/radar/holdings-quotes?codes=${codes}`)
+    const codes = new Set<string>()
+    holdings.forEach((p) => codes.add(toThscode(p.code)))
+    if (h) codes.add(toThscode(h.code))
+    if (codes.size === 0) return
+    const codeStr = [...codes].join(',')
+    const load = () => axios.get<Record<string, Quote>>(`/api/radar/holdings-quotes?codes=${codeStr}`)
       .then(({ data }) => setQuotes(data || {}))
       .catch(() => {})
     load()
     const t = setInterval(load, 30000)
     return () => clearInterval(t)
-  }, [holdings])
+  }, [holdings, h])
 
   const parse = () => setPreview(parseThsTradeList(text))
 
@@ -76,7 +80,6 @@ export default function HoldingsPanel() {
     setLensHolding({ ...p, lastPrice: q?.last_price ?? null })
   }
 
-  const h = paper?.holding
   const previewPositions = preview ? netPositions(preview) : []
 
   return (
@@ -109,10 +112,21 @@ export default function HoldingsPanel() {
       )}
 
       {h && (
-        <div className="mt-2 border-t border-panel pt-1.5 text-xs text-gray">
-          <span className="text-gray">模拟盘 </span>
-          <span className="text-amber">{h.name}</span>
-          <span className="text-gray"> {h.shares} 股</span>
+        <div className="mt-2 border-t border-panel pt-1.5 text-xs flex items-center justify-between">
+          <div>
+            <span className="text-gray">模拟盘 </span>
+            <span className="text-amber">{h.name}</span>
+            <span className="text-gray"> {h.shares} 股</span>
+          </div>
+          {(() => {
+            const q = quotes[toThscode(h.code)]
+            const pct = q?.price_change_ratio_pct
+            return (
+              <span className="tabular" style={{ color: pct == null ? '#8A94A6' : (pct >= 0 ? RED : GREEN) }}>
+                {pct == null ? '—' : `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`}
+              </span>
+            )
+          })()}
         </div>
       )}
 
