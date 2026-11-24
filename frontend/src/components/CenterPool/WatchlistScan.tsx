@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import axios from 'axios'
 import { createColumnHelper } from '@tanstack/react-table'
 import PoolTable from './PoolTable'
@@ -32,11 +32,11 @@ const columns = [
 export default function WatchlistScan() {
   const [items, setItems] = useState<WatchlistItem[]>([])
   const [count, setCount] = useState(0)
-  const [text, setText] = useState('')
   const [importing, setImporting] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
 
-  const loadCount = () => axios.get<string[]>('/api/radar/watchlist')
-    .then(({ data }) => setCount((data || []).length))
+  const loadCount = () => axios.get<{ count: number }>('/api/radar/watchlist')
+    .then(({ data }) => setCount(data?.count ?? 0))
     .catch(() => {})
 
   const scan = () => axios.get<WatchlistItem[]>('/api/radar/watchlist-scan')
@@ -50,17 +50,19 @@ export default function WatchlistScan() {
     return () => clearInterval(t)
   }, [])
 
-  const importCodes = async () => {
-    const codes = text.split(/[\s,，;；]+/).map((c) => c.trim()).filter(Boolean)
-    if (codes.length === 0) return
+  const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const formData = new FormData()
+    formData.append('file', file)
     setImporting(true)
     try {
-      await axios.post('/api/radar/watchlist', { codes })
-      setText('')
-      loadCount()
+      const { data } = await axios.post('/api/radar/watchlist/upload', formData)
+      setCount(data?.count ?? 0)
       scan()
     } finally {
       setImporting(false)
+      if (fileRef.current) fileRef.current.value = ''
     }
   }
 
@@ -69,16 +71,10 @@ export default function WatchlistScan() {
       <div className="flex items-center gap-2 flex-wrap">
         <span className="text-xs text-gray">备选库 <span className="text-amber font-bold">{count}</span> 只</span>
         <span className="text-[10px] text-gray">TSI 前三主线 · 涨幅 5%~9% · 30 秒刷新</span>
-      </div>
-
-      <div className="flex gap-2 items-end">
-        <textarea value={text} onChange={(e) => setText(e.target.value)}
-          className="flex-1 h-16 bg-[#0D1117] border border-[#4A6488] rounded p-2 text-xs text-[#E5E7EB] font-mono resize-none outline-none"
-          placeholder={'粘贴备选库代码（逗号/换行/空格分隔）\n如：002148 603931 600770 ...'} />
-        <button onClick={importCodes} disabled={importing}
-          className="px-3 py-1.5 rounded bg-amber text-black text-xs font-bold hover:opacity-90 disabled:opacity-40 shrink-0">
-          {importing ? '导入中…' : '导入'}
-        </button>
+        <label className="ml-auto px-3 py-1 rounded bg-amber text-black text-xs font-bold hover:opacity-90 cursor-pointer shrink-0">
+          {importing ? '导入中…' : '导入文件'}
+          <input ref={fileRef} type="file" accept=".txt,.csv" onChange={onFile} className="hidden" />
+        </label>
       </div>
 
       <PoolTable columns={columns} data={items} />

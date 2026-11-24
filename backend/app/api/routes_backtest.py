@@ -1,5 +1,5 @@
 from __future__ import annotations
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, UploadFile, File
 from app.storage.redis_cache import RedisCache
 from app.core.config import now_cn
 from app.services.backtest import compute_backtest
@@ -187,12 +187,14 @@ async def next_day_candidates(request: Request):
 
 
 def _to_thscode(code: str) -> str:
-    """6 位代码 → 带交易所后缀的 thscode。"""
-    code = (code or "").strip()
+    """6 位代码 或 SZ/SH/BJ+6位 → 带交易所后缀的 thscode。"""
+    code = (code or "").strip().upper()
     if not code:
         return ""
     if "." in code:
         return code
+    if len(code) == 8 and code[:2] in ("SZ", "SH", "BJ"):
+        return code[2:] + "." + code[:2]
     if code.startswith("6") or code.startswith("9"):
         return code + ".SH"
     if code.startswith("4") or code.startswith("8"):
@@ -200,19 +202,64 @@ def _to_thscode(code: str) -> str:
     return code + ".SZ"
 
 
+def _parse_watchlist_text(text: str) -> list[dict]:
+    """解析备选库文本（tab 分隔：代码 名称 概念...），返回 [{thscode, name}]。"""
+    items: list[dict] = []
+    seen: set[str] = set()
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        cols = line.split("\t")
+        code = cols[0].strip() if cols else ""
+        if not code or code in ("代码", "code", "Code"):
+            continue
+        name = cols[1].strip() if len(cols) > 1 else ""
+        t = _to_thscode(code)
+        if not t or t in seen:
+            continue
+        seen.add(t)
+        items.append({"thscode": t, "name": name or code})
+    return items
+
+
 @router.post("/api/radar/watchlist")
 async def watchlist_import(request: Request):
-    """导入备选库（一次性，codes 为 6 位代码或 thscode 列表）。"""
+    """导入备选库（text 为文件内容，或 codes 为代码列表）。"""
     cache = request.app.state.cache
     body = await request.json()
-    codes = body.get("codes", []) if isinstance(body, dict) else []
-    cache.set_json("watchlist", codes)
-    return {"count": len(codes)}
+    text = body.get("text", "") if isinstance(body, dict) else ""
+    items = _parse_watchlist_text(text) if text else []
+    if not items:
+        codes = body.get("codes", []) if isinstance(body, dict) else []
+        items = [{"thscode": _to_thscode(str(c)), "name": str(c)} for c in codes if _to_thscode(str(c))]
+    cache.set_json("watchlist", items)
+    return {"count": len(items)}
+
+
+@router.post("/api/radar/watchlist/upload")
+async def watchlist_upload(request: Request, file: UploadFile = File(...)):
+    """上传备选库文件（GBK/UTF-8 自适应），解析并保存。"""
+    cache = request.app.state.cache
+    raw = await file.read()
+    text = None
+    for enc in ("utf-8", "gbk", "gb18030"):
+        try:
+            text = raw.decode(enc)
+            break
+        except Exception:
+            continue
+    if text is None:
+        text = raw.decode("utf-8", errors="ignore")
+    items = _parse_watchlist_text(text)
+    cache.set_json("watchlist", items)
+    return {"count": len(items)}
 
 
 @router.get("/api/radar/watchlist")
 async def watchlist_get(request: Request):
-    return request.app.state.cache.get_json("watchlist") or []
+    items = request.app.state.cache.get_json("watchlist") or []
+    return {"count": len(items), "items": items}
 
 
 @router.get("/api/radar/watchlist-scan")
@@ -228,11 +275,8 @@ async def watchlist_scan(request: Request):
     top3 = sorted(main_sectors, key=lambda s: -(s.get("tsi") or 0))[:3]
     top3_names = [s.get("name") for s in top3 if s.get("name")]
 
-    thscodes: list[str] = []
-    for c in watchlist:
-        t = _to_thscode(str(c))
-        if t:
-            thscodes.append(t)
+    thscodes = [it.get("thscode") for it in watchlist if it.get("thscode")]
+    name_map = {it.get("thscode"): it.get("name") for it in watchlist}
 
     snapshots: dict = {}
     for i in range(0, len(thscodes), 100):
@@ -263,7 +307,7 @@ async def watchlist_scan(request: Request):
                 result.append({
                     "thscode": stock,
                     "ticker": (snap.get("ticker") or stock.split(".")[0]),
-                    "name": snap.get("name"),
+                    "name": name_map.get(stock) or snap.get("name"),
                     "price_change_ratio_pct": snap.get("price_change_ratio_pct"),
                     "last_price": snap.get("last_price"),
                 })
