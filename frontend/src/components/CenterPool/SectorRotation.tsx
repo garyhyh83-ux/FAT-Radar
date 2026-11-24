@@ -27,7 +27,7 @@ export default function SectorRotation() {
             <div key={s.name} onClick={() => setSelectedSector(s.name)}
               className="flex justify-between items-center text-xs py-1.5 border-b border-panel cursor-pointer hover:bg-panel/60">
               <span className="text-white">{i + 1}. {s.name}</span>
-              <span className="tabular text-amber">TSI {s.tsi?.toFixed(0)} · {s.limit_up_count}涨停</span>
+              <span className="tabular text-amber">TSI {s.tsi?.toFixed(0)}</span>
             </div>
           ))
         )}
@@ -47,7 +47,6 @@ export default function SectorRotation() {
             <div key={s.name} onClick={() => setSelectedSector(s.name)}
               className="flex justify-between items-center text-xs py-1.5 border-b border-panel cursor-pointer hover:bg-panel/60">
               <span className="text-white">{i + 1}. {s.name}</span>
-              <span className="tabular text-green">{s.down_count} 跌停</span>
             </div>
           ))
         )}
