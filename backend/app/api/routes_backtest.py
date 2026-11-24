@@ -186,6 +186,92 @@ async def next_day_candidates(request: Request):
     return candidates
 
 
+def _to_thscode(code: str) -> str:
+    """6 位代码 → 带交易所后缀的 thscode。"""
+    code = (code or "").strip()
+    if not code:
+        return ""
+    if "." in code:
+        return code
+    if code.startswith("6") or code.startswith("9"):
+        return code + ".SH"
+    if code.startswith("4") or code.startswith("8"):
+        return code + ".BJ"
+    return code + ".SZ"
+
+
+@router.post("/api/radar/watchlist")
+async def watchlist_import(request: Request):
+    """导入备选库（一次性，codes 为 6 位代码或 thscode 列表）。"""
+    cache = request.app.state.cache
+    body = await request.json()
+    codes = body.get("codes", []) if isinstance(body, dict) else []
+    cache.set_json("watchlist", codes)
+    return {"count": len(codes)}
+
+
+@router.get("/api/radar/watchlist")
+async def watchlist_get(request: Request):
+    return request.app.state.cache.get_json("watchlist") or []
+
+
+@router.get("/api/radar/watchlist-scan")
+async def watchlist_scan(request: Request):
+    """扫描备选库：TSI 前三主线 + 涨幅 5%~9%。"""
+    cache = request.app.state.cache
+    client = request.app.state.ths
+    watchlist = cache.get_json("watchlist") or []
+    if not watchlist:
+        return []
+
+    main_sectors = cache.get_json("main_sectors") or []
+    top3 = sorted(main_sectors, key=lambda s: -(s.get("tsi") or 0))[:3]
+    top3_names = [s.get("name") for s in top3 if s.get("name")]
+
+    thscodes: list[str] = []
+    for c in watchlist:
+        t = _to_thscode(str(c))
+        if t:
+            thscodes.append(t)
+
+    snapshots: dict = {}
+    for i in range(0, len(thscodes), 100):
+        batch = thscodes[i:i + 100]
+        data = await client.get("/api/a-share/prices/snapshot", params={"thscodes": ",".join(batch)})
+        for it in (data or {}).get("item") or []:
+            if it.get("thscode"):
+                snapshots[it["thscode"]] = it
+
+    candidates: list[str] = []
+    for t in thscodes:
+        pct = (snapshots.get(t) or {}).get("price_change_ratio_pct")
+        if pct is not None and 5 < pct < 9:
+            candidates.append(t)
+
+    result: list = []
+    for i in range(0, len(candidates), 100):
+        batch = candidates[i:i + 100]
+        data = await client.get(
+            "/api/a-share-index/constituents/ths-index-list-by-stock",
+            params={"thscode": ",".join(batch), "type": "cn_concept"},
+        )
+        for entry in (data or {}).get("item") or []:
+            stock = entry.get("thscode")
+            concepts = [x.get("name") for x in (entry.get("index_list") or []) if x.get("name")]
+            if any(c in top3_names for c in concepts):
+                snap = snapshots.get(stock) or {}
+                result.append({
+                    "thscode": stock,
+                    "ticker": (snap.get("ticker") or stock.split(".")[0]),
+                    "name": snap.get("name"),
+                    "price_change_ratio_pct": snap.get("price_change_ratio_pct"),
+                    "last_price": snap.get("last_price"),
+                })
+
+    result.sort(key=lambda x: -(x.get("price_change_ratio_pct") or 0))
+    return result
+
+
 @router.get("/api/radar/user-trades")
 async def user_trades_get(request: Request, date: str | None = None):
     """某天的用户完整成交流水；date 缺省时取最新有流水的交易日。"""

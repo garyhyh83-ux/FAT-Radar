@@ -3,6 +3,7 @@ import axios from 'axios'
 import ReviewReport from './ReviewReport'
 import MarkdownContent from './MarkdownContent'
 import IntradayChat from './IntradayChat'
+import FirstBoardTable from './FirstBoardTable'
 
 export default function AiAssistant() {
   const [mode, setMode] = useState<'premarket' | 'afterhours' | 'history' | 'chat'>('premarket')
@@ -42,7 +43,10 @@ export default function AiAssistant() {
       {mode === 'chat' ? (
         <IntradayChat />
       ) : mode !== 'history' ? (
-        <ReviewReport type={mode as 'premarket' | 'afterhours'} />
+        <div className="space-y-3">
+          <ReviewReport type={mode as 'premarket' | 'afterhours'} />
+          {mode === 'afterhours' && <FirstBoardTable />}
+        </div>
       ) : (
         <div className="space-y-3">
           <div className="flex items-center gap-2">
