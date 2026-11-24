@@ -826,11 +826,14 @@ class MarketJobs:
                         s["index_pct"] = pct_by_code[s["index_code"]]
         self._cache.set_json("main_sectors", sectors)
 
-        # 负反馈题材：跌停家数最多的前 3 个概念（退潮避雷）
+        # 负反馈题材：跌停家数最多的前 3 个概念（退潮避雷），排除主线题材
+        mainline_codes = {s.get("index_code") for s in sectors if s.get("index_code")}
         down_snap = self._cache.get_snapshot("limit_down_pool") or {}
         down_concept_count: dict[str, int] = {}
         for code in down_snap.keys():
             for cth in (stock_concepts.get(code) or set()):
+                if cth in mainline_codes:
+                    continue
                 down_concept_count[cth] = down_concept_count.get(cth, 0) + 1
         negative_sectors = []
         for cth, cnt in sorted(down_concept_count.items(), key=lambda kv: (-kv[1], kv[0]))[:3]:
