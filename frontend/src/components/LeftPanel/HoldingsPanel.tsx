@@ -114,9 +114,8 @@ export default function HoldingsPanel() {
       {h && (
         <div className="mt-2 border-t border-panel pt-1.5 text-xs flex items-center justify-between">
           <div>
-            <span className="text-gray">模拟盘 </span>
             <span className="text-amber">{h.name}</span>
-            <span className="text-gray"> {h.shares} 股</span>
+            <span className="text-gray"> 模拟盘</span>
           </div>
           {(() => {
             const q = quotes[toThscode(h.code)]
