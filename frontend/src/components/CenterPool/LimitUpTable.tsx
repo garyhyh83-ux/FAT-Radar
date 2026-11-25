@@ -7,17 +7,17 @@ import type { LimitUpPoolItem } from '../../types/market'
 
 const col = createColumnHelper<LimitUpPoolItem>()
 
-function isMainline(it: LimitUpPoolItem, mainlineName: string | null): boolean {
-  return !!mainlineName && hasConcept(it.concepts, mainlineName)
+function isMainline(it: LimitUpPoolItem, mainlineCodes: string[]): boolean {
+  return mainlineCodes.includes(it.thscode)
 }
 
-function buildColumns(mainlineName: string | null) {
+function buildColumns(mainlineCodes: string[]) {
   return [
     col.accessor('limit_up_time', { header: '封板', cell: (c) => c.getValue() || '-' }),
     col.accessor('name', {
       header: '名称',
       cell: (c) => {
-        const main = isMainline(c.row.original, mainlineName)
+        const main = isMainline(c.row.original, mainlineCodes)
         return (
           <span className="inline-flex items-center gap-1">
             <span className={main ? 'text-red font-medium mainline-name' : ''}>{c.getValue()}</span>
@@ -44,15 +44,12 @@ function buildColumns(mainlineName: string | null) {
 
 export default function LimitUpTable() {
   const pool = useRadarStore((s) => s.snapshot?.limit_up_pool) ?? []
-  const mainSectors = useRadarStore((s) => s.snapshot?.main_sectors) ?? []
+  const themeRank = useRadarStore((s) => s.snapshot?.theme_rank) ?? []
   const selectedSector = useRadarStore((s) => s.selectedSector)
   const selectedThemeCodes = useRadarStore((s) => s.selectedThemeCodes)
 
-  const mainlineName = useMemo(
-    () => mainSectors.find((s) => s.label === '主线')?.name ?? null,
-    [mainSectors],
-  )
-  const columns = useMemo(() => buildColumns(mainlineName), [mainlineName])
+  const mainlineCodes = useMemo(() => themeRank[0]?.codes ?? [], [themeRank])
+  const columns = useMemo(() => buildColumns(mainlineCodes), [mainlineCodes])
 
   const data = useMemo(() => {
     let list = [...pool].sort((a, b) =>
