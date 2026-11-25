@@ -1,5 +1,5 @@
 import { useRadarStore } from '../../store/useRadarStore'
-import { hasConcept, formatPct } from '../../utils/formatters'
+import { formatPct } from '../../utils/formatters'
 import type { LimitUpPoolItem } from '../../types/market'
 
 // 连板数 -> 晋级率键：2板对应 1→2，3板对应 2→3，4板对应 3→4，5板及以上对应 5+
@@ -17,11 +17,11 @@ function promoColor(v: number): string {
 
 export default function LadderTree() {
   const pool = useRadarStore((s) => s.snapshot?.limit_up_pool) ?? []
-  const mainSectors = useRadarStore((s) => s.snapshot?.main_sectors) ?? []
+  const themeRank = useRadarStore((s) => s.snapshot?.theme_rank) ?? []
   const stats = useRadarStore((s) => s.snapshot?.stats)
   const setLensTarget = useRadarStore((s) => s.setLensTarget)
-  const mainlineName = mainSectors.find((s) => s.label === '主线')?.name ?? null
-  const isMain = (it: LimitUpPoolItem) => !!mainlineName && hasConcept(it.concepts, mainlineName)
+  const mainlineCodes = themeRank[0]?.codes ?? []
+  const isMain = (it: LimitUpPoolItem) => mainlineCodes.includes(it.thscode)
 
   const byBoard: Record<number, LimitUpPoolItem[]> = {}
   for (const it of pool) {
