@@ -32,7 +32,7 @@ async def compute_dragon_tiger_flow(client, days: int) -> dict:
         if not isinstance(data, dict):
             continue
         items = [it for it in (data.get("stock_items") or []) if it.get("range_days") == 1]
-        if latest_summary is None:
+        if items:
             latest_summary = _summary(items)
         for it in items:
             concepts = [c.get("name") for c in (it.get("concept_list") or []) if c and c.get("name")]

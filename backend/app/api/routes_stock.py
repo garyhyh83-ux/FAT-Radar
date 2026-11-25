@@ -76,10 +76,18 @@ async def _fetch_anomaly(client, thscode: str) -> dict | None:
 
 async def _fetch_dragon_tiger(client, thscode: str):
     try:
-        return await client.get(
+        today = datetime.now(_CN_TZ).strftime("%Y-%m-%d")
+        data = await client.get(
             "/api/a-share/special-data/dragon-tiger-stock-institution",
-            params={"thscode": thscode},
+            params={"thscode": thscode, "date": today},
         )
+        # 当日无上榜 → 回退默认（最近已披露交易日）
+        if isinstance(data, dict) and not (data.get("item") or []):
+            data = await client.get(
+                "/api/a-share/special-data/dragon-tiger-stock-institution",
+                params={"thscode": thscode},
+            )
+        return data
     except Exception:
         return None
 
