@@ -15,7 +15,7 @@ def _cache():
         "sentiment": {"phase": "发酵期", "advice": "进攻窗口"},
         "promotion_rates": {"1to2": 0.25, "2to3": 0.13},
     })
-    c.set_json("main_sectors", [{"name": "储能", "limit_up_count": 6, "tsi": 72.0, "label": "主线", "seal_money": 6e8, "max_board": 4}])
+    c.set_json("theme_rank", [{"name": "储能", "sub_concept": "钠电池", "lu": 6, "score": 72.0, "board": 4, "seal": 6e8, "codes": ["a", "b"]}])
     c.set_json("negative_sectors", [{"name": "白酒", "down_count": 4}])
     c.set_snapshot("limit_up_pool", {
         "a": {"seal_money": 2e8, "continue_day_cnt": 2},
@@ -38,8 +38,10 @@ def test_build_review_context():
     assert ctx["emotion"]["seal_rate"] == 0.62
     assert ctx["emotion"]["phase"] == "发酵期"
     assert ctx["main_sectors"][0]["name"] == "储能"
+    assert ctx["main_sectors"][0]["sub_concept"] == "钠电池"
+    assert ctx["main_sectors"][0]["lu"] == 6
     assert ctx["main_sectors"][0]["seal_money"] == 6.0
-    assert ctx["main_sectors"][0]["max_board"] == 4
+    assert ctx["main_sectors"][0]["board"] == 4
     assert ctx["ladder"] == {"2板": 2, "3板": 1, "4板": 0, "5板": 0, "6板": 0, "7板+": 1}
     assert ctx["total_seal_money"] == 5.0
     assert ctx["abnormal"]["severe_count"] == 2

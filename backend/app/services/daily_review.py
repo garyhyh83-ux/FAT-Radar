@@ -31,7 +31,7 @@ def build_system_prompt(extra: str = "") -> str:
 def build_review_context(cache, user_trades: list[dict] | None = None) -> dict:
     """从 Redis 缓存收集当天盘面数据，组装成精简 JSON（供 LLM 输入）。"""
     stats = cache.get_json("stats") or {}
-    main_sectors = cache.get_json("main_sectors") or []
+    theme_rank = cache.get_json("theme_rank") or []
     negative_sectors = cache.get_json("negative_sectors") or []
     abnormal = cache.get_json("abnormal_monitor") or []
     anomaly = cache.get_json("anomaly_analysis") or []
@@ -98,14 +98,14 @@ def build_review_context(cache, user_trades: list[dict] | None = None) -> dict:
         "total_seal_money": round(total_seal_money / 1e8, 2),
         "main_sectors": [
             {
-                "name": s.get("name"),
-                "limit_up_count": s.get("limit_up_count"),
-                "tsi": s.get("tsi"),
-                "label": s.get("label"),
-                "seal_money": round((s.get("seal_money") or 0) / 1e8, 2),
-                "max_board": s.get("max_board"),
+                "name": t.get("name"),
+                "sub_concept": t.get("sub_concept"),
+                "lu": t.get("lu"),
+                "score": t.get("score"),
+                "board": t.get("board"),
+                "seal_money": round((t.get("seal") or 0) / 1e8, 2),
             }
-            for s in main_sectors[:3]
+            for t in theme_rank[:3]
         ],
         "negative_sectors": [
             {"name": s.get("name"), "down_count": s.get("down_count")}
@@ -165,17 +165,17 @@ def build_intraday_context(cache) -> dict:
     """盘中实时上下文：情绪 + 主线（含爆发原因）+ 炸板数。"""
     stats = cache.get_json("stats") or {}
     sentiment = stats.get("sentiment") or {}
-    main_sectors = cache.get_json("main_sectors") or []
+    theme_rank = cache.get_json("theme_rank") or []
     break_pool = cache.get_snapshot("break_pool") or {}
     limit_up_pool = list((cache.get_snapshot("limit_up_pool") or {}).values())
 
-    mainline = next((s for s in main_sectors if s.get("label") == "主线"), None)
+    mainline = theme_rank[0] if theme_rank else None
+    mainline_codes = set(mainline.get("codes") or []) if mainline else set()
     mainline_reasons: list[str] = []
     if mainline:
-        mainline_name = mainline.get("name")
         seen: list[str] = []
         for it in limit_up_pool:
-            if mainline_name and mainline_name in (it.get("concepts") or []):
+            if it.get("thscode") in mainline_codes:
                 r = it.get("limit_up_reason")
                 if r and r not in seen:
                     seen.append(r)
@@ -192,13 +192,14 @@ def build_intraday_context(cache) -> dict:
             "phase": sentiment.get("phase"),
         },
         "main_sectors": [
-            {"name": s.get("name"), "tsi": s.get("tsi"), "limit_up_count": s.get("limit_up_count"), "label": s.get("label")}
-            for s in main_sectors[:3]
+            {"name": t.get("name"), "sub_concept": t.get("sub_concept"), "lu": t.get("lu"), "score": t.get("score")}
+            for t in theme_rank[:3]
         ],
         "mainline": {
             "name": (mainline or {}).get("name"),
-            "tsi": (mainline or {}).get("tsi"),
-            "limit_up_count": (mainline or {}).get("limit_up_count"),
+            "sub_concept": (mainline or {}).get("sub_concept"),
+            "lu": (mainline or {}).get("lu"),
+            "score": (mainline or {}).get("score"),
             "reasons": mainline_reasons,
         },
         "break_count": len(break_pool),
