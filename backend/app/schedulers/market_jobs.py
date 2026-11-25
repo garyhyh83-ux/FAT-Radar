@@ -932,6 +932,11 @@ class MarketJobs:
         for code, item in break_snap.items():
             item["concepts"] = stock_concept_names.get(code, [])
         self._cache.set_snapshot("break_pool", break_snap)
+
+        # 主题聚类（涨停原因聚合，供题材轮动/主线判断）
+        from app.services.theme_cluster import cluster_themes, theme_rank
+        theme_stats = cluster_themes(list(pool_snap.values()))
+        self._cache.set_json("theme_rank", theme_rank(theme_stats))
         down_snap = self._cache.get_snapshot("limit_down_pool") or {}
         for code, item in down_snap.items():
             item["concepts"] = stock_concept_names.get(code, [])
