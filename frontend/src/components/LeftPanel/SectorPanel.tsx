@@ -55,8 +55,9 @@ export default function SectorPanel() {
                   主线
                 </span>
               )}
-              <div className={`text-xs font-bold truncate mb-1.5 pr-9 ${c.name}`}>
-                {s.name}{s.sub_concept ? `--${s.sub_concept}` : ''}
+              <div className="flex items-baseline gap-1 truncate mb-1.5 pr-9">
+                <span className={`text-sm font-bold ${c.name}`}>{s.name}</span>
+                {s.sub_concept && <span className="text-[10px] text-gray truncate">--{s.sub_concept}</span>}
               </div>
               <div className="flex items-baseline gap-1 mb-1.5">
                 <span className={`tabular text-xl font-bold leading-none ${c.count}`}>{s.lu}</span>
