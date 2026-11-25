@@ -3,6 +3,7 @@ import * as echarts from 'echarts'
 import axios from 'axios'
 import type { SimTradeResponse, PaperTradeState } from '../../types/market'
 import { formatAmount } from '../../utils/formatters'
+import MarkdownContent from './MarkdownContent'
 
 const RED = '#FF3B5C'
 const GREEN = '#00D084'
@@ -235,7 +236,7 @@ export default function SimTrade() {
             <span className="w-[3px] h-[12px] bg-amber rounded-sm" />
             <span className="text-xs font-bold text-amber">策略归因（AI）</span>
           </div>
-          <div className="text-xs text-gray leading-relaxed whitespace-pre-wrap">{attribution}</div>
+          <MarkdownContent content={attribution} />
         </div>
       )}
 
