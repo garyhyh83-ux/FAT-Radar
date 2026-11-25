@@ -46,6 +46,7 @@ export default function LimitUpTable() {
   const pool = useRadarStore((s) => s.snapshot?.limit_up_pool) ?? []
   const mainSectors = useRadarStore((s) => s.snapshot?.main_sectors) ?? []
   const selectedSector = useRadarStore((s) => s.selectedSector)
+  const selectedThemeCodes = useRadarStore((s) => s.selectedThemeCodes)
 
   const mainlineName = useMemo(
     () => mainSectors.find((s) => s.label === '主线')?.name ?? null,
@@ -57,9 +58,10 @@ export default function LimitUpTable() {
     let list = [...pool].sort((a, b) =>
       (a.limit_up_time || '99:99').localeCompare(b.limit_up_time || '99:99'),
     )
-    if (selectedSector) list = list.filter((it) => hasConcept(it.concepts, selectedSector))
+    if (selectedThemeCodes) list = list.filter((it) => selectedThemeCodes.includes(it.thscode))
+    else if (selectedSector) list = list.filter((it) => hasConcept(it.concepts, selectedSector))
     return list
-  }, [pool, selectedSector])
+  }, [pool, selectedSector, selectedThemeCodes])
 
   return (
     <PoolTable columns={columns} data={data} />

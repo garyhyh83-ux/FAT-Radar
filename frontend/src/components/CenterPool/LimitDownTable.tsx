@@ -22,6 +22,9 @@ const columns = [
 export default function LimitDownTable() {
   const pool = useRadarStore((s) => s.snapshot?.limit_down_pool) ?? []
   const selectedSector = useRadarStore((s) => s.selectedSector)
-  const data = selectedSector ? pool.filter((it) => hasConcept(it.concepts, selectedSector)) : pool
+  const selectedThemeCodes = useRadarStore((s) => s.selectedThemeCodes)
+  const data = selectedThemeCodes
+    ? pool.filter((it) => selectedThemeCodes.includes(it.thscode))
+    : selectedSector ? pool.filter((it) => hasConcept(it.concepts, selectedSector)) : pool
   return <PoolTable columns={columns} data={data} />
 }

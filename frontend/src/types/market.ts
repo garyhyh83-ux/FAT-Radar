@@ -63,7 +63,7 @@ export interface YesterdayStats {
 
 export interface MainSector { name: string; limit_up_count: number; index_pct: number | null; label?: string; tsi?: number }
 export interface NegativeSector { name: string; index_code: string | null; index_pct: number | null; down_count: number }
-export interface ThemeRankItem { name: string; lu: number; seal: number; board: number; score: number }
+export interface ThemeRankItem { name: string; lu: number; seal: number; board: number; score: number; codes?: string[] }
 export interface SkyrocketItem { thscode: string; name: string; rank: number; rank_change: number; price_change_ratio_pct?: number | null }
 export interface HotRankItem { thscode: string; name: string; rank: number; heat: string | number | null; rank_change: number; price_change_ratio_pct?: number | null }
 

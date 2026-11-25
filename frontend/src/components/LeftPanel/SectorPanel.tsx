@@ -4,13 +4,19 @@ export default function SectorPanel() {
   const themeRank = useRadarStore((s) => s.snapshot?.theme_rank) ?? []
   const selectedSector = useRadarStore((s) => s.selectedSector)
   const setSelectedSector = useRadarStore((s) => s.setSelectedSector)
+  const setSelectedThemeCodes = useRadarStore((s) => s.setSelectedThemeCodes)
 
   const sectors = themeRank.slice(0, 3)
   const maxLu = Math.max(...sectors.map((s) => s.lu), 1)
 
-  function toggle(name: string) {
-    if (name === selectedSector) setSelectedSector(null)
-    else setSelectedSector(name)
+  function toggle(s: { name: string; codes?: string[] }) {
+    if (s.name === selectedSector) {
+      setSelectedSector(null)
+      setSelectedThemeCodes(null)
+    } else {
+      setSelectedSector(s.name)
+      setSelectedThemeCodes(s.codes ?? null)
+    }
   }
 
   function accent(i: number) {
@@ -42,7 +48,7 @@ export default function SectorPanel() {
           const widthPct = (s.lu / maxLu) * 100
           const c = accent(i)
           return (
-            <div key={s.name} onClick={() => toggle(s.name)}
+            <div key={s.name} onClick={() => toggle(s)}
               className={`relative overflow-hidden rounded-lg p-2.5 cursor-pointer transition-colors ${c.card} ${selectedSector === s.name ? 'ring-1 ring-red/60' : ''}`}>
               {i === 0 && (
                 <span className="absolute top-0 right-0 px-1.5 py-0.5 rounded-bl-lg bg-red text-white text-[10px] font-bold tracking-wider shadow-[0_0_10px_rgba(255,59,92,0.8)]">

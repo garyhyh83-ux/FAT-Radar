@@ -15,36 +15,47 @@ def load_themes() -> list[dict]:
 
 
 def cluster_themes(limit_up_pool: list[dict]) -> dict:
-    """涨停池按涨停原因聚合到主题，返回 {主题: {lu, seal, board, weight}}。
+    """涨停池按涨停原因聚合到主题，返回 {主题: {lu, seal, board, weight, codes}}。
 
-    一票可归多个主题；涨停原因为空时回退用概念标签匹配。
+    一票可归多个主题；涨停原因为空时回退用概念标签匹配。codes 为该主题命中的股票代码（供下钻）。
     """
     themes = load_themes()
     stats: dict = {}
-    for it in limit_up_pool:
-        reason = (it.get("limit_up_reason") or "").upper()
-        seal = it.get("max_seal_money") or it.get("seal_money") or 0
-        board = it.get("continue_day_cnt") or 1
-        matched = False
+
+    def _hit(it: dict, field: str) -> list[str]:
+        """返回该股票命中的主题名列表。"""
+        text = (it.get(field) or "").upper()
+        if not text:
+            return []
+        hits = []
         for t in themes:
             for kw in t.get("keywords", []):
-                if kw and kw.upper() in reason:
-                    s = stats.setdefault(t["name"], {"lu": 0, "seal": 0.0, "board": 0, "weight": t.get("weight", 1.0)})
-                    s["lu"] += 1
-                    s["seal"] += seal
-                    s["board"] = max(s["board"], board)
-                    matched = True
+                if kw and kw.upper() in text:
+                    hits.append(t["name"])
                     break
-        if not matched and not reason:
-            concepts = " ".join(str(c) for c in (it.get("concepts") or [])).upper()
-            for t in themes:
-                for kw in t.get("keywords", []):
-                    if kw and kw.upper() in concepts:
-                        s = stats.setdefault(t["name"], {"lu": 0, "seal": 0.0, "board": 0, "weight": t.get("weight", 1.0)})
-                        s["lu"] += 1
-                        s["seal"] += seal
-                        s["board"] = max(s["board"], board)
-                        break
+        return hits
+
+    for it in limit_up_pool:
+        code = it.get("thscode")
+        seal = it.get("max_seal_money") or it.get("seal_money") or 0
+        board = it.get("continue_day_cnt") or 1
+        reason = (it.get("limit_up_reason") or "").upper()
+
+        names = _hit(it, "limit_up_reason") if reason else []
+        if not names:
+            # 兜底：概念标签
+            concepts = " ".join(str(c) for c in (it.get("concepts") or []))
+            names = _hit({"x": concepts}, "x")
+
+        for name in names:
+            t = next((x for x in themes if x["name"] == name), None)
+            s = stats.setdefault(name, {"lu": 0, "seal": 0.0, "board": 0, "weight": (t or {}).get("weight", 1.0), "codes": []})
+            s["lu"] += 1
+            s["seal"] += seal
+            s["board"] = max(s["board"], board)
+            if code:
+                s["codes"].append(code)
+
     return stats
 
 
@@ -72,6 +83,7 @@ def theme_rank(stats: dict) -> list[dict]:
             "seal": s["seal"],
             "board": s["board"],
             "score": round(score, 1),
+            "codes": s.get("codes", []),
         })
     out.sort(key=lambda x: -x["score"])
     return out

@@ -5,6 +5,7 @@ interface RadarState {
   snapshot: RadarSnapshot | null
   flashMap: Record<string, string>
   selectedSector: string | null
+  selectedThemeCodes: string[] | null
   lensTarget: string | null
   lensTargetName: string | null
   lensHolding: Record<string, any> | null
@@ -16,6 +17,7 @@ interface RadarState {
   applyStats: (stats: Stats) => void
   clearFlash: (code: string) => void
   setSelectedSector: (s: string | null) => void
+  setSelectedThemeCodes: (codes: string[] | null) => void
   setLensTarget: (c: string | null, name?: string | null) => void
   setLensHolding: (h: Record<string, any> | null) => void
   setLastAlert: (a: { text: string; ts: number } | null) => void
@@ -48,6 +50,7 @@ export const useRadarStore = create<RadarState>((set, get) => ({
   snapshot: null,
   flashMap: {},
   selectedSector: null,
+  selectedThemeCodes: null,
   lensTarget: null,
   lensTargetName: null,
   lensHolding: null,
@@ -75,6 +78,7 @@ export const useRadarStore = create<RadarState>((set, get) => ({
       return { flashMap }
     }),
   setSelectedSector: (sector) => set({ selectedSector: sector }),
+  setSelectedThemeCodes: (codes) => set({ selectedThemeCodes: codes }),
   setLensTarget: (code, name) => set({ lensTarget: code, lensTargetName: name ?? null }),
   setLensHolding: (h) => set({ lensHolding: h }),
   setLastAlert: (a) => set({ lastAlert: a }),
