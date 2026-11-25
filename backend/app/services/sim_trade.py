@@ -65,33 +65,31 @@ def _run_method(method, dates, bars, day_pool, mainline, start_capital) -> dict:
     for d in dates:
         bought_today = None
 
-        # 1. 卖出（有持仓时）
+        # 1. 卖出（按卖法固定规则，不以后视镜看当日是否炸板）
         if holding:
             code = holding["code"]
-            sealed = _is_sealed(day_pool.get(d, []), code)
-            if not sealed:
-                bar = bars.get((d, code))
-                sell_price = _sell_price(method, bar)
-                if sell_price is not None and bar is not None:
-                    shares = holding["shares"]
-                    amount = sell_price * shares
-                    pnl = amount - holding["price"] * shares
-                    trades.append({
-                        "name": holding["name"],
-                        "code": code,
-                        "concept": holding["concept"],
-                        "buy_date": holding["buy_date"],
-                        "buy_time": holding.get("buy_time"),
-                        "buy_price": round(holding["price"], 2),
-                        "sell_date": d,
-                        "sell_price": round(sell_price, 2),
-                        "sell_method": SELL_LABELS[method],
-                        "shares": shares,
-                        "pnl": round(pnl, 2),
-                        "pnl_pct": round(pnl / (holding["price"] * shares), 4) if holding["price"] * shares else 0.0,
-                    })
-                    capital = amount
-                    holding = None
+            bar = bars.get((d, code))
+            sell_price = _sell_price(method, bar)
+            if sell_price is not None and bar is not None:
+                shares = holding["shares"]
+                amount = sell_price * shares
+                pnl = amount - holding["price"] * shares
+                trades.append({
+                    "name": holding["name"],
+                    "code": code,
+                    "concept": holding["concept"],
+                    "buy_date": holding["buy_date"],
+                    "buy_time": holding.get("buy_time"),
+                    "buy_price": round(holding["price"], 2),
+                    "sell_date": d,
+                    "sell_price": round(sell_price, 2),
+                    "sell_method": SELL_LABELS[method],
+                    "shares": shares,
+                    "pnl": round(pnl, 2),
+                    "pnl_pct": round(pnl / (holding["price"] * shares), 4) if holding["price"] * shares else 0.0,
+                })
+                capital = amount
+                holding = None
 
         # 2. 买入（空仓时）
         if not holding:
@@ -224,32 +222,31 @@ def advance_paper_trade(state: dict, date: str, pool: list[dict],
     """实时模拟盘单日推进：卖出（集合竞价开盘价）→ 买入（主线首板涨停价）→ 记净值。"""
     holding = state["holding"]
 
-    # 1. 卖出（有持仓且非买入日）
+    # 1. 卖出（次日集合竞价开盘价，无条件卖出，不以后视镜看炸板）
     if holding and holding["buy_date"] != date:
         code = holding["code"]
-        if not _is_sealed(pool, code):
-            open_price = open_price_map.get(code)
-            if open_price:
-                shares = holding["shares"]
-                amount = open_price * shares
-                pnl = amount - holding["price"] * shares
-                state["trades"].append({
-                    "name": holding["name"],
-                    "code": code,
-                    "concept": holding["concept"],
-                    "buy_date": holding["buy_date"],
-                    "buy_time": holding.get("buy_time"),
-                    "buy_price": round(holding["price"], 2),
-                    "sell_date": date,
-                    "sell_price": round(open_price, 2),
-                    "sell_method": "集合竞价开盘价",
-                    "shares": shares,
-                    "pnl": round(pnl, 2),
-                    "pnl_pct": round(pnl / (holding["price"] * shares), 4) if holding["price"] * shares else 0.0,
-                })
-                state["capital"] = amount
-                holding = None
-                state["holding"] = None
+        open_price = open_price_map.get(code)
+        if open_price:
+            shares = holding["shares"]
+            amount = open_price * shares
+            pnl = amount - holding["price"] * shares
+            state["trades"].append({
+                "name": holding["name"],
+                "code": code,
+                "concept": holding["concept"],
+                "buy_date": holding["buy_date"],
+                "buy_time": holding.get("buy_time"),
+                "buy_price": round(holding["price"], 2),
+                "sell_date": date,
+                "sell_price": round(open_price, 2),
+                "sell_method": "集合竞价开盘价",
+                "shares": shares,
+                "pnl": round(pnl, 2),
+                "pnl_pct": round(pnl / (holding["price"] * shares), 4) if holding["price"] * shares else 0.0,
+            })
+            state["capital"] = amount
+            holding = None
+            state["holding"] = None
 
     # 2. 买入（空仓）
     if not holding:
