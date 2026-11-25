@@ -164,7 +164,7 @@ function TopologyDiagram({ concept }: { concept: DragonTigerFlowConcept | undefi
 }
 
 export default function DragonTigerChart() {
-  const [days, setDays] = useState(5)
+  const [days, setDays] = useState(1)
   const [board, setBoard] = useState<Board>('all')
   const [data, setData] = useState<DragonTigerFlowData | null>(null)
   const [selIdx, setSelIdx] = useState(0)
@@ -195,6 +195,7 @@ export default function DragonTigerChart() {
   const valuesKey: 'values' | 'org_values' | 'hot_values' =
     board === 'org' ? 'org_values' : board === 'hot' ? 'hot_values' : 'values'
   const dates = data?.trade_dates ?? []
+  const topRaw = topFlowStocks(data?.raw_stocks ?? []).sort((a, b) => b.net - a.net)
 
   useEffect(() => {
     if (barsRef.current && !barsC.current) barsC.current = echarts.init(barsRef.current)
@@ -288,6 +289,22 @@ export default function DragonTigerChart() {
             <div className="text-base font-bold tabular" style={{ color: (color as string) || TEXT }}>{value}</div>
           </div>
         ))}
+      </div>
+
+      {/* 个股净买入榜（真实净额，不按概念拆分） */}
+      <div className="border border-[#4A6488] bg-panel rounded">
+        <div className="px-3 py-2 border-b border-panel">
+          <div className="text-xs text-[#EAF2FF] font-medium">个股净买入榜（当日真实净额）</div>
+          <div className="text-[10px] text-gray">不按概念拆分 · 红为净买入、绿为净卖出</div>
+        </div>
+        <div className="px-3 py-2 flex flex-wrap gap-2">
+          {topRaw.map((s) => (
+            <div key={s.name} className="px-2.5 py-1 rounded bg-[#12263A] border border-[#4A6488] text-xs">
+              <span className="text-[#EAF2FF]">{s.name}</span>
+              <span className={`ml-1.5 font-bold tabular ${s.net >= 0 ? 'text-red' : 'text-green'}`}>{signedYi(s.net)}</span>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* 概念流向图 + 排行 */}

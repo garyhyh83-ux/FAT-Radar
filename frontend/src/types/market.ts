@@ -117,6 +117,7 @@ export interface DragonTigerFlowSummary {
 export interface DragonTigerFlowData {
   days: number; trade_dates: string[];
   summary: DragonTigerFlowSummary; concepts: DragonTigerFlowConcept[];
+  raw_stocks?: DragonTigerFlowStock[];
 }
 
 export interface NewsFlashItem {

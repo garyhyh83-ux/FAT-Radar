@@ -23,6 +23,7 @@ async def compute_dragon_tiger_flow(client, days: int) -> dict:
     hot_day: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
     stock_net: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
     latest_summary: dict | None = None
+    raw_stock_net: dict[str, float] = {}
 
     for day in dates:
         data = await client.get(
@@ -34,6 +35,10 @@ async def compute_dragon_tiger_flow(client, days: int) -> dict:
         items = [it for it in (data.get("stock_items") or []) if it.get("range_days") == 1]
         if items:
             latest_summary = _summary(items)
+            raw_stock_net = {}
+            for it in items:
+                name = it.get("name") or ""
+                raw_stock_net[name] = raw_stock_net.get(name, 0) + (it.get("net_value") or 0)
         for it in items:
             concepts = [c.get("name") for c in (it.get("concept_list") or []) if c and c.get("name")]
             k = len(concepts)
@@ -71,6 +76,7 @@ async def compute_dragon_tiger_flow(client, days: int) -> dict:
         "days": days,
         "trade_dates": dates,  # yyyyMMdd，升序
         "summary": latest_summary or {},
+        "raw_stocks": [{"name": n, "net": v} for n, v in sorted(raw_stock_net.items(), key=lambda kv: -kv[1])],
         "concepts": concepts,
     }
 
