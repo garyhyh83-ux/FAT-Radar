@@ -271,9 +271,13 @@ async def watchlist_scan(request: Request):
     if not watchlist:
         return []
 
-    main_sectors = cache.get_json("main_sectors") or []
-    top3 = sorted(main_sectors, key=lambda s: -(s.get("tsi") or 0))[:3]
-    top3_names = [s.get("name") for s in top3 if s.get("name")]
+    from app.services.theme_cluster import load_themes
+    theme_rank = cache.get_json("theme_rank") or []
+    top3_names = [t.get("name") for t in theme_rank[:3] if t.get("name")]
+    top3_keywords: list[str] = []
+    for t in load_themes():
+        if t.get("name") in top3_names:
+            top3_keywords.extend(t.get("keywords", []))
 
     thscodes = [it.get("thscode") for it in watchlist if it.get("thscode")]
     name_map = {it.get("thscode"): it.get("name") for it in watchlist}
@@ -301,8 +305,8 @@ async def watchlist_scan(request: Request):
         )
         for entry in (data or {}).get("item") or []:
             stock = entry.get("thscode")
-            concepts = [x.get("name") for x in (entry.get("index_list") or []) if x.get("name")]
-            if any(c in top3_names for c in concepts):
+            concepts = " ".join(str(x.get("name")) for x in (entry.get("index_list") or []) if x.get("name"))
+            if any(kw and kw.upper() in concepts.upper() for kw in top3_keywords):
                 snap = snapshots.get(stock) or {}
                 result.append({
                     "thscode": stock,
