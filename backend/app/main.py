@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 import redis as redis_lib
 from fastapi import FastAPI
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from app.core.config import get_settings, detect_phase, now_cn
+from app.core.config import get_settings
 from app.core.ws_manager import ConnectionManager
 from app.clients.ths_client import ThsClient
 from app.clients.llm_client import LLMClient
@@ -33,14 +33,13 @@ def _ms_to_date(ms: int | None) -> str | None:
 
 
 async def _latest_trading_day_ms(client: ThsClient) -> int | None:
-    """最近交易日：盘前当天数据未生成时取上一交易日。"""
+    """最近交易日：天梯接口盘前不含当天，date_list[0] 天然就是最近交易日。"""
     try:
         ladder = await client.get("/api/a-share/special-data/limit-up-ladder")
         if isinstance(ladder, dict):
             date_list = (ladder.get("window") or {}).get("date_list", []) or []
             if date_list:
-                idx = 1 if detect_phase(now_cn()) == "premarket" and len(date_list) > 1 else 0
-                return _day_ms(date_list[idx])
+                return _day_ms(date_list[0])
     except Exception:
         pass
     return None
