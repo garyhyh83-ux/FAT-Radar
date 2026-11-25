@@ -7,12 +7,12 @@ NOISE_CODE = "600002.SH"
 
 def _build_archive():
     db = DuckDBArchive(":memory:")
-    # D1 涨停池：主线 AI（有二板）里最早首板 = 首板票 09:30
+    # D1 涨停池：主线 机器人（有二板）里最早首板 = 首板票 09:30
     db.replace_limit_up("2026-11-10", [
         {"date": "2026-11-10", "thscode": MAIN_CODE, "name": "首板票", "limit_up_time": "09:30",
-         "reason": "AI", "continue_day_cnt": 1, "seal_money": 1e8},
+         "reason": "机器人", "continue_day_cnt": 1, "seal_money": 1e8},
         {"date": "2026-11-10", "thscode": "600003.SH", "name": "二板票", "limit_up_time": "09:35",
-         "reason": "AI", "continue_day_cnt": 2, "seal_money": 1e8},
+         "reason": "机器人", "continue_day_cnt": 2, "seal_money": 1e8},
         {"date": "2026-11-10", "thscode": NOISE_CODE, "name": "杂毛首板", "limit_up_time": "09:40",
          "reason": "白酒", "continue_day_cnt": 1, "seal_money": 1e8},
     ])

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from app.services.tsi import aggregate_concept_stats, concept_tsi
-
 START_CAPITAL = 30_000.0
 
 SELL_METHODS = ["auction", "t0945", "t1000", "ma_break"]
@@ -14,28 +12,23 @@ SELL_LABELS = {
 
 
 def simulate_trade(archive, days: int, start_capital: float = START_CAPITAL) -> dict:
-    """主线首板打板 + 次日卖（四种卖法独立回测）。"""
+    """主线首板打板 + 次日卖（四种卖法独立回测）。主线 = 主题聚类 top1。"""
     dates = sorted(archive.trading_dates(days))
     bars = archive.bars_map(dates)
 
-    # 预加载每日涨停池/炸板/概念
+    # 预加载每日涨停池
     day_pool: dict[str, list[dict]] = {}
-    day_break: dict[str, set[str]] = {}
-    day_concepts: dict[str, dict[str, set[str]]] = {}
     for d in dates:
         day_pool[d] = archive.pool_rows(d)
-        day_break[d] = set(archive.break_codes(d))
-        day_concepts[d] = archive.stock_concepts_map(d)
 
-    # 每日主线（TSI 最高且有连板）
-    mainline: dict[str, str | None] = {}
+    # 每日主线（主题聚类 top1 主题的股票代码）
+    mainline: dict[str, tuple[str | None, set[str]]] = {}
     for d in dates:
-        pool = day_pool[d]
-        mainline[d] = _mainline_concept(pool, day_break[d], day_concepts[d])
+        mainline[d] = _mainline_theme(day_pool[d])
 
     results = {}
     for method in SELL_METHODS:
-        results[method] = _run_method(method, dates, bars, day_pool, mainline, day_concepts, start_capital)
+        results[method] = _run_method(method, dates, bars, day_pool, mainline, start_capital)
 
     return {
         "days": days,
@@ -45,20 +38,23 @@ def simulate_trade(archive, days: int, start_capital: float = START_CAPITAL) -> 
     }
 
 
-def _mainline_concept(pool, break_codes, concepts) -> str | None:
-    """主线概念 = TSI 最高且有连板（2 板+）。"""
-    if not pool:
-        return None
-    lu_detail = {it["thscode"]: {"board": it["continue_day_cnt"] or 1, "seal": it["seal_money"] or 0} for it in pool}
-    stats = aggregate_concept_stats(lu_detail, break_codes, concepts)
-    tsi_map = concept_tsi(stats)
-    for c, _ in sorted(tsi_map.items(), key=lambda kv: -kv[1]):
-        if stats[c]["board"] >= 2:
-            return c
-    return None
+def _mainline_theme(pool: list[dict]) -> tuple[str | None, set[str]]:
+    """主题聚类选主线：返回 (主线主题名, 主线股票代码集合)。"""
+    from app.services.theme_cluster import cluster_themes, theme_rank
+    normalized = [{
+        "thscode": it.get("thscode"),
+        "limit_up_reason": it.get("limit_up_reason") or it.get("reason"),
+        "max_seal_money": it.get("max_seal_money") or it.get("seal_money") or 0,
+        "continue_day_cnt": it.get("continue_day_cnt") or 1,
+    } for it in pool]
+    rank = theme_rank(cluster_themes(normalized))
+    if not rank:
+        return None, set()
+    top = rank[0]
+    return top.get("name"), set(top.get("codes") or [])
 
 
-def _run_method(method, dates, bars, day_pool, mainline, day_concepts, start_capital) -> dict:
+def _run_method(method, dates, bars, day_pool, mainline, start_capital) -> dict:
     capital = start_capital
     trades = []
     curve = []
@@ -97,9 +93,9 @@ def _run_method(method, dates, bars, day_pool, mainline, day_concepts, start_cap
 
         # 2. 买入（空仓时）
         if not holding:
-            ml = mainline.get(d)
-            if ml:
-                buy = _find_first_board(day_pool.get(d, []), day_concepts.get(d, {}), ml, bars, d)
+            ml_name, ml_codes = mainline.get(d) or (None, set())
+            if ml_codes:
+                buy = _find_first_board(day_pool.get(d, []), ml_codes, ml_name, bars, d)
                 if buy:
                     shares = int(capital / buy["price"] / 100) * 100
                     if shares > 0:
@@ -166,14 +162,13 @@ def _is_sealed(pool: list[dict], code: str) -> bool:
     return any(it["thscode"] == code for it in pool)
 
 
-def _find_first_board(pool: list[dict], concepts: dict[str, set[str]], mainline_code: str, bars, date: str) -> dict | None:
-    """主线概念里第一个上板的首板（continue_day_cnt==1，涨停时间最早）。"""
+def _find_first_board(pool: list[dict], mainline_codes: set[str], theme_name: str | None, bars, date: str) -> dict | None:
+    """主线主题里第一个上板的首板（continue_day_cnt==1，涨停时间最早）。"""
     candidates = []
     for it in pool:
-        if (it["continue_day_cnt"] or 0) != 1:
+        if it.get("thscode") not in mainline_codes:
             continue
-        cs = concepts.get(it["thscode"]) or set()
-        if mainline_code not in cs:
+        if (it.get("continue_day_cnt") or 0) != 1:
             continue
         bar = bars.get((date, it["thscode"]))
         if not bar or not bar.get("close"):
@@ -181,7 +176,7 @@ def _find_first_board(pool: list[dict], concepts: dict[str, set[str]], mainline_
         candidates.append({
             "code": it["thscode"],
             "name": it["name"],
-            "concept": mainline_code,
+            "concept": theme_name,
             "price": bar["close"],  # 涨停价 ≈ 收盘价
             "time": it.get("limit_up_time") or "99:99",
         })
@@ -221,8 +216,8 @@ def init_paper_state(start_capital: float = START_CAPITAL) -> dict:
     }
 
 
-def advance_paper_trade(state: dict, date: str, pool: list[dict], break_codes: set,
-                        concepts: dict[str, set[str]], open_price_map: dict[str, float],
+def advance_paper_trade(state: dict, date: str, pool: list[dict],
+                        open_price_map: dict[str, float],
                         close_price_map: dict[str, float]) -> dict:
     """实时模拟盘单日推进：卖出（集合竞价开盘价）→ 买入（主线首板涨停价）→ 记净值。"""
     holding = state["holding"]
@@ -256,9 +251,9 @@ def advance_paper_trade(state: dict, date: str, pool: list[dict], break_codes: s
 
     # 2. 买入（空仓）
     if not holding:
-        ml = _mainline_concept(pool, break_codes, concepts)
-        if ml:
-            buy = _find_first_board_live(pool, concepts, ml, close_price_map)
+        ml_name, ml_codes = _mainline_theme(pool)
+        if ml_codes:
+            buy = _find_first_board_live(pool, ml_codes, ml_name, close_price_map)
             if buy:
                 shares = int(state["capital"] / buy["price"] / 100) * 100
                 if shares > 0:
@@ -284,14 +279,14 @@ def advance_paper_trade(state: dict, date: str, pool: list[dict], break_codes: s
     return state
 
 
-def _find_first_board_live(pool: list[dict], concepts: dict[str, set[str]], mainline_code: str,
+def _find_first_board_live(pool: list[dict], mainline_codes: set[str], theme_name: str | None,
                            close_price_map: dict[str, float]) -> dict | None:
-    """实时：主线概念里第一个上板的首板（continue_day_cnt==1，涨停时间最早）。"""
+    """实时：主线主题里第一个上板的首板（continue_day_cnt==1，涨停时间最早）。"""
     candidates = []
     for it in pool:
-        if (it["continue_day_cnt"] or 0) != 1:
+        if it.get("thscode") not in mainline_codes:
             continue
-        if mainline_code not in (concepts.get(it["thscode"]) or set()):
+        if (it.get("continue_day_cnt") or 0) != 1:
             continue
         price = close_price_map.get(it["thscode"])
         if not price:
@@ -299,7 +294,7 @@ def _find_first_board_live(pool: list[dict], concepts: dict[str, set[str]], main
         candidates.append({
             "code": it["thscode"],
             "name": it["name"],
-            "concept": mainline_code,
+            "concept": theme_name,
             "price": price,
             "time": it.get("limit_up_time") or "99:99",
         })

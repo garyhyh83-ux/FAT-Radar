@@ -496,7 +496,7 @@ class MarketJobs:
         self._cache.set_json(key, summaries[:100], ttl=7 * 86400)
 
     async def paper_trade_tick(self) -> None:
-        """实时模拟盘：每个交易日推进一次（卖出→买入→记净值）。"""
+        """实时模拟盘：每个交易日推进一次（卖出→买入→记净值）。主线 = 主题聚类 top1。"""
         from app.services.sim_trade import init_paper_state, advance_paper_trade
         today = now_cn().strftime("%Y-%m-%d")
         state = self._cache.get_json("paper_trade") or init_paper_state()
@@ -504,17 +504,9 @@ class MarketJobs:
             return
 
         pool = self._cache.get_snapshot("limit_up_pool") or {}
-        break_codes = set((self._cache.get_snapshot("break_pool") or {}).keys())
         pool_list = list(pool.values())
         if not pool_list:
             return
-
-        # 概念映射
-        codes = [it["thscode"] for it in pool_list if it.get("thscode")]
-        concept_rows = await self._fetch_concept_rows(codes)
-        concepts: dict[str, set[str]] = {}
-        for code, concept in concept_rows:
-            concepts.setdefault(code, set()).add(concept)
 
         # 买入价 = 涨停价（池内 last_price）
         close_price_map = {it["thscode"]: it.get("last_price") or 0 for it in pool_list if it.get("thscode")}
@@ -529,7 +521,7 @@ class MarketJobs:
                     if q.get("thscode") and q.get("open_price"):
                         open_price_map[q["thscode"]] = q["open_price"]
 
-        state = advance_paper_trade(state, today, pool_list, break_codes, concepts, open_price_map, close_price_map)
+        state = advance_paper_trade(state, today, pool_list, open_price_map, close_price_map)
         self._cache.set_json("paper_trade", state)
 
     async def poll_abnormal_history(self) -> None:
