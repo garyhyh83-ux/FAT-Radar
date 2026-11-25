@@ -44,7 +44,7 @@ export default function SimTrade() {
   useEffect(() => {
     loadData()
     loadPaper()
-    const timer = setInterval(loadPaper, 30000)  // 实时状态 30s 轮询
+    const timer = setInterval(() => { loadData(); loadPaper() }, 30000)  // 回测 + 实时状态 30s 轮询
     return () => clearInterval(timer)
   }, [])
 
