@@ -32,6 +32,7 @@ export default function PoolTabs() {
   const [active, setActive] = useState(before930 ? 'auction' : 'limitup')
   const selectedSector = useRadarStore((s) => s.selectedSector)
   const setSelectedSector = useRadarStore((s) => s.setSelectedSector)
+  const setSelectedThemeCodes = useRadarStore((s) => s.setSelectedThemeCodes)
   const C = tabs.find((t) => t.key === active)!.C
   return (
     <div className="bg-panel rounded p-3 flex flex-col h-full">
@@ -53,7 +54,7 @@ export default function PoolTabs() {
       {selectedSector && (
         <div className="flex items-center gap-2 mb-2 px-3 py-1 rounded bg-amber/20 border border-amber text-amber text-sm">
           <span>题材：{selectedSector}</span>
-          <button onClick={() => setSelectedSector(null)} className="ml-auto text-amber hover:text-white">×</button>
+          <button onClick={() => { setSelectedSector(null); setSelectedThemeCodes(null) }} className="ml-auto text-amber hover:text-white">×</button>
         </div>
       )}
       <div className="flex-1 overflow-auto"><C /></div>
