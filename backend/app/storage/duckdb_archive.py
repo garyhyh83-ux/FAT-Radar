@@ -81,6 +81,14 @@ class DuckDBArchive:
             )
             """
         )
+        self._conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS theme_rank_history (
+                date VARCHAR, rank INTEGER, name VARCHAR, score DOUBLE, lu INTEGER,
+                PRIMARY KEY (date, rank)
+            )
+            """
+        )
 
     def append_limit_up(self, rows: list[dict]) -> None:
         self._conn.executemany(
@@ -201,6 +209,32 @@ class DuckDBArchive:
     def list_user_trade_dates(self) -> list[str]:
         rows = self._conn.execute("SELECT DISTINCT date FROM user_trades ORDER BY date DESC").fetchall()
         return [r[0] for r in rows]
+
+    def save_theme_rank(self, date: str, rank_list: list[dict]) -> None:
+        """按交易日幂等保存主题热度榜（前 N）。"""
+        self._conn.execute("DELETE FROM theme_rank_history WHERE date = ?", [date])
+        if rank_list:
+            self._conn.executemany(
+                "INSERT INTO theme_rank_history VALUES (?, ?, ?, ?, ?)",
+                [(date, i + 1, t.get("name"), t.get("score"), t.get("lu")) for i, t in enumerate(rank_list)],
+            )
+
+    def get_theme_rank_history(self, days: int = 20) -> list[dict]:
+        """近 N 个交易日的主题热度榜（降序日期），返回 [{date, top:[{rank,name,score,lu}]}]。"""
+        rows = self._conn.execute(
+            "SELECT date, rank, name, score, lu FROM theme_rank_history ORDER BY date DESC, rank ASC"
+        ).fetchall()
+        dates: list[str] = []
+        result: dict[str, list] = {}
+        for r in rows:
+            d = r[0]
+            if d not in result:
+                if len(dates) >= days:
+                    break
+                dates.append(d)
+                result[d] = []
+            result[d].append({"rank": r[1], "name": r[2], "score": r[3], "lu": r[4]})
+        return [{"date": d, "top": result[d]} for d in dates]
 
     def list_report_dates(self) -> list[str]:
         rows = self._conn.execute("SELECT DISTINCT date FROM llm_reports ORDER BY date DESC").fetchall()

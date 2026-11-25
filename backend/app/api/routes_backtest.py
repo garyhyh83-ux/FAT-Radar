@@ -320,6 +320,16 @@ async def watchlist_scan(request: Request):
     return result
 
 
+@router.get("/api/radar/theme-rotation")
+async def theme_rotation(request: Request, days: int = 20):
+    """近 N 个交易日的主题热度榜（题材轮动历史）。"""
+    days = max(1, min(days, 60))
+    archive = getattr(request.app.state, "archive", None)
+    if archive is None:
+        return []
+    return archive.get_theme_rank_history(days)
+
+
 @router.get("/api/radar/user-trades")
 async def user_trades_get(request: Request, date: str | None = None):
     """某天的用户完整成交流水；date 缺省时取最新有流水的交易日。"""
