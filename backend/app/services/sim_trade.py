@@ -41,14 +41,16 @@ def simulate_trade(archive, days: int, start_capital: float = START_CAPITAL) -> 
 def _mainline_theme(pool: list[dict]) -> tuple[str | None, set[str]]:
     """主题聚类选主线：返回 (主线主题名, 主线股票代码集合)。
 
-    与前端 theme_rank 同源：保留 concepts 等原始字段，仅把归档池的 reason 映射为 limit_up_reason。
+    只用实时池与归档池共有的字段（涨停原因 + 封单额 + 连板数），
+    避免 concepts（归档池没有）与 max_seal_money（归档池没有）造成实时盘与回测口径不一致。
     """
     from app.services.theme_cluster import cluster_themes, theme_rank
-    normalized = []
-    for it in pool:
-        item = dict(it)
-        item["limit_up_reason"] = item.get("limit_up_reason") or item.get("reason")
-        normalized.append(item)
+    normalized = [{
+        "thscode": it.get("thscode"),
+        "limit_up_reason": it.get("limit_up_reason") or it.get("reason"),
+        "seal_money": it.get("seal_money") or it.get("max_seal_money") or 0,
+        "continue_day_cnt": it.get("continue_day_cnt") or 1,
+    } for it in pool]
     rank = theme_rank(cluster_themes(normalized))
     if not rank:
         return None, set()
