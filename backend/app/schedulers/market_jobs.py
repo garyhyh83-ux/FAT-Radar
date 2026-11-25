@@ -1124,10 +1124,10 @@ class MarketJobs:
         union = list(dict.fromkeys(d_codes + d1_codes))
         await self._archive_bars(union, d_ms, d1_ms)
 
-        # 主题热度榜归档（题材轮动历史，前3）
+        # 主题热度榜归档（题材轮动历史：最强前3 + 最弱后3）
         theme_rank = self._cache.get_json("theme_rank") or []
         if theme_rank:
-            self._archive.save_theme_rank(d1, theme_rank[:3])
+            self._archive.save_theme_rank(d1, theme_rank[:3], list(reversed(theme_rank[-3:])))
 
         # 完成标记最后写：所有步骤成功后 has_date(d1) 才为真（幂等可重入）
         self._archive.upsert_daily_stats({

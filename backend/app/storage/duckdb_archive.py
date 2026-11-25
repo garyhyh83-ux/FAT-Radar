@@ -81,11 +81,18 @@ class DuckDBArchive:
             )
             """
         )
+        # 迁移：旧 theme_rank_history 无 type 字段则删除重建
+        try:
+            cols = [r[0] for r in self._conn.execute("DESCRIBE theme_rank_history").fetchall()]
+            if cols and "type" not in cols:
+                self._conn.execute("DROP TABLE theme_rank_history")
+        except Exception:
+            pass
         self._conn.execute(
             """
             CREATE TABLE IF NOT EXISTS theme_rank_history (
-                date VARCHAR, rank INTEGER, name VARCHAR, score DOUBLE, lu INTEGER,
-                PRIMARY KEY (date, rank)
+                date VARCHAR, type VARCHAR, rank INTEGER, name VARCHAR, score DOUBLE, lu INTEGER,
+                PRIMARY KEY (date, type, rank)
             )
             """
         )
@@ -210,31 +217,35 @@ class DuckDBArchive:
         rows = self._conn.execute("SELECT DISTINCT date FROM user_trades ORDER BY date DESC").fetchall()
         return [r[0] for r in rows]
 
-    def save_theme_rank(self, date: str, rank_list: list[dict]) -> None:
-        """按交易日幂等保存主题热度榜（前 N）。"""
+    def save_theme_rank(self, date: str, strong_list: list[dict], weak_list: list[dict]) -> None:
+        """按交易日幂等保存主题热度榜（最强前3 + 最弱后3）。"""
         self._conn.execute("DELETE FROM theme_rank_history WHERE date = ?", [date])
-        if rank_list:
+        rows: list[tuple] = []
+        for i, t in enumerate(strong_list):
+            rows.append((date, "strong", i + 1, t.get("name"), t.get("score"), t.get("lu")))
+        for i, t in enumerate(weak_list):
+            rows.append((date, "weak", i + 1, t.get("name"), t.get("score"), t.get("lu")))
+        if rows:
             self._conn.executemany(
-                "INSERT INTO theme_rank_history VALUES (?, ?, ?, ?, ?)",
-                [(date, i + 1, t.get("name"), t.get("score"), t.get("lu")) for i, t in enumerate(rank_list)],
+                "INSERT INTO theme_rank_history VALUES (?, ?, ?, ?, ?, ?)", rows
             )
 
     def get_theme_rank_history(self, days: int = 20) -> list[dict]:
-        """近 N 个交易日的主题热度榜（降序日期），返回 [{date, top:[{rank,name,score,lu}]}]。"""
+        """近 N 个交易日的主题热度榜（降序日期），返回 [{date, strong:[...], weak:[...]}]。"""
         rows = self._conn.execute(
-            "SELECT date, rank, name, score, lu FROM theme_rank_history ORDER BY date DESC, rank ASC"
+            "SELECT date, type, rank, name, score, lu FROM theme_rank_history ORDER BY date DESC, type ASC, rank ASC"
         ).fetchall()
         dates: list[str] = []
-        result: dict[str, list] = {}
+        result: dict[str, dict] = {}
         for r in rows:
             d = r[0]
             if d not in result:
                 if len(dates) >= days:
                     break
                 dates.append(d)
-                result[d] = []
-            result[d].append({"rank": r[1], "name": r[2], "score": r[3], "lu": r[4]})
-        return [{"date": d, "top": result[d]} for d in dates]
+                result[d] = {"strong": [], "weak": []}
+            result[d][r[1]].append({"rank": r[2], "name": r[3], "score": r[4], "lu": r[5]})
+        return [{"date": d, "strong": result[d]["strong"], "weak": result[d]["weak"]} for d in dates]
 
     def list_report_dates(self) -> list[str]:
         rows = self._conn.execute("SELECT DISTINCT date FROM llm_reports ORDER BY date DESC").fetchall()
