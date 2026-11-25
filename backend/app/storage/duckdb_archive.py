@@ -1,4 +1,5 @@
 from __future__ import annotations
+import json
 import duckdb
 
 
@@ -12,10 +13,20 @@ class DuckDBArchive:
             """
             CREATE TABLE IF NOT EXISTS limit_up_pool (
                 date VARCHAR, thscode VARCHAR, name VARCHAR, limit_up_time VARCHAR,
-                reason VARCHAR, continue_day_cnt INTEGER, seal_money DOUBLE
+                reason VARCHAR, continue_day_cnt INTEGER, seal_money DOUBLE,
+                max_seal_money DOUBLE, concepts VARCHAR
             )
             """
         )
+        # 迁移：旧表补 max_seal_money / concepts 字段（历史数据为 NULL，回测时回退用 seal_money）
+        try:
+            self._conn.execute("ALTER TABLE limit_up_pool ADD COLUMN max_seal_money DOUBLE")
+        except Exception:
+            pass
+        try:
+            self._conn.execute("ALTER TABLE limit_up_pool ADD COLUMN concepts VARCHAR")
+        except Exception:
+            pass
         self._conn.execute(
             """
             CREATE TABLE IF NOT EXISTS daily_bars (
@@ -99,9 +110,10 @@ class DuckDBArchive:
 
     def append_limit_up(self, rows: list[dict]) -> None:
         self._conn.executemany(
-            "INSERT INTO limit_up_pool VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO limit_up_pool VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [(r["date"], r["thscode"], r["name"], r["limit_up_time"],
-              r["reason"], r["continue_day_cnt"], r["seal_money"]) for r in rows],
+              r["reason"], r["continue_day_cnt"], r["seal_money"],
+              r.get("max_seal_money"), r.get("concepts")) for r in rows],
         )
 
     def replace_limit_up(self, date: str, rows: list[dict]) -> None:
@@ -154,12 +166,22 @@ class DuckDBArchive:
 
     def pool_rows(self, date: str) -> list[dict]:
         rows = self._conn.execute(
-            "SELECT thscode, name, reason, continue_day_cnt, seal_money, limit_up_time "
+            "SELECT thscode, name, reason, continue_day_cnt, seal_money, limit_up_time, max_seal_money, concepts "
             "FROM limit_up_pool WHERE date = ?",
             [date],
         ).fetchall()
-        return [{"thscode": r[0], "name": r[1], "reason": r[2],
-                 "continue_day_cnt": r[3], "seal_money": r[4], "limit_up_time": r[5]} for r in rows]
+        out = []
+        for r in rows:
+            concepts = []
+            if r[7]:
+                try:
+                    concepts = json.loads(r[7])
+                except Exception:
+                    concepts = []
+            out.append({"thscode": r[0], "name": r[1], "reason": r[2],
+                        "continue_day_cnt": r[3], "seal_money": r[4], "limit_up_time": r[5],
+                        "max_seal_money": r[6], "concepts": concepts})
+        return out
 
     def all_pool_codes(self) -> list[str]:
         rows = self._conn.execute("SELECT DISTINCT thscode FROM limit_up_pool").fetchall()

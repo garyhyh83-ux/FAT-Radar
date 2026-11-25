@@ -1,4 +1,5 @@
 from __future__ import annotations
+import json
 import logging
 from datetime import datetime, timedelta
 from app.core.config import CN_TZ, Settings, detect_phase, now_cn
@@ -1086,7 +1087,8 @@ class MarketJobs:
         d1_pool = await self._fetch_pool_all(d1_ms)
         if d1_pool is None:
             return
-        self._archive.replace_limit_up(d1, _pool_rows(d1, d1_pool))
+        d1_concepts = await self._fetch_concept_names([it.get("thscode") for it in d1_pool if it.get("thscode")])
+        self._archive.replace_limit_up(d1, _pool_rows(d1, d1_pool, d1_concepts))
 
         # D1 情绪统计（稍后与完成标记一起写）
         stats = await self._fetch("/api/a-share/special-data/limit-up-statistics",
@@ -1156,6 +1158,26 @@ class MarketJobs:
                         if isinstance(x, dict) and x.get("thscode") and not is_noise_concept(x.get("name", "")):
                             rows.append((code, x["thscode"]))
         return rows
+
+    async def _fetch_concept_names(self, codes: list[str]) -> dict[str, list[str]]:
+        """个股 -> 概念名列表（供主题聚类兜底匹配，归档用）。"""
+        stock_names: dict[str, list[str]] = {}
+        for i in range(0, len(codes), 100):
+            batch = codes[i:i + 100]
+            data = await self._fetch("/api/a-share-index/constituents/ths-index-list-by-stock",
+                                     params={"thscode": ",".join(batch), "type": "cn_concept"})
+            if not isinstance(data, dict):
+                continue
+            for entry in (data.get("item") or []):
+                code = entry.get("thscode")
+                if not code:
+                    continue
+                names = [x.get("name") for x in (entry.get("index_list") or [])
+                         if isinstance(x, dict) and x.get("type") == "cn_concept"
+                         and x.get("name") and not is_noise_concept(x.get("name"))]
+                if names:
+                    stock_names[code] = names
+        return stock_names
 
     async def _backfill_bars(self, codes: list[str], start_ms: int, end_ms: int) -> None:
         """批量拉日线并归档。"""
@@ -1255,7 +1277,7 @@ def _as_model(d: dict):
     return LimitUpPoolItem(**d)
 
 
-def _pool_rows(date: str, items: list[dict]) -> list[dict]:
+def _pool_rows(date: str, items: list[dict], concepts_map: dict[str, list[str]] | None = None) -> list[dict]:
     return [{
         "date": date,
         "thscode": it.get("thscode"),
@@ -1264,6 +1286,8 @@ def _pool_rows(date: str, items: list[dict]) -> list[dict]:
         "reason": it.get("limit_up_reason"),
         "continue_day_cnt": it.get("continue_day_cnt") or 0,
         "seal_money": it.get("seal_money"),
+        "max_seal_money": it.get("max_seal_money"),
+        "concepts": json.dumps(concepts_map.get(it.get("thscode"), []) if concepts_map else [], ensure_ascii=False),
     } for it in items if it.get("thscode")]
 
 
