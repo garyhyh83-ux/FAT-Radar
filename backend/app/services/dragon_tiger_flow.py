@@ -8,9 +8,9 @@ def _to_date(yyyymmdd: str) -> str:
 
 
 async def compute_dragon_tiger_flow(client, days: int) -> dict:
-    """龙虎榜概念资金流：近 N 交易日，按概念等分净额并累计。
+    """龙虎榜资金流：近 N 交易日，按涨停原因首个关键词（驱动概念）归属净额并累计。
 
-    一只股票有多个概念时按概念数等分净额，保证概念聚合总额守恒。
+    一只股票的净买入归属到其涨停原因的第一个关键词（驱动概念），不按概念标签等分。
     默认只纳入 range_days=1（当日榜），避免 1 日榜与 3 日榜重复。
     同时产出 net / org / hot 三条累计轨迹（全部榜 / 机构 / 游资）。
     """
@@ -40,19 +40,22 @@ async def compute_dragon_tiger_flow(client, days: int) -> dict:
                 name = it.get("name") or ""
                 raw_stock_net[name] = raw_stock_net.get(name, 0) + (it.get("net_value") or 0)
         for it in items:
-            concepts = [c.get("name") for c in (it.get("concept_list") or []) if c and c.get("name")]
-            k = len(concepts)
-            if k == 0:
+            # 驱动概念 = 涨停原因的第一个关键词（非等分概念标签）
+            reason = (it.get("limit_reason") or "").strip()
+            primary = reason.split("+")[0].strip() if reason else ""
+            if not primary:
+                concepts = [c.get("name") for c in (it.get("concept_list") or []) if c and c.get("name")]
+                primary = concepts[0] if concepts else ""
+            if not primary:
                 continue
             net = it.get("net_value") or 0
             org = it.get("org_net_value") or 0
             hot = it.get("hot_money_net_value") or 0
             name = it.get("name") or ""
-            for c in concepts:
-                net_day[c][day] += net / k
-                org_day[c][day] += org / k
-                hot_day[c][day] += hot / k
-                stock_net[c][name] += net / k
+            net_day[primary][day] += net
+            org_day[primary][day] += org
+            hot_day[primary][day] += hot
+            stock_net[primary][name] += net
 
     concepts = []
     for c in net_day:

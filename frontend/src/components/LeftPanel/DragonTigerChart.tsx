@@ -359,7 +359,7 @@ export default function DragonTigerChart() {
       </div>
 
       <div className="text-[10px] text-gray leading-snug border-t border-panel pt-2">
-        一股多概念按概念数等分净额，保证概念总额与股票总额守恒。口径：全部榜=net_value、机构榜=org_net_value、游资榜=hot_money_net_value；仅纳入当日榜（range_days=1）。数据源：同花顺金融数据 API · 交易日级收盘榜单，非投资建议。
+        净额按涨停原因首个关键词（驱动概念）归属，不按概念标签等分。口径：全部榜=net_value、机构榜=org_net_value、游资榜=hot_money_net_value；仅纳入当日榜（range_days=1）。数据源：同花顺金融数据 API · 交易日级收盘榜单，非投资建议。
       </div>
     </div>
   )
