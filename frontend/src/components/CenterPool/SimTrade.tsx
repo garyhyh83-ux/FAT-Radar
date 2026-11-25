@@ -140,7 +140,7 @@ export default function SimTrade() {
           </div>
           {paper.holding ? (
             <div className="mt-2 text-xs text-[#E5E7EB]">
-              持仓 <b className="text-amber">{paper.holding.name}</b>（{paper.holding.code.split('.')[0]}）· 买入 {paper.holding.buy_date} · 成本 {paper.holding.price.toFixed(2)} · {paper.holding.shares} 股
+              持仓 <b className="text-amber">{paper.holding.name}</b>（{paper.holding.code.split('.')[0]}）· 买入 {paper.holding.buy_date} {paper.holding.buy_time ?? ''} · 成本 {paper.holding.price.toFixed(2)} · {paper.holding.shares} 股
             </div>
           ) : (
             <div className="mt-2 text-xs text-gray">空仓 · 等待主线首板</div>
@@ -207,13 +207,20 @@ export default function SimTrade() {
                   <tr key={i} className="border-b border-panel hover:bg-panel/40">
                     <td className="px-3 py-2" style={{ color: TEXT }}>{t.name}</td>
                     <td className="px-3 py-2 text-gray tabular">{t.code.split('.')[0]}</td>
-                    <td className="px-3 py-2 text-gray tabular">{t.buy_date}</td>
+                    <td className="px-3 py-2 text-gray tabular">
+                      {t.buy_date}
+                      {t.buy_time && <span className="text-[10px] text-gray/70"> {t.buy_time}</span>}
+                    </td>
                     <td className="px-3 py-2 text-right tabular" style={{ color: TEXT }}>{t.buy_price.toFixed(2)}</td>
                     <td className="px-3 py-2 text-right tabular" style={{ color: TEXT }}>{formatAmount(t.buy_price * t.shares)}</td>
-                    <td className="px-3 py-2 text-gray tabular">{t.sell_date}</td>
-                    <td className="px-3 py-2 text-right tabular" style={{ color: TEXT }}>{t.sell_price.toFixed(2)}</td>
-                    <td className="px-3 py-2 text-right tabular" style={{ color: t.pnl >= 0 ? RED : GREEN }}>{t.pnl >= 0 ? '+' : ''}{t.pnl.toFixed(0)}</td>
-                    <td className="px-3 py-2 text-right tabular font-bold" style={{ color: t.pnl_pct >= 0 ? RED : GREEN }}>{fmtPct(t.pnl_pct * 100)}</td>
+                    <td className="px-3 py-2 text-gray tabular">{t.sell_date ?? '持仓中'}</td>
+                    <td className="px-3 py-2 text-right tabular" style={{ color: TEXT }}>{t.sell_price != null ? t.sell_price.toFixed(2) : '—'}</td>
+                    <td className="px-3 py-2 text-right tabular" style={{ color: t.pnl == null ? '#8A94A6' : (t.pnl >= 0 ? RED : GREEN) }}>
+                      {t.pnl == null ? '—' : `${t.pnl >= 0 ? '+' : ''}${t.pnl.toFixed(0)}`}
+                    </td>
+                    <td className="px-3 py-2 text-right tabular font-bold" style={{ color: t.pnl_pct == null ? '#8A94A6' : (t.pnl_pct >= 0 ? RED : GREEN) }}>
+                      {t.pnl_pct == null ? '—' : fmtPct(t.pnl_pct * 100)}
+                    </td>
                   </tr>
                 ))}
               </tbody>

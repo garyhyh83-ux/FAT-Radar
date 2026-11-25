@@ -116,6 +116,7 @@ export default function HoldingsPanel() {
           <div>
             <span className="text-amber">{h.name}</span>
             <span className="text-gray"> 模拟盘</span>
+            <div className="text-[10px] text-gray">买入 {h.buy_date} {h.buy_time ?? ''}</div>
           </div>
           {(() => {
             const q = quotes[toThscode(h.code)]

@@ -234,9 +234,9 @@ export interface ConceptRankItem {
 
 export interface SimTradeRecord {
   name: string; code: string; concept: string;
-  buy_date: string; buy_price: number;
-  sell_date: string; sell_price: number; sell_method: string;
-  shares: number; pnl: number; pnl_pct: number;
+  buy_date: string; buy_time?: string; buy_price: number;
+  sell_date: string | null; sell_price: number | null; sell_method: string;
+  shares: number; pnl: number | null; pnl_pct: number | null;
 }
 export interface SimTradeMethod {
   label: string;
@@ -255,7 +255,7 @@ export interface SimTradeResponse {
 
 export interface PaperTradeHolding {
   code: string; name: string; concept: string;
-  buy_date: string; price: number; shares: number;
+  buy_date: string; buy_time?: string; price: number; shares: number;
 }
 export interface PaperTradeState {
   start_capital: number;

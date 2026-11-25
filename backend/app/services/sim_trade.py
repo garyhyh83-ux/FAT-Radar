@@ -83,6 +83,7 @@ def _run_method(method, dates, bars, day_pool, mainline, day_concepts, start_cap
                         "code": code,
                         "concept": holding["concept"],
                         "buy_date": holding["buy_date"],
+                        "buy_time": holding.get("buy_time"),
                         "buy_price": round(holding["price"], 2),
                         "sell_date": d,
                         "sell_price": round(sell_price, 2),
@@ -107,6 +108,7 @@ def _run_method(method, dates, bars, day_pool, mainline, day_concepts, start_cap
                             "name": buy["name"],
                             "concept": buy["concept"],
                             "buy_date": d,
+                            "buy_time": buy.get("time"),
                             "price": buy["price"],
                             "shares": shares,
                         }
@@ -131,6 +133,23 @@ def _run_method(method, dates, bars, day_pool, mainline, day_concepts, start_cap
         # 期末仍未卖出：按最后一天收盘价估值
         last_bar = bars.get((dates[-1], holding["code"]))
         final_value = capital + holding["shares"] * (last_bar["close"] if last_bar and last_bar.get("close") else holding["price"])
+
+    # 期末仍持仓：追加为「持仓中」记录，sell 字段为空
+    if holding:
+        trades.append({
+            "name": holding["name"],
+            "code": holding["code"],
+            "concept": holding["concept"],
+            "buy_date": holding["buy_date"],
+            "buy_time": holding.get("buy_time"),
+            "buy_price": round(holding["price"], 2),
+            "sell_date": None,
+            "sell_price": None,
+            "sell_method": "持仓中",
+            "shares": holding["shares"],
+            "pnl": None,
+            "pnl_pct": None,
+        })
 
     return {
         "label": SELL_LABELS[method],
@@ -222,6 +241,7 @@ def advance_paper_trade(state: dict, date: str, pool: list[dict], break_codes: s
                     "code": code,
                     "concept": holding["concept"],
                     "buy_date": holding["buy_date"],
+                    "buy_time": holding.get("buy_time"),
                     "buy_price": round(holding["price"], 2),
                     "sell_date": date,
                     "sell_price": round(open_price, 2),
@@ -247,6 +267,7 @@ def advance_paper_trade(state: dict, date: str, pool: list[dict], break_codes: s
                         "name": buy["name"],
                         "concept": buy["concept"],
                         "buy_date": date,
+                        "buy_time": buy.get("time"),
                         "price": buy["price"],
                         "shares": shares,
                     }
