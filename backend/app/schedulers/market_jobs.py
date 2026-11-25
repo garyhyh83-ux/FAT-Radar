@@ -343,10 +343,21 @@ class MarketJobs:
         self._cache.set_json("yesterday_stats_date", today)
 
     async def poll_dragon_tiger(self) -> None:
-        data_all = await self._fetch("/api/a-share/special-data/dragon-tiger-list",
-                                     params={"board_type": "all"})
-        data_hm = await self._fetch("/api/a-share/special-data/dragon-tiger-list",
-                                    params={"board_type": "hot_money"})
+        today = now_cn().strftime("%Y-%m-%d")
+
+        async def _fetch_board(board_type: str, key: str):
+            data = await self._fetch("/api/a-share/special-data/dragon-tiger-list",
+                                     params={"board_type": board_type, "date": today})
+            # 当日龙虎榜尚未披露（盘中/盘前无当日龙虎榜）→ 回退上一交易日
+            if isinstance(data, dict) and not (data.get(key) or []):
+                prev = await self._get_prev_trading_date()
+                if prev and prev != today:
+                    data = await self._fetch("/api/a-share/special-data/dragon-tiger-list",
+                                             params={"board_type": board_type, "date": prev})
+            return data
+
+        data_all = await _fetch_board("all", "stock_items")
+        data_hm = await _fetch_board("hot_money", "hot_money_items")
         trade_date = None
         count = 0
         stock_count = 0
