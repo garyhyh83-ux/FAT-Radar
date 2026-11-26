@@ -71,6 +71,7 @@ def create_app(cache: RedisCache | None = None, archive: DuckDBArchive | None = 
                     await jobs.poll_limit_up_pool(date_ms=latest_ms)
                     await jobs.poll_break_pool(date_ms=latest_ms)
                     await jobs.poll_mid_freq(date=display_date)
+                    await jobs.archive_eod()  # 冷启动补归档（幂等，缺当天才归档）
                 except Exception as e:
                     print(f"[main] 冷启动填充失败: {e}", flush=True)
                 app.state.ready = True
