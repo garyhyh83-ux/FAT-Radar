@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as echarts from 'echarts'
 import axios from 'axios'
-import type { SimTradeResponse, PaperTradeState } from '../../types/market'
+import type { PaperTradeState } from '../../types/market'
 import { formatAmount } from '../../utils/formatters'
 import MarkdownContent from './MarkdownContent'
 
@@ -10,30 +10,15 @@ const GREEN = '#00D084'
 const AMBER = '#FFB800'
 const TEXT = '#E5E7EB'
 
-const METHOD_COLORS: Record<string, string> = {
-  auction: AMBER,
-  t0945: RED,
-  t1000: '#38BDF8',
-  ma_break: '#A855F7',
-}
-
 function fmtPct(v: number): string {
   return `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`
 }
 
 export default function SimTrade() {
-  const [data, setData] = useState<SimTradeResponse | null>(null)
-  const [method, setMethod] = useState('auction')
-  const ref = useRef<HTMLDivElement>(null)
-  const chartRef = useRef<echarts.ECharts>()
-
-  const loadData = () => {
-    axios.get<SimTradeResponse>('/api/radar/sim-trade?days=20')
-      .then(({ data }) => setData(data))
-      .catch(() => {})
-  }
-
   const [paper, setPaper] = useState<PaperTradeState | null>(null)
+  const [attribution, setAttribution] = useState<string | null>(null)
+  const curveRef = useRef<HTMLDivElement>(null)
+  const chartRef = useRef<echarts.ECharts>()
 
   const loadPaper = () => {
     axios.get<PaperTradeState>('/api/radar/paper-trade')
@@ -41,19 +26,17 @@ export default function SimTrade() {
       .catch(() => {})
   }
 
-  useEffect(() => {
-    loadData()
-    loadPaper()
-    const timer = setInterval(() => { loadData(); loadPaper() }, 30000)  // 回测 + 实时状态 30s 轮询
-    return () => clearInterval(timer)
-  }, [])
-
   const resetPaper = async () => {
     await axios.post('/api/radar/paper-trade/reset')
     loadPaper()
   }
 
-  const [attribution, setAttribution] = useState<string | null>(null)
+  useEffect(() => {
+    loadPaper()
+    const timer = setInterval(loadPaper, 30000)
+    return () => clearInterval(timer)
+  }, [])
+
   useEffect(() => {
     axios.get<{ content?: string }>('/api/radar/paper-trade-attribution')
       .then(({ data }) => setAttribution(data?.content ?? null))
@@ -70,58 +53,50 @@ export default function SimTrade() {
     }
   }, [])
 
-  const methods = useMemo(() => data ? Object.entries(data.methods) : [], [data])
-
+  // 账户净值曲线（实时盘）
   useEffect(() => {
-    // 数据加载后才渲染图表容器，故在此懒初始化
-    if (ref.current && !chartRef.current) chartRef.current = echarts.init(ref.current)
-
-    if (!data || !chartRef.current || methods.length === 0) return
-    const dates = data.trade_dates
+    if (curveRef.current && !chartRef.current) chartRef.current = echarts.init(curveRef.current)
+    if (!paper || !chartRef.current) return
+    const dates = (paper.curve || []).map((c) => c.date)
+    const values = (paper.curve || []).map((c) => c.value)
     chartRef.current.setOption({
       backgroundColor: 'transparent',
-      tooltip: {
-        trigger: 'axis',
-        backgroundColor: '#11151F',
-        borderColor: '#2A2F3A',
-        textStyle: { color: TEXT },
-        formatter: (params: any[]) => {
-          const idx = params[0]?.dataIndex ?? 0
-          const point = data.methods[method]?.curve?.[idx]
-          if (!point) return ''
-          let html = `<div style="font-size:11px;line-height:1.6"><b>${point.date}</b>`
-          params.forEach((p: any) => {
-            html += `<div><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${p.color};margin-right:4px"></span>${p.seriesName}：${Number(p.value).toFixed(0)}</div>`
-          })
-          if (point.bought) {
-            html += `<div style="color:#FFB800">买入 <b>${point.bought.name}</b>（${point.bought.code.split('.')[0]}）</div>`
-          }
-          if (point.holding) {
-            html += `<div style="color:#38BDF8">持有 <b>${point.holding.name}</b>（${point.holding.code.split('.')[0]}）</div>`
-          }
-          html += '</div>'
-          return html
-        },
-      },
-      legend: { textStyle: { color: TEXT, fontSize: 10 }, top: 0 },
-      grid: { left: 60, right: 20, top: 28, bottom: 28 },
+      grid: { left: 70, right: 24, top: 20, bottom: 28 },
       xAxis: { type: 'category', data: dates, axisLabel: { color: '#6B7280', fontSize: 10 }, axisLine: { lineStyle: { color: '#2A2F3A' } } },
       yAxis: { type: 'value', scale: true, axisLabel: { color: '#6B7280', fontSize: 10 }, splitLine: { lineStyle: { color: '#1A1F2A' } } },
-      series: methods.map(([key, m]) => ({
-        name: m.label,
-        type: 'line',
-        smooth: true,
-        showSymbol: false,
-        data: m.curve.map((c) => c.value),
-        lineStyle: { width: key === method ? 2.5 : 1.2, color: METHOD_COLORS[key] },
-        itemStyle: { color: METHOD_COLORS[key] },
-      })),
+      series: [{
+        type: 'line', smooth: true, showSymbol: true,
+        data: values,
+        lineStyle: { width: 2.5, color: AMBER },
+        itemStyle: { color: AMBER },
+        areaStyle: { color: 'rgba(255,184,0,0.08)' },
+      }],
     }, true)
-  }, [data, methods, method])
+  }, [paper])
 
-  if (!data) return <div className="text-gray text-sm p-2">加载模拟盘…</div>
+  const holding = paper?.holding
 
-  const sel = data.methods[method]
+  // 交易明细（已结算 + 当前持仓「持仓中」）
+  const rows = useMemo(() => {
+    const list = [...(paper?.trades ?? [])]
+    if (holding) {
+      list.push({
+        name: holding.name,
+        code: holding.code,
+        concept: holding.concept,
+        buy_date: holding.buy_date,
+        buy_time: holding.buy_time,
+        buy_price: holding.price,
+        sell_date: null,
+        sell_price: null,
+        sell_method: '持仓中',
+        shares: holding.shares,
+        pnl: null,
+        pnl_pct: null,
+      })
+    }
+    return list
+  }, [paper, holding])
 
   return (
     <div className="space-y-3">
@@ -132,16 +107,16 @@ export default function SimTrade() {
             <div className="flex items-center gap-2">
               <span className="w-[3px] h-[14px] bg-amber rounded-sm" />
               <span className="text-sm font-bold text-amber">实时模拟盘</span>
-              <span className="text-[10px] text-gray">启动资金 3 万 · 集合竞价开盘价卖 · T+1</span>
+              <span className="text-[10px] text-gray">启动资金 3 万 · 次日集合竞价开盘价卖 · T+1</span>
             </div>
             <div className="flex items-center gap-3 text-xs">
               <span className="text-gray">现金 <span className="tabular text-white font-bold">{formatAmount(paper.capital)}</span></span>
               <button onClick={resetPaper} className="px-2 py-0.5 rounded border border-[#2A2F3A] text-gray text-[10px] hover:border-red hover:text-red">重置</button>
             </div>
           </div>
-          {paper.holding ? (
+          {holding ? (
             <div className="mt-2 text-xs text-[#E5E7EB]">
-              持仓 <b className="text-amber">{paper.holding.name}</b>（{paper.holding.code.split('.')[0]}）· 买入 {paper.holding.buy_date} {paper.holding.buy_time ?? ''} · 成本 {paper.holding.price.toFixed(2)} · {paper.holding.shares} 股
+              持仓 <b className="text-amber">{holding.name}</b>（{holding.code.split('.')[0]}）· 买入 {holding.buy_date} {holding.buy_time ?? ''} · 成本 {holding.price.toFixed(2)} · {holding.shares} 股
             </div>
           ) : (
             <div className="mt-2 text-xs text-gray">空仓 · 等待主线首板</div>
@@ -149,46 +124,25 @@ export default function SimTrade() {
         </div>
       )}
 
-      {/* 标题 */}
-      <div className="flex items-end justify-between gap-4 flex-wrap">
-        <div>
-          <div className="text-[10px] tracking-[0.18em] uppercase" style={{ color: AMBER }}>Paper Trading</div>
-          <div className="text-lg font-bold" style={{ color: TEXT }}>模拟盘回测</div>
-          <div className="text-xs text-gray">主线首板打板 · 启动资金 3 万 · 满仓 · T+1 · 四种卖法对比</div>
-        </div>
-      </div>
-
-      {/* 四法收益卡片 */}
-      <div className="grid grid-cols-4 gap-2">
-        {methods.map(([key, m]) => (
-          <button key={key} onClick={() => setMethod(key)}
-            className={`text-left rounded-lg border bg-panel px-3 py-2.5 transition-colors ${key === method ? 'border-amber' : 'border-[#2A2F3A] hover:border-[#4A6488]'}`}>
-            <div className="text-[10px] text-gray">{m.label}</div>
-            <div className="text-xl font-bold tabular mt-0.5" style={{ color: m.return_pct >= 0 ? RED : GREEN }}>{fmtPct(m.return_pct)}</div>
-            <div className="text-[10px] text-gray mt-0.5">{m.trade_count} 笔 · 终值 {formatAmount(m.final_value)}</div>
-          </button>
-        ))}
-      </div>
-
-      {/* 收益曲线 */}
+      {/* 账户净值曲线 */}
       <div className="border border-[#4A6488] bg-panel rounded p-3">
         <div className="text-xs font-bold text-amber mb-1 flex items-center gap-2">
           <span className="w-[3px] h-[12px] bg-amber rounded-sm" />
-          收益率曲线
+          账户净值曲线
         </div>
-        <div ref={ref} className="w-full" style={{ height: 260 }} />
+        <div ref={curveRef} className="w-full" style={{ height: 220 }} />
       </div>
 
-      {/* 明细表 */}
+      {/* 交易明细 */}
       <div className="border border-[#4A6488] bg-panel rounded overflow-hidden">
         <div className="px-3 py-2 border-b border-panel flex items-center justify-between">
-          <span className="text-xs font-bold text-amber">{sel.label} · 交易明细</span>
-          <span className="text-[10px] text-gray">总买入金额 {formatAmount(sel.trades.reduce((s, t) => s + t.buy_price * t.shares, 0))} · {sel.trade_count} 笔</span>
+          <span className="text-xs font-bold text-amber">交易明细</span>
+          <span className="text-[10px] text-gray">{(paper?.trades ?? []).length} 笔已结算 · {holding ? '1 笔持仓中' : '空仓'}</span>
         </div>
-        {sel.trades.length === 0 ? (
-          <div className="text-gray text-sm p-3">暂无成交（区间内无主线首板）</div>
+        {rows.length === 0 ? (
+          <div className="text-gray text-sm p-3">暂无成交（等待主线首板）</div>
         ) : (
-          <div className="overflow-auto max-h-[320px]">
+          <div className="overflow-auto max-h-[360px]">
             <table className="w-full text-xs">
               <thead className="sticky top-0 bg-panel">
                 <tr className="text-left text-gray border-b border-panel">
@@ -204,7 +158,7 @@ export default function SimTrade() {
                 </tr>
               </thead>
               <tbody>
-                {[...sel.trades].reverse().map((t, i) => (
+                {[...rows].reverse().map((t, i) => (
                   <tr key={i} className="border-b border-panel hover:bg-panel/40">
                     <td className="px-3 py-2" style={{ color: TEXT }}>{t.name}</td>
                     <td className="px-3 py-2 text-gray tabular">{t.code.split('.')[0]}</td>
@@ -241,7 +195,7 @@ export default function SimTrade() {
       )}
 
       <div className="text-[10px] text-gray leading-snug">
-        口径：买入价=涨停价（收盘价近似），集合竞价/9:45/10:00 三种卖法均按次日开盘价近似（无分时数据），跌破均线=阴线开盘卖/阳线持有。数据源：本地 DuckDB 归档 · 非投资建议。
+        口径：买入价=涨停价（盘中封板价），次日集合竞价开盘价卖出，T+1 满仓，无后视镜。数据源：实时模拟盘 · 非投资建议。
       </div>
     </div>
   )
