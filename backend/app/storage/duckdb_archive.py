@@ -239,6 +239,37 @@ class DuckDBArchive:
         rows = self._conn.execute("SELECT DISTINCT date FROM user_trades ORDER BY date DESC").fetchall()
         return [r[0] for r in rows]
 
+    def get_user_positions(self) -> list[dict]:
+        """累计净持仓（所有交易日买入-卖出，仅保留净多头），成本取买入加权均价。"""
+        rows = self._conn.execute(
+            "SELECT date, time, code, name, operation, quantity, amount "
+            "FROM user_trades ORDER BY date, time"
+        ).fetchall()
+        pos: dict[str, dict] = {}
+        for r in rows:
+            d, t, code, name, op, qty, amount = r[0], r[1], r[2], r[3], r[4], r[5], r[6]
+            p = pos.setdefault(code, {"code": code, "name": name, "quantity": 0, "buyQty": 0, "buyAmount": 0.0, "buyTime": ""})
+            if op == "buy":
+                p["quantity"] += qty
+                p["buyQty"] += qty
+                p["buyAmount"] += amount or 0
+                if not p["buyTime"]:
+                    p["buyTime"] = f"{d} {t}".strip()
+            else:
+                p["quantity"] -= qty
+        out = []
+        for p in pos.values():
+            if p["quantity"] > 0:
+                out.append({
+                    "code": p["code"],
+                    "name": p["name"],
+                    "quantity": p["quantity"],
+                    "avgCost": round(p["buyAmount"] / p["buyQty"], 3) if p["buyQty"] else 0,
+                    "totalCost": round(p["buyAmount"], 2),
+                    "buyTime": p["buyTime"],
+                })
+        return out
+
     def save_theme_rank(self, date: str, strong_list: list[dict], weak_list: list[dict]) -> None:
         """按交易日幂等保存主题热度榜（最强前3 + 最弱后3）。"""
         self._conn.execute("DELETE FROM theme_rank_history WHERE date = ?", [date])

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import axios from 'axios'
 import type { PaperTradeState } from '../../types/market'
 import { useRadarStore } from '../../store/useRadarStore'
@@ -24,7 +24,7 @@ function todayStr(): string {
 
 export default function HoldingsPanel() {
   const [paper, setPaper] = useState<PaperTradeState | null>(null)
-  const [records, setRecords] = useState<ThsTradeRecord[]>([])
+  const [holdings, setHoldings] = useState<HoldingPosition[]>([])
   const [quotes, setQuotes] = useState<Record<string, Quote>>({})
   const [showModal, setShowModal] = useState(false)
   const [text, setText] = useState('')
@@ -32,7 +32,6 @@ export default function HoldingsPanel() {
   const setLensTarget = useRadarStore((s) => s.setLensTarget)
   const setLensHolding = useRadarStore((s) => s.setLensHolding)
 
-  const holdings = useMemo(() => netPositions(records), [records])
   const h = paper?.holding
 
   useEffect(() => {
@@ -44,10 +43,10 @@ export default function HoldingsPanel() {
     return () => clearInterval(t)
   }, [])
 
-  const loadRecords = () => axios.get<ThsTradeRecord[]>('/api/radar/user-trades')
-    .then(({ data }) => setRecords(data || []))
+  const loadHoldings = () => axios.get<HoldingPosition[]>('/api/radar/user-positions')
+    .then(({ data }) => setHoldings(data || []))
     .catch(() => {})
-  useEffect(() => { loadRecords() }, [])
+  useEffect(() => { loadHoldings() }, [])
 
   useEffect(() => {
     const codes = new Set<string>()
@@ -68,10 +67,10 @@ export default function HoldingsPanel() {
   const save = async () => {
     if (!preview || preview.length === 0) return
     await axios.post('/api/radar/user-trades', { date: todayStr(), records: preview })
-    setRecords(preview)
     setShowModal(false)
     setText('')
     setPreview(null)
+    loadHoldings()  // 重新加载累计持仓
   }
 
   const openDetail = (p: HoldingPosition) => {

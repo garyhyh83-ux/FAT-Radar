@@ -356,6 +356,15 @@ async def user_trades_set(request: Request):
     return {"date": date, "count": len(records)}
 
 
+@router.get("/api/radar/user-positions")
+async def user_positions(request: Request):
+    """累计净持仓（所有交易日买入-卖出，仅保留净多头），未卖出的持仓跨天保留。"""
+    archive = getattr(request.app.state, "archive", None)
+    if archive is None:
+        return []
+    return archive.get_user_positions()
+
+
 @router.get("/api/radar/holdings-quotes")
 async def holdings_quotes(request: Request, codes: str):
     """批量获取持仓股实时快照（last_price / price_change_ratio_pct）。codes 为逗号分隔 thscode。"""
