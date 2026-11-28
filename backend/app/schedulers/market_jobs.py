@@ -349,8 +349,8 @@ class MarketJobs:
         async def _fetch_board(board_type: str, key: str):
             data = await self._fetch("/api/a-share/special-data/dragon-tiger-list",
                                      params={"board_type": board_type, "date": today})
-            # 当日龙虎榜尚未披露（盘中/盘前无当日龙虎榜）→ 回退上一交易日
-            if isinstance(data, dict) and not (data.get(key) or []):
+            # 当日无数据（尚未披露 / 非交易日如周末）→ 回退上一交易日
+            if not (isinstance(data, dict) and (data.get(key) or [])):
                 prev = await self._get_prev_trading_date()
                 if prev and prev != today:
                     data = await self._fetch("/api/a-share/special-data/dragon-tiger-list",
