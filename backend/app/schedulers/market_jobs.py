@@ -178,6 +178,8 @@ class MarketJobs:
         for code, w in meta.items():
             if (w.get("continue_day_cnt") or 1) < 2:
                 continue
+            if _is_st_name(w.get("name")):
+                continue
             s = snap.get(code)
             if not s:
                 continue
