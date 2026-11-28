@@ -122,12 +122,16 @@ async def _fetch_anomaly(client, thscode: str) -> dict | None:
 async def _fetch_dragon_tiger(client, thscode: str):
     try:
         today = datetime.now(_CN_TZ).strftime("%Y-%m-%d")
-        data = await client.get(
-            "/api/a-share/special-data/dragon-tiger-stock-institution",
-            params={"thscode": thscode, "date": today},
-        )
-        # 当日无上榜 → 回退默认（最近已披露交易日）
-        if isinstance(data, dict) and not (data.get("item") or []):
+        data = None
+        try:
+            data = await client.get(
+                "/api/a-share/special-data/dragon-tiger-stock-institution",
+                params={"thscode": thscode, "date": today},
+            )
+        except Exception:
+            data = None
+        # 当日无上榜 或 非交易日报错 → 回退默认（最近已披露交易日）
+        if not (isinstance(data, dict) and (data.get("item") or [])):
             data = await client.get(
                 "/api/a-share/special-data/dragon-tiger-stock-institution",
                 params={"thscode": thscode},
@@ -203,7 +207,6 @@ async def stock_decision(thscode: str, request: Request):
 
     concepts = await _fetch_concepts(client, thscode)
     anomaly = await _fetch_anomaly(client, thscode)
-    dt = await _fetch_dragon_tiger(client, thscode)
     monitor = await _fetch_monitor(client, thscode)
     hot_rank = await _fetch_hot_rank(client, thscode)
 
@@ -224,18 +227,29 @@ async def stock_decision(thscode: str, request: Request):
     limit_up_pool = cache.get_snapshot("limit_up_pool") or {}
     board_cnt = (limit_up_pool.get(thscode) or {}).get("continue_day_cnt") or 0
 
+    # 龙虎榜：从缓存的全量龙虎榜列表查该股（含净买入/机构/游资）；机构接口只有席位、无净额
     dt_item = {}
-    if isinstance(dt, dict):
-        dt_items = dt.get("item") or []
-        if dt_items:
-            dt_item = dt_items[0] or {}
+    dt_trade_date = None
+    dt_cache = cache.get_json("dragon_tiger") or {}
+    for it in (dt_cache.get("stock_items") or []):
+        if it.get("thscode") == thscode:
+            dt_item = it
+            break
+    dt_trade_date = dt_cache.get("trade_date")
 
     context = {
         "name": name,
         "code": thscode,
         "concepts": [c.get("name") for c in concepts if c.get("name")],
         "anomaly": {"tag": (anomaly or {}).get("tag_name"), "content": (anomaly or {}).get("analysis_content")},
-        "dragon_tiger": {"org_net": dt_item.get("org_net_value"), "hot_money_net": dt_item.get("hot_money_net_value")},
+        "dragon_tiger": {
+            "trade_date": dt_trade_date,
+            "net_value": dt_item.get("net_value"),
+            "org_net": dt_item.get("org_net_value"),
+            "hot_money_net": dt_item.get("hot_money_net_value"),
+            "buy_value": dt_item.get("buy_value"),
+            "sell_value": dt_item.get("sell_value"),
+        },
         "monitor": (monitor or {}).get("monitor_label"),
         "hot_rank": hot_rank,
         "kline": {"continue_day_cnt": board_cnt, "change_pct": pct, "last_price": last_price},
