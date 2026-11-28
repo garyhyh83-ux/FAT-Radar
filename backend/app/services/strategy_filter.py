@@ -87,7 +87,7 @@ def evaluate_sentiment_cycle(stats: dict) -> dict:
     elif seal_rate >= 0.80 and max_board >= 5 and jinjia_rate >= 0.45:
         phase = "高潮期"
         advice = "盛极而衰，注意兑现"
-    elif 0.62 <= seal_rate < 0.80 and max_board >= 3 and jinjia_rate >= 0.30:
+    elif seal_rate >= 0.62 and max_board >= 3 and jinjia_rate >= 0.30:
         phase = "发酵期"
         advice = "进攻窗口，聚焦主线"
     else:
