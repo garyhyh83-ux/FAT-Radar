@@ -150,27 +150,6 @@ class MarketJobs:
         compare = await self._build_auction_compare(meta, snap, baseline)
         self._cache.set_json("auction_seal_compare", compare)
 
-        # 首板一字封单：竞价涨停的首板，仅竞价结束后（stage=final）计算，不混入 9:30 才涨停的票
-        if stage == "final":
-            first_board_one_line = []
-            for code, w in meta.items():
-                if (w.get("continue_day_cnt") or 1) != 1:
-                    continue
-                if _is_st_name(w.get("name")):
-                    continue
-                s = snap.get(code)
-                if not s or s["seal"] is None:
-                    continue
-                first_board_one_line.append({
-                    "thscode": code,
-                    "name": w.get("name", code),
-                    "reason": w.get("limit_up_reason"),
-                    "seal_money": s["seal"],
-                    "limit_up_time": "09:25",
-                })
-            first_board_one_line.sort(key=lambda x: -(x["seal_money"] or 0))
-            self._cache.set_json("first_board_one_line", first_board_one_line)
-
         # 短线风向标竞价基准（当日为空则回退上一交易日）
         await self.poll_auction_benchmark()
 
@@ -965,7 +944,18 @@ class MarketJobs:
         signals.sort(key=lambda s: -s["score"])
         self._cache.set_json("first_board_signals", signals)
 
-        # 首板一字封单：已改由 poll_auction 在竞价结束时（stage=final）从竞价快照计算，此处不再重算
+        # 首板一字封单：竞价涨停的首板（封板时间 <= 09:25），不混入 9:30 才涨停的票
+        first_board_one_line = [
+            {"thscode": it.thscode, "name": it.name,
+             "reason": it.limit_up_reason,
+             "seal_money": it.max_seal_money or it.seal_money or 0,
+             "limit_up_time": it.limit_up_time}
+            for it in items
+            if it.continue_day_cnt == 1
+            and (it.limit_up_time or "99:99") <= "09:25"
+        ]
+        first_board_one_line.sort(key=lambda x: -(x["seal_money"] or 0))
+        self._cache.set_json("first_board_one_line", first_board_one_line)
 
         # 涨停池成交额（快照批量拉取 turnover）
         turnover_by_code: dict[str, float] = {}
@@ -1305,9 +1295,8 @@ class MarketJobs:
         if phase == "auction":
             stage = "final" if now_cn().strftime("%H:%M") >= "09:25" else "live"
             await self.poll_auction(stage)
-            # 竞价结束前清空「首板一字封单」避免沿用昨日数据；结束后由 poll_auction 从竞价快照计算
-            if stage == "live":
-                self._cache.set_json("first_board_one_line", [])
+            # 竞价时段清空「首板一字封单」，避免沿用上一交易日数据
+            self._cache.set_json("first_board_one_line", [])
         elif phase == "intraday":
             if self._cache.get_json("float_cap_date") != now_cn().strftime("%Y-%m-%d"):
                 await self.build_full_float_cap()
