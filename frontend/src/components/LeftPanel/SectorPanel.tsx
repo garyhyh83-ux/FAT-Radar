@@ -19,6 +19,14 @@ export default function SectorPanel() {
     }
   }
 
+  function completenessColor(c: string): string {
+    if (c === '完整') return 'bg-green/20 text-green'
+    if (c === '半完整') return 'bg-amber/20 text-amber'
+    if (c === '空心') return 'bg-red/20 text-red'
+    if (c === '过载') return 'bg-red/20 text-red'
+    return 'bg-gray/20 text-gray'
+  }
+
   function accent(i: number) {
     if (i === 0) return {
       card: 'bg-gradient-to-br from-red/25 via-red/10 to-transparent border border-red/40 animate-flow-glow',
@@ -55,8 +63,13 @@ export default function SectorPanel() {
                   主线
                 </span>
               )}
-              <div className="flex items-baseline gap-1 truncate mb-1.5 pr-9">
+              <div className="flex items-baseline gap-1.5 truncate mb-1.5 pr-9">
                 <span className={`text-sm font-bold ${c.name}`}>{s.name}</span>
+                {s.completeness && (
+                  <span className={`px-1 py-0.5 rounded text-[9px] font-bold shrink-0 ${completenessColor(s.completeness)}`}>
+                    {s.completeness}
+                  </span>
+                )}
                 {s.sub_concept && <span className="text-[10px] text-gray truncate">--{s.sub_concept}</span>}
               </div>
               <div className="flex items-baseline gap-1 mb-1.5">
