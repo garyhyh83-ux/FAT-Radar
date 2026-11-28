@@ -70,7 +70,11 @@ def auction_hit(item: AuctionSnapshotItem, cfg: Settings) -> bool:
 
 
 def evaluate_sentiment_cycle(stats: dict) -> dict:
-    """短线情绪周期判定：冰点期 / 发酵期 / 高潮期 / 退潮期。"""
+    """短线情绪周期判定：冰点期 / 发酵期 / 高潮期 / 退潮期。
+
+    按「市场结构与情绪周期」规则：以涨停家数为主要判据
+    （<30 冰点、30~59 发酵、≥60 高潮），辅以连板高度与风险信号（跌停/炸板率/封板率）。
+    """
     seal_rate = stats.get("seal_rate") or 0.0
     max_board = stats.get("max_board") or 1
     jinjia_rate = (stats.get("promotion_rates") or {}).get("2to3") or 0.0
@@ -81,15 +85,19 @@ def evaluate_sentiment_cycle(stats: dict) -> dict:
     touched = limit_up_cnt + open_cnt
     break_rate = open_cnt / touched if touched else 0.0
 
-    if seal_rate < 0.52 or limit_down_cnt >= 15 or break_rate >= 0.30:
+    # 退潮/分歧：大面积跌停 + 高炸板率 + 封板率极低
+    if limit_down_cnt >= 15 or break_rate >= 0.30 or seal_rate < 0.52:
         phase = "退潮期"
         advice = "严禁接力，注意防守"
-    elif seal_rate >= 0.80 and max_board >= 5 and jinjia_rate >= 0.45:
+    # 高潮/加速：涨停家数 ≥ 60（情绪狂热）
+    elif limit_up_cnt >= 60:
         phase = "高潮期"
         advice = "盛极而衰，注意兑现"
-    elif seal_rate >= 0.62 and max_board >= 3 and jinjia_rate >= 0.30:
+    # 发酵/主升：涨停 30~59 家，且出现连板梯队（≥ 3 板）
+    elif limit_up_cnt >= 30 and max_board >= 3:
         phase = "发酵期"
         advice = "进攻窗口，聚焦主线"
+    # 冰点/启动：涨停 < 30 家，或连板 ≤ 2 板
     else:
         phase = "冰点期"
         advice = "混沌试错，控制仓位"
