@@ -161,6 +161,18 @@ async def generate_premarket_review(context: dict, llm) -> str:
     return await llm.chat(build_system_prompt(), user)
 
 
+async def generate_potential_themes(context: dict, llm) -> list:
+    """今日潜力题材：从盘前数据中提取 3 个最可能爆发的题材（结构化 JSON）。"""
+    user = (
+        "盘前数据（JSON）：\n\n"
+        f"{json.dumps(context, ensure_ascii=False)}\n\n"
+        "分析今日最可能爆发的 3 个题材，每个给出名称和一句话爆发逻辑（催化剂/资金/预期差）。"
+        "只输出 JSON 数组，格式：[{\"name\":\"题材名\",\"reason\":\"一句话逻辑\"}]，最多 3 个。不要输出任何其他文字。"
+    )
+    content = await llm.chat(build_system_prompt(), user)
+    return parse_json_array(content)
+
+
 def build_intraday_context(cache) -> dict:
     """盘中实时上下文：情绪 + 主线（含爆发原因）+ 炸板数。"""
     stats = cache.get_json("stats") or {}

@@ -8,7 +8,7 @@ import TopStatusBar from './components/TopStatusBar'
 import SectorPanel from './components/LeftPanel/SectorPanel'
 import SentimentCycle from './components/SentimentCycle'
 import SkyrocketList from './components/LeftPanel/SkyrocketList'
-import MainlineSurge from './components/LeftPanel/MainlineSurge'
+import PotentialThemes from './components/LeftPanel/PotentialThemes'
 import NegativeSectors from './components/LeftPanel/NegativeSectors'
 import HoldingsPanel from './components/LeftPanel/HoldingsPanel'
 import NewsTabs from './components/LeftPanel/NewsTabs'
@@ -129,7 +129,7 @@ export default function App() {
         <div className="grid grid-cols-2 gap-2 items-stretch">
           <SkyrocketList />
           <div className="flex flex-col gap-2 min-h-0">
-            <MainlineSurge />
+            <PotentialThemes />
             <HoldingsPanel />
           </div>
         </div>

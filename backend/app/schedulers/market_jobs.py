@@ -431,7 +431,7 @@ class MarketJobs:
         """盘前生成简报（LLM）：昨日数据 + 隔夜快讯，写 Redis + DuckDB。"""
         if self._llm is None:
             return
-        from app.services.daily_review import build_premarket_context, generate_premarket_review
+        from app.services.daily_review import build_premarket_context, generate_premarket_review, generate_potential_themes
 
         today = now_cn().strftime("%Y-%m-%d")
         overnight: list[str] = []
@@ -446,6 +446,12 @@ class MarketJobs:
         try:
             context = build_premarket_context(self._cache, overnight[:30])
             content = await generate_premarket_review(context, self._llm)
+            # 今日潜力题材（3 个可能爆发题材）
+            try:
+                themes = await generate_potential_themes(context, self._llm)
+                self._cache.set_json(f"potential_themes:{today}", themes, ttl=7 * 86400)
+            except Exception as e:
+                logger.warning("生成潜力题材失败: %s", e)
         except Exception as e:
             logger.warning("生成盘前简报失败: %s", e)
             return

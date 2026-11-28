@@ -114,6 +114,14 @@ async def sector_logic(request: Request, thscode: str):
     return result
 
 
+@router.get("/api/radar/potential-themes")
+async def potential_themes(request: Request):
+    """今日潜力题材（盘前分析提取的 3 个可能爆发题材）。"""
+    cache = request.app.state.cache
+    today = now_cn().strftime("%Y-%m-%d")
+    return cache.get_json(f"potential_themes:{today}") or []
+
+
 @router.get("/api/radar/snapshot")
 async def snapshot(cache: RedisCache = Depends(get_cache)):
     return {
