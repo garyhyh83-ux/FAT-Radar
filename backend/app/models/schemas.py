@@ -27,6 +27,7 @@ class LimitUpPoolItem(BaseModel):
     open_times: int | None = None
     resealed: bool = False
     turnover: float | None = None
+    turnover_ratio_pct: float | None = None
 
 
 class LimitDownPoolItem(BaseModel):

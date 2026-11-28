@@ -946,7 +946,10 @@ class MarketJobs:
         pool_snap = self._cache.get_snapshot("limit_up_pool") or {}
         for code, item in pool_snap.items():
             item["concepts"] = stock_concept_names.get(code, [])
-            item["turnover"] = turnover_by_code.get(code)
+            tv = turnover_by_code.get(code)
+            item["turnover"] = tv
+            mc = float_cap.get(code)
+            item["turnover_ratio_pct"] = round(tv / mc * 100, 2) if (tv and mc) else None
         self._cache.set_snapshot("limit_up_pool", pool_snap)
         break_snap = self._cache.get_snapshot("break_pool") or {}
         for code, item in break_snap.items():

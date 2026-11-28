@@ -36,6 +36,10 @@ function buildColumns(mainlineCodes: string[]) {
       const v = c.getValue()
       return v != null ? formatAmount(v) : '-'
     } }),
+    col.accessor('turnover_ratio_pct', { header: '换手率', cell: (c) => {
+      const v = c.getValue()
+      return v != null ? `${v.toFixed(2)}%` : '-'
+    } }),
     col.accessor('open_times', {
       header: '开板',
       cell: (c) => {
