@@ -141,6 +141,7 @@ async def snapshot(cache: RedisCache = Depends(get_cache)):
         "limit_down_pool": list((cache.get_snapshot("limit_down_pool") or {}).values()),
         "auction_seal_compare": cache.get_json("auction_seal_compare") or [],
         "first_board_one_line": cache.get_json("first_board_one_line") or [],
+        "auction_benchmark": cache.get_json("auction_benchmark") or [],
         "one_to_two": cache.get_json("one_to_two") or {},
         "ladder": cache.get_json("ladder") or [],
         "dragon_tiger": cache.get_json("dragon_tiger") or {},

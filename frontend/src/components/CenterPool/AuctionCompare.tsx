@@ -2,10 +2,11 @@ import { createColumnHelper } from '@tanstack/react-table'
 import { useRadarStore } from '../../store/useRadarStore'
 import PoolTable from './PoolTable'
 import { formatAmount, pctColor } from '../../utils/formatters'
-import type { AuctionSealCompareItem, FirstBoardOneLineItem } from '../../types/market'
+import type { AuctionSealCompareItem, FirstBoardOneLineItem, AuctionBenchmarkItem } from '../../types/market'
 
 const cmp = createColumnHelper<AuctionSealCompareItem>()
 const one = createColumnHelper<FirstBoardOneLineItem>()
+const bm = createColumnHelper<AuctionBenchmarkItem>()
 
 function sealCell(v: number | null) {
   return v != null ? formatAmount(v) : '-'
@@ -53,9 +54,22 @@ const oneLineColumns = [
   one.accessor('limit_up_time', { header: '封板时间' }),
 ]
 
+const benchmarkColumns = [
+  bm.accessor('name', { header: '名称' }),
+  bm.accessor('auction_pct', {
+    header: '竞价涨幅',
+    cell: (c) => {
+      const v = c.getValue()
+      return <span className={`tabular ${pctColor(v)}`}>{v > 0 ? '+' : ''}{v.toFixed(2)}%</span>
+    },
+  }),
+  bm.accessor('tags', { header: '题材', cell: (c) => (c.getValue() || []).join(' / ') }),
+]
+
 export default function AuctionCompare() {
   const compare = useRadarStore((s) => s.snapshot?.auction_seal_compare) ?? []
   const oneLine = useRadarStore((s) => s.snapshot?.first_board_one_line) ?? []
+  const benchmark = useRadarStore((s) => s.snapshot?.auction_benchmark) ?? []
   const maxBoard = Math.max(0, ...compare.map((c) => c.continue_day_cnt))
   const compareColumns = makeCompareColumns(maxBoard)
   return (
@@ -67,6 +81,10 @@ export default function AuctionCompare() {
       <div>
         <h2 className="text-sm font-bold mb-2 text-green">今日首板一字封单</h2>
         <PoolTable columns={oneLineColumns} data={oneLine} />
+      </div>
+      <div>
+        <h2 className="text-sm font-bold mb-2 text-cyan-300">短线风向标竞价基准</h2>
+        <PoolTable columns={benchmarkColumns} data={benchmark} />
       </div>
     </div>
   )

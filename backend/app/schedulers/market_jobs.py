@@ -150,6 +150,12 @@ class MarketJobs:
         compare = await self._build_auction_compare(meta, snap, baseline)
         self._cache.set_json("auction_seal_compare", compare)
 
+        # 短线风向标竞价基准
+        benchmark = await self._fetch("/api/a-share/auction/short-term-benchmark",
+                                      params={"date": today})
+        if isinstance(benchmark, dict):
+            self._cache.set_json("auction_benchmark", benchmark.get("item") or [])
+
     async def _build_auction_compare(self, meta: dict, snap: dict, baseline: dict) -> list[dict]:
         """2 板+连板候选：今日封单 vs 昨日封单（DuckDB），含 9:20 后加单。"""
         prev_date = await self._get_prev_trading_date()

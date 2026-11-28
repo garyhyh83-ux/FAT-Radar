@@ -42,6 +42,11 @@ export interface FirstBoardOneLineItem {
   seal_money: number; limit_up_time: string;
 }
 
+export interface AuctionBenchmarkItem {
+  thscode: string; ticker: string; name: string;
+  auction_pct: number; tags?: string[];
+}
+
 export interface Stats {
   seal_rate: number; open_stock_count: number;
   limit_up_stock_count: number; limit_down_stock_count: number;
@@ -294,6 +299,7 @@ export interface RadarSnapshot {
   break_pool: BreakPoolItem[]; auction: AuctionItem[];
   auction_seal_compare: AuctionSealCompareItem[];
   first_board_one_line: FirstBoardOneLineItem[];
+  auction_benchmark: AuctionBenchmarkItem[];
   one_to_two: { promoted: string[]; laggards: OneToTwoLaggard[]; promotion_rate: number };
   ladder: unknown[];
   dragon_tiger: DragonTigerData;
