@@ -181,6 +181,9 @@ class MarketJobs:
             s = snap.get(code)
             if not s:
                 continue
+            # 只比对竞价涨停的个股（竞价涨幅 >= 9.8%），未涨停的过滤掉
+            if s["seal"] is None:
+                continue
             prev = (prev_seal.get(code) or {}).get("seal_amount")
             diff = (s["seal"] - prev) if (s["seal"] is not None and prev is not None) else None
             base = baseline.get(code)
