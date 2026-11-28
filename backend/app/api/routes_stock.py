@@ -20,6 +20,51 @@ def _ms_to_date(ms) -> str | None:
         return None
 
 
+def _to_thscode(code: str) -> str:
+    """6 位代码 → 带交易所后缀的 thscode。"""
+    code = code.strip()
+    if "." in code:
+        return code
+    if code.startswith(("6", "9")):
+        return code + ".SH"
+    if code.startswith(("4", "8")):
+        return code + ".BJ"
+    return code + ".SZ"
+
+
+@router.get("/api/radar/search-stock")
+async def search_stock(request: Request, q: str):
+    """按名称/代码搜索股票（涨停池/炸板池/跌停池/持仓股/备选库）。"""
+    q = (q or "").strip()
+    if not q:
+        return []
+    cache = request.app.state.cache
+    archive = getattr(request.app.state, "archive", None)
+
+    name_map: dict[str, str] = {}
+    for key in ("limit_up_pool", "break_pool", "limit_down_pool"):
+        for code, it in (cache.get_snapshot(key) or {}).items():
+            if code and it.get("name"):
+                name_map[code] = it["name"]
+    for it in (cache.get_json("watchlist") or []):
+        if it.get("thscode") and it.get("name"):
+            name_map[it["thscode"]] = it["name"]
+    if archive:
+        for p in archive.get_user_positions():
+            code = _to_thscode(p.get("code") or "")
+            if code and p.get("name"):
+                name_map[code] = p["name"]
+
+    q_lower = q.lower()
+    results = []
+    for code, name in name_map.items():
+        ticker = code.split(".")[0]
+        if q_lower in name.lower() or q in ticker:
+            results.append({"thscode": code, "ticker": ticker, "name": name})
+    results.sort(key=lambda x: (not x["name"].lower().startswith(q_lower), x["ticker"]))
+    return results[:10]
+
+
 @router.get("/api/radar/stock/{thscode}")
 async def stock_lens(thscode: str, request: Request):
     cache: RedisCache = request.app.state.cache

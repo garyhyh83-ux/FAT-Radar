@@ -58,6 +58,10 @@ export default function TopStatusBar() {
   const lastAlert = useRadarStore((s) => s.lastAlert)
   const networkStatus = useRadarStore((s) => s.networkStatus)
   const net = NET_STATUS[networkStatus] ?? NET_STATUS.online
+  const setLensTarget = useRadarStore((s) => s.setLensTarget)
+  const [searchQ, setSearchQ] = useState('')
+  const [searchResults, setSearchResults] = useState<{ thscode: string; ticker: string; name: string }[]>([])
+  const [searchOpen, setSearchOpen] = useState(false)
   const [intraday, setIntraday] = useState<{ content?: string } | null>(null)
   useEffect(() => {
     const load = () => axios.get('/api/radar/intraday-summary')
@@ -69,6 +73,14 @@ export default function TopStatusBar() {
   }, [])
   const now = new Date()
   const dateText = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 星期${'日一二三四五六'[now.getDay()]}`
+  const onSearch = (v: string) => {
+    setSearchQ(v)
+    const q = v.trim()
+    if (!q) { setSearchResults([]); setSearchOpen(false); return }
+    axios.get('/api/radar/search-stock', { params: { q } })
+      .then(({ data }) => { setSearchResults(data || []); setSearchOpen(true) })
+      .catch(() => {})
+  }
   if (!stats) return <div className="h-12 flex items-center px-4 text-sm text-gray">{dateText}</div>
 
   const diff = mt && mt.total != null && mt.prev_total != null ? mt.total - mt.prev_total : null
@@ -142,6 +154,28 @@ export default function TopStatusBar() {
         </span>
       )}
       <div className="flex-1" />
+      <div className="relative shrink-0">
+        <input
+          value={searchQ}
+          onChange={(e) => onSearch(e.target.value)}
+          onFocus={() => searchResults.length > 0 && setSearchOpen(true)}
+          onBlur={() => setTimeout(() => setSearchOpen(false), 150)}
+          placeholder="🔍 搜索股票"
+          className="w-36 bg-panel border border-[#2A2F3A] rounded px-2 py-0.5 text-xs text-[#E5E7EB] outline-none focus:border-amber placeholder:text-gray"
+        />
+        {searchOpen && searchResults.length > 0 && (
+          <div className="absolute right-0 top-full mt-1 w-48 bg-[#11151F] border border-[#4A6488] rounded shadow-lg z-50 max-h-72 overflow-y-auto">
+            {searchResults.map((r) => (
+              <button key={r.thscode} type="button"
+                onMouseDown={() => { setLensTarget(r.thscode, r.name); setSearchOpen(false); setSearchQ(''); setSearchResults([]) }}
+                className="w-full text-left px-2 py-1.5 text-xs hover:bg-panel/60 flex items-center justify-between">
+                <span className="text-[#E5E7EB]">{r.name}</span>
+                <span className="text-gray tabular">{r.ticker}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       {lastAlert && (
         <div className="flex items-center gap-1.5 text-xs text-amber min-w-0">
           <span className="w-2 h-2 rounded-full bg-red animate-breath shrink-0" />
