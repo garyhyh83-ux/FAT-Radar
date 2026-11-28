@@ -5,6 +5,7 @@ export interface LimitUpPoolItem {
   limit_up_reason: string | null; continue_day_text: string;
   continue_day_cnt: number; seal_money: number; max_seal_money: number;
   open_times: number | null;
+  turnover?: number;
   resealed?: boolean;
   concepts?: string[];
 }

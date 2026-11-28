@@ -32,6 +32,10 @@ function buildColumns(mainlineCodes: string[]) {
     col.accessor('limit_up_reason', { header: '题材', cell: (c) => c.getValue() ?? '-' }),
     col.accessor('continue_day_text', { header: '连板', cell: (c) => c.getValue() ?? '-' }),
     col.accessor('seal_money', { header: '封单额', cell: (c) => formatAmount(c.getValue()) }),
+    col.accessor('turnover', { header: '成交额', cell: (c) => {
+      const v = c.getValue()
+      return v != null ? formatAmount(v) : '-'
+    } }),
     col.accessor('open_times', {
       header: '开板',
       cell: (c) => {

@@ -21,7 +21,7 @@ export default function PoolTable<T extends { thscode: string }>({
           <tr key={hg.id}>
             {hg.headers.map((h) => (
               <th key={h.id} onClick={h.column.getToggleSortingHandler()}
-                className="px-2 py-1.5 text-left text-[#9CA3AF] border-b border-panel cursor-pointer select-none font-medium">
+                className="sticky top-0 z-10 bg-panel px-2 py-1.5 text-left text-[#9CA3AF] border-b border-panel cursor-pointer select-none font-medium">
                 {flexRender(h.column.columnDef.header, h.getContext())}
                 {{ asc: ' ↑', desc: ' ↓' }[h.column.getIsSorted() as string] ?? ''}
               </th>

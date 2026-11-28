@@ -933,10 +933,20 @@ class MarketJobs:
         first_board_one_line.sort(key=lambda x: -(x["seal_money"] or 0))
         self._cache.set_json("first_board_one_line", first_board_one_line)
 
+        # 涨停池成交额（快照批量拉取 turnover）
+        turnover_by_code: dict[str, float] = {}
+        if codes:
+            snap = await self._fetch("/api/a-share/prices/snapshot", params={"thscodes": ",".join(codes)})
+            if isinstance(snap, dict):
+                for q in (snap.get("item") or []):
+                    if q.get("thscode") and q.get("turnover") is not None:
+                        turnover_by_code[q["thscode"]] = q["turnover"]
+
         # 给涨停池/炸板池/跌停池回填概念名（供下钻过滤 + 各题材跌停数统计）
         pool_snap = self._cache.get_snapshot("limit_up_pool") or {}
         for code, item in pool_snap.items():
             item["concepts"] = stock_concept_names.get(code, [])
+            item["turnover"] = turnover_by_code.get(code)
         self._cache.set_snapshot("limit_up_pool", pool_snap)
         break_snap = self._cache.get_snapshot("break_pool") or {}
         for code, item in break_snap.items():
