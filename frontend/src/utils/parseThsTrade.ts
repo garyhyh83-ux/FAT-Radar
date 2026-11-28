@@ -36,7 +36,8 @@ export function parseThsTradeList(text: string): ThsTradeRecord[] {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
   const records: ThsTradeRecord[] = []
   for (const line of lines) {
-    const cols = line.split('\t').map((c) => c.trim())
+    // 支持空格或 Tab 分隔（同花顺交割单两种导出格式）
+    const cols = line.split(/\s+/).filter(Boolean)
     if (cols.length < 7) continue
     if (cols[0] === '成交时间' || cols[1] === '证券代码') continue
     const code = cols[1]
