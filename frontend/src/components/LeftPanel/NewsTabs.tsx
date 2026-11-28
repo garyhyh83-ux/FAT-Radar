@@ -52,7 +52,7 @@ export default function NewsTabs() {
         </div>
       </div>
 
-      <div className="overflow-y-auto max-h-[320px]">
+      <div className="overflow-y-auto h-[320px]">
         {tab === 'news' ? (
           flash.length === 0 ? (
             <div className="text-gray text-xs">暂无快讯</div>
