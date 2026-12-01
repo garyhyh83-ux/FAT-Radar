@@ -117,6 +117,9 @@ export default function SimTrade() {
           {holding ? (
             <div className="mt-2 text-xs text-[#E5E7EB]">
               持仓 <b className="text-amber">{holding.name}</b>（{holding.code.split('.')[0]}）· 买入 {holding.buy_date} {holding.buy_time ?? ''} · 成本 {holding.price.toFixed(2)} · {holding.shares} 股
+              <div className="text-[10px] text-gray mt-1">
+                买入理由：{holding.concept}主线首板{holding.reason ? `（涨停原因：${holding.reason}）` : ''}
+              </div>
             </div>
           ) : (
             <div className="mt-2 text-xs text-gray">空仓 · 等待主线首板</div>

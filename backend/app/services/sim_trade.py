@@ -264,6 +264,7 @@ def advance_paper_trade(state: dict, date: str, pool: list[dict],
                         "buy_time": buy.get("time"),
                         "price": buy["price"],
                         "shares": shares,
+                        "reason": buy.get("reason"),
                     }
                     state["capital"] -= shares * buy["price"]
 
@@ -296,6 +297,7 @@ def _find_first_board_live(pool: list[dict], mainline_codes: set[str], theme_nam
             "concept": theme_name,
             "price": price,
             "time": it.get("limit_up_time") or "99:99",
+            "reason": it.get("limit_up_reason"),
         })
     if not candidates:
         return None

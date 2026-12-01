@@ -263,6 +263,7 @@ export interface SimTradeResponse {
 export interface PaperTradeHolding {
   code: string; name: string; concept: string;
   buy_date: string; buy_time?: string; price: number; shares: number;
+  reason?: string;
 }
 export interface PaperTradeState {
   start_capital: number;
