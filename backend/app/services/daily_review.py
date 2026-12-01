@@ -180,6 +180,20 @@ async def generate_potential_themes(context: dict, llm) -> list:
     return parse_json_array(content)
 
 
+async def generate_theme_judgment(pool_data: list[dict], llm) -> list:
+    """主线题材判定（LLM）：把涨停池数据给大模型，判断主线题材 + 梯队完整度。"""
+    user = (
+        "以下是今日涨停股数据（JSON）：\n\n"
+        f"{json.dumps(pool_data, ensure_ascii=False)}\n\n"
+        "请按「题材主线判定」规则，把这些涨停股按涨停原因归类为主题，并判断每个主题的梯队完整度。\n"
+        "注意：按涨停原因判断驱动概念，不要把「覆铜板」归为有色资源、「铝电解电容器」归为有色资源；一只股票可属于多个主题。\n"
+        "梯队完整度规则：完整=≥3板且有2板梯队；半完整=有2板或有3板但缺梯队；空心=全首板零高度；过载=广度≥30全首板；零星异动=零高度广度<3。\n"
+        "只输出 JSON 数组，格式：[{\"name\":\"主题名\",\"lu\":涨停家数,\"board\":最高板,\"completeness\":\"完整\",\"sub_concept\":\"最强子概念\",\"codes\":[\"股票代码\"]}]，按梯队完整度降序，最多10个。不要输出任何其他文字。"
+    )
+    content = await llm.chat(build_system_prompt(), user)
+    return parse_json_array(content)
+
+
 def build_intraday_context(cache) -> dict:
     """盘中实时上下文：情绪 + 主线（含爆发原因）+ 炸板数。"""
     stats = cache.get_json("stats") or {}

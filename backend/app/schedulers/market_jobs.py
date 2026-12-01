@@ -531,6 +531,40 @@ class MarketJobs:
         summaries.insert(0, {"time": now_cn().strftime("%H:%M"), "content": content})
         self._cache.set_json(key, summaries[:100], ttl=7 * 86400)
 
+    async def generate_theme_judgment(self, force: bool = False) -> None:
+        """主线题材判定（LLM）：把涨停池数据给大模型判断主线 + 梯队完整度，写 Redis theme_rank。"""
+        if self._llm is None:
+            return
+        from app.services.daily_review import generate_theme_judgment as _gen
+
+        if not force and detect_phase(now_cn()) not in ("intraday", "auction", "afterhours"):
+            return
+
+        pool = self._cache.get_snapshot("limit_up_pool") or {}
+        items = list(pool.values())
+        if not items:
+            return
+
+        # 防抖动：涨停池（代码+连板）变化才重新判定
+        sig = "|".join(f"{it.get('thscode')}:{it.get('continue_day_cnt')}" for it in sorted(items, key=lambda x: x.get("thscode") or ""))
+        if self._cache.get_json("theme_judgment_sig") == sig:
+            return
+
+        pool_data = [
+            {"code": it.get("thscode"), "name": it.get("name"),
+             "reason": it.get("limit_up_reason"), "board": it.get("continue_day_cnt") or 1}
+            for it in items
+        ]
+        try:
+            themes = await _gen(pool_data, self._llm)
+        except Exception as ex:
+            logger.warning("主线题材 LLM 判定失败: %s", ex)
+            return
+
+        if themes:
+            self._cache.set_json("theme_rank", themes)
+            self._cache.set_json("theme_judgment_sig", sig, ttl=3600)
+
     async def paper_trade_tick(self) -> None:
         """实时模拟盘：每个交易日推进一次（卖出→买入→记净值）。主线 = 主题聚类 top1。"""
         from app.services.sim_trade import init_paper_state, advance_paper_trade
@@ -984,10 +1018,7 @@ class MarketJobs:
             item["concepts"] = stock_concept_names.get(code, [])
         self._cache.set_snapshot("break_pool", break_snap)
 
-        # 主题聚类（涨停原因聚合，供题材轮动/主线判断）
-        from app.services.theme_cluster import cluster_themes, theme_rank
-        theme_stats = cluster_themes(list(pool_snap.values()))
-        self._cache.set_json("theme_rank", theme_rank(theme_stats))
+        # 主线题材 theme_rank 已改由 LLM 判定（generate_theme_judgment），此处不再按字符关键词聚类
         down_snap = self._cache.get_snapshot("limit_down_pool") or {}
         for code, item in down_snap.items():
             item["concepts"] = stock_concept_names.get(code, [])

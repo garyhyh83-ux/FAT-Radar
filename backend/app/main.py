@@ -86,6 +86,7 @@ def create_app(cache: RedisCache | None = None, archive: DuckDBArchive | None = 
                 scheduler.add_job(jobs.generate_daily_review, "cron", hour=18, minute=10, day_of_week="mon-fri")
                 scheduler.add_job(jobs.generate_premarket_review, "cron", hour=8, minute=30, day_of_week="mon-fri")
                 scheduler.add_job(jobs.generate_intraday_summary, "interval", seconds=300, jitter=30)
+                scheduler.add_job(jobs.generate_theme_judgment, "interval", seconds=300, jitter=30)
                 scheduler.add_job(jobs.poll_concept_rank, "interval", seconds=300, jitter=30)
                 scheduler.start()
                 app.state.scheduler = scheduler
