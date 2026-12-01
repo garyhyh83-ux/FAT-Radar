@@ -545,9 +545,9 @@ class MarketJobs:
         if not items:
             return
 
-        # 防抖动：涨停池（代码+连板）变化才重新判定
+        # 防抖动：涨停池（代码+连板）变化才重新判定；force 时强制重判
         sig = "|".join(f"{it.get('thscode')}:{it.get('continue_day_cnt')}" for it in sorted(items, key=lambda x: x.get("thscode") or ""))
-        if self._cache.get_json("theme_judgment_sig") == sig:
+        if not force and self._cache.get_json("theme_judgment_sig") == sig:
             return
 
         pool_data = [
