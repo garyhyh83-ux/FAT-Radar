@@ -73,6 +73,7 @@ def create_app(cache: RedisCache | None = None, archive: DuckDBArchive | None = 
                     await jobs.poll_mid_freq(date=display_date)
                     await jobs.archive_eod()  # 冷启动补归档（幂等，缺当天才归档）
                     await jobs.poll_auction_benchmark()  # 竞价基准（当日为空回退上一交易日）
+                    asyncio.create_task(jobs.generate_theme_judgment(force=True))  # 主线题材 LLM 判定，后台跑
                 except Exception as e:
                     print(f"[main] 冷启动填充失败: {e}", flush=True)
                 app.state.ready = True
