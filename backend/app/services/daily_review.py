@@ -186,12 +186,23 @@ async def generate_theme_judgment(pool_data: list[dict], llm) -> list:
         "以下是今日涨停股数据（JSON）：\n\n"
         f"{json.dumps(pool_data, ensure_ascii=False)}\n\n"
         "请按「题材主线判定」规则，把这些涨停股按涨停原因归类为主题，并判断每个主题的梯队完整度。\n"
-        "注意：按涨停原因判断驱动概念，不要把「覆铜板」归为有色资源、「铝电解电容器」归为有色资源；一只股票可属于多个主题。\n"
-        "梯队完整度规则：完整=≥3板且有2板梯队；半完整=有2板或有3板但缺梯队；空心=全首板零高度；过载=广度≥30全首板；零星异动=零高度广度<3。\n"
-        "只输出 JSON 数组，格式：[{\"name\":\"主题名\",\"lu\":涨停家数,\"board\":最高板,\"completeness\":\"完整\",\"sub_concept\":\"最强子概念\",\"codes\":[\"股票代码\"]}]，按梯队完整度降序，最多10个。不要输出任何其他文字。"
+        "归类规则：\n"
+        "1. 一只股票按涨停原因的多个关键词，应同时归入多个主题（如「华为昇腾+算力+机器人」应同时归入华为昇腾算力和机器人两个主题）。\n"
+        "2. 按涨停原因判断驱动概念，不要把「覆铜板」归为有色资源、「铝电解电容器」归为有色资源。\n"
+        "梯队完整度规则（看连板梯队，有连板梯队的优先于全首板）：\n"
+        "- 完整：≥3板且有2板梯队（有4板/3板/2板/首板的完整梯队）\n"
+        "- 半完整：有2板或有3板但缺2板梯队\n"
+        "- 空心：全首板零高度（无2板及以上）\n"
+        "- 过载：广度≥30且全首板\n"
+        "- 零星异动：零高度且广度<3\n"
+        "只输出 JSON 数组，格式：[{\"name\":\"主题名\",\"lu\":涨停家数,\"board\":最高板,\"completeness\":\"完整\",\"sub_concept\":\"最强子概念\",\"codes\":[\"股票代码\"]}]，最多10个。不要输出任何其他文字。"
     )
     content = await llm.chat(build_system_prompt(), user)
-    return parse_json_array(content)
+    themes = parse_json_array(content)
+    # 后端强制按梯队完整度降序（完整>半完整>空心>过载>零星异动），同档按最高板降序
+    order = {"完整": 4, "半完整": 3, "空心": 2, "过载": 1, "零星异动": 0}
+    themes.sort(key=lambda x: (-order.get(x.get("completeness", ""), 0), -(x.get("board") or 0)))
+    return themes
 
 
 def build_intraday_context(cache) -> dict:
