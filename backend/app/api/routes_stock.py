@@ -34,7 +34,7 @@ def _to_thscode(code: str) -> str:
 
 @router.get("/api/radar/search-stock")
 async def search_stock(request: Request, q: str):
-    """按名称/代码搜索股票（涨停池/炸板池/跌停池/持仓股/备选库）。"""
+    """按名称/代码搜索股票（涨停池/炸板池/跌停池/持仓股）。"""
     q = (q or "").strip()
     if not q:
         return []
@@ -46,9 +46,6 @@ async def search_stock(request: Request, q: str):
         for code, it in (cache.get_snapshot(key) or {}).items():
             if code and it.get("name"):
                 name_map[code] = it["name"]
-    for it in (cache.get_json("watchlist") or []):
-        if it.get("thscode") and it.get("name"):
-            name_map[it["thscode"]] = it["name"]
     if archive:
         for p in archive.get_user_positions():
             code = _to_thscode(p.get("code") or "")
