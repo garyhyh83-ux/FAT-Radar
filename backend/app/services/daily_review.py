@@ -76,8 +76,13 @@ def build_review_context(cache, user_trades: list[dict] | None = None) -> dict:
         elif cnt >= 7:
             levels["7板+"] += 1
 
-    # 涨停池总封单额（亿元）
-    total_seal_money = sum(it.get("seal_money") or 0 for it in limit_up_pool)
+    # 涨停池总封单额（亿元，用最大封单额）
+    total_seal_money = sum(it.get("max_seal_money") or it.get("seal_money") or 0 for it in limit_up_pool)
+
+    # 炸板率 = 炸板家数 / (涨停家数 + 炸板家数)
+    lu_cnt = stats.get("limit_up_stock_count") or 0
+    open_cnt = stats.get("open_stock_count") or 0
+    break_rate = round(open_cnt / (lu_cnt + open_cnt), 4) if (lu_cnt + open_cnt) else 0.0
 
     return {
         "date": now_cn().strftime("%Y-%m-%d"),
@@ -86,6 +91,7 @@ def build_review_context(cache, user_trades: list[dict] | None = None) -> dict:
             "seal_rate": stats.get("seal_rate"),
             "limit_up_count": stats.get("limit_up_stock_count"),
             "open_count": stats.get("open_stock_count"),
+            "break_rate": break_rate,
             "limit_down_count": stats.get("limit_down_stock_count"),
             "max_board": stats.get("max_board"),
             "temperature": stats.get("temperature"),
@@ -139,10 +145,11 @@ async def generate_review(context: dict, llm) -> str:
     return await llm.chat(build_system_prompt(), user)
 
 
-def build_premarket_context(cache, overnight_titles: list[str]) -> dict:
-    """盘前简报上下文：昨日盘面数据 + 隔夜快讯标题 + 热门专题。"""
-    market = build_review_context(cache)
+def build_premarket_context(cache, overnight_titles: list[str], user_trades: list[dict] | None = None, user_positions: list[dict] | None = None) -> dict:
+    """盘前简报上下文：昨日盘面数据 + 隔夜快讯标题 + 热门专题 + 用户持仓交割。"""
+    market = build_review_context(cache, user_trades)
     market.pop("date", None)
+    market["user_positions"] = user_positions or []
     return {
         "date": now_cn().strftime("%Y-%m-%d"),
         "yesterday": market,

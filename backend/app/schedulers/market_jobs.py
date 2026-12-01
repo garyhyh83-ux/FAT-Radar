@@ -469,7 +469,11 @@ class MarketJobs:
             logger.warning("拉取隔夜快讯失败: %s", e)
 
         try:
-            context = build_premarket_context(self._cache, overnight[:30])
+            # 用户持仓 + 昨日交割明细（盘前预案需要，避免 AI 说 user_trades 为空）
+            prev_date = await self._get_prev_trading_date()
+            user_trades = self._archive.get_user_trades(prev_date) if (self._archive is not None and prev_date) else []
+            user_positions = self._archive.get_user_positions() if self._archive is not None else []
+            context = build_premarket_context(self._cache, overnight[:30], user_trades, user_positions)
             content = await generate_premarket_review(context, self._llm)
             # 今日潜力题材（3 个可能爆发题材）
             try:
