@@ -103,6 +103,26 @@ API KEY="sk-fuyao-xxx"（真实 Key 已移至 `.env`，勿提交到仓库）
 *   **模拟盘（中间栏 Tab）**：主线首板打板，启动资金 3 万满仓 T+1；主线用**大模型判定**（与前端主线题材同源）；**盘中买入**主线主题最早封板的首板（记录封板时间 + 涨停原因），持仓显示**买入理由**（主线首板 + 涨停原因），**次日集合竞价开盘价无条件卖出**（不看炸板、不换股、无后视镜）；账户净值曲线 + 交易明细（当前持仓显示「持仓中」）；数据每 30 秒自动刷新。
 *   **持仓股（左侧栏）**：顶部「+」粘贴同花顺交割单（tab 分隔），解析完整成交流水（成交时间/代码/名称/操作/数量/均价/金额/合同编号/委托时间/成交编号），按日存 DuckDB `user_trades`，净持仓派生显示（名称 + 实时涨幅，红涨绿跌），点击弹个股透视镜 + 持仓信息。
 
+#### 模块 8：系统设置（点 FAT-Radar 图标弹窗）
+
+*   **入口**：顶栏左侧 FAT-Radar 图标点击弹出设置弹窗（Modal）。
+*   **API 配置（界面可改 + 热更新）**：同花顺 API Key / Base URL、LLM API Key（DeepSeek）/ Base URL / 模型。Key 脱敏显示（`sk-****`），不改保持原值，修改后保存**即热更新**（内存内替换客户端配置，无需重启）；设置存 Redis `app_settings`，`.env` 兜底，重启不丢。
+*   **LLM 功能开关（9 个，可独立开/关 + 全部开启/关闭）**：
+
+| 开关 | 关闭后行为 |
+| :--- | :--- |
+| 盘前简报 | 08:30 定时跳过 |
+| 今日潜力题材 | 随盘前简报跳过 |
+| 主线题材判定 | **回退关键词聚类**（不调 LLM，主线面板不空白） |
+| 盘中盘面综述 | 每 5 分钟跳过 |
+| 盘后复盘 | 18:10 定时跳过 |
+| 盘中实时参谋（问答） | 前端不调 AI |
+| 个股决策摘要 | 前端不调 AI |
+| 题材逻辑解读 | 前端不调 AI |
+| 模拟盘策略归因 | 前端不调 AI |
+
+*   **双重校验**：每个 LLM 调用点校验「功能开关 + key 已配置」；key 未配置或功能关闭时，定时类跳过调用、按需类前端不调，避免欠费/无 key 时报错。
+
 ---
 
 ### 四、 后端工程与接口调度策略（防限流与低延迟）
@@ -148,6 +168,7 @@ FAT-Radar/
 │       ├── main.py               # FastAPI 入口、冷启动填充、定时任务挂载
 │       ├── core/
 │       │   ├── config.py         # 配置（交易时段/轮询频率/策略阈值）
+│       │   ├── settings_store.py # 系统设置存储（API Key + LLM 功能开关，Redis/.env 兜底）
 │       │   ├── rate_limiter.py   # 令牌桶限流
 │       │   └── ws_manager.py     # WebSocket 连接池与广播
 │       ├── clients/ths_client.py # 同花顺 API 异步封装
@@ -169,6 +190,7 @@ FAT-Radar/
 │       │   ├── routes_market.py  # 快照等 REST
 │       │   ├── routes_stock.py   # 个股透视镜
 │       │   ├── routes_backtest.py # 回测接口
+│       │   ├── routes_settings.py # 系统设置（API Key + 功能开关）
 │       │   └── ws_endpoint.py    # /ws/radar
 │       ├── models/schemas.py
 │       └── storage/
@@ -181,6 +203,7 @@ FAT-Radar/
 │   ├── store/useRadarStore.ts
 │   ├── components/
 │   │   ├── TopStatusBar.tsx       # 顶栏
+│   │   ├── SettingsModal.tsx      # 系统设置弹窗（API Key + LLM 功能开关）
 │   │   ├── SentimentCycle.tsx     # 市场情绪周期图
 │   │   ├── MarketIndexPanel.tsx(已删) / AlertToast.tsx
 │   │   ├── LeftPanel/（SectorPanel 主线题材 / SkyrocketList 人气榜 / MainlineSurge 主线强势 / NegativeSectors 负反馈题材 / NewsFlash 财经快讯 / DragonTigerChart 龙虎榜）
@@ -231,3 +254,5 @@ FAT-Radar/
 | **模拟盘策略归因** | 模拟盘页面加载时 | 1 次 |
 
 > LLM 调用全部走 DeepSeek 异步客户端（`LLMClient`），失败不阻塞主流程；定时类（盘前/盘后/主线/综述）带防抖或幂等，避免重复烧 token。
+>
+> 以上所有 LLM 功能均可在「系统设置」弹窗中独立开关（见模块 8）；关闭后不再调用 LLM，主线题材回退关键词聚类。
