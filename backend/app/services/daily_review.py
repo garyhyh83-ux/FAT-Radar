@@ -178,7 +178,10 @@ async def generate_potential_themes(context: dict, llm) -> list:
         "只输出 JSON 数组，格式：[{\"name\":\"题材名\",\"reason\":\"一句话逻辑\"}]，最多 3 个。不要输出任何其他文字。"
     )
     content = await llm.chat(build_system_prompt(), user)
-    return parse_json_array(content)
+    themes = parse_json_array(content)
+    # 硬过滤泛化标签题材
+    themes = [t for t in themes if not any(kw in (t.get("name") or "") for kw in ("国企", "央企"))]
+    return themes
 
 
 async def generate_theme_judgment(pool_data: list[dict], llm) -> list:
@@ -201,6 +204,8 @@ async def generate_theme_judgment(pool_data: list[dict], llm) -> list:
     )
     content = await llm.chat(build_system_prompt(), user)
     themes = parse_json_array(content)
+    # 硬过滤泛化标签题材（国企/央企等共性标签不是驱动产业题材）
+    themes = [t for t in themes if not any(kw in (t.get("name") or "") for kw in ("国企", "央企"))]
     # 后端强制按梯队完整度降序（完整>半完整>空心>过载>零星异动），同档按最高板降序
     order = {"完整": 4, "半完整": 3, "空心": 2, "过载": 1, "零星异动": 0}
     themes.sort(key=lambda x: (-order.get(x.get("completeness", ""), 0), -(x.get("board") or 0)))
