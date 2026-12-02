@@ -67,7 +67,8 @@ async def sector_logic(request: Request, thscode: str):
     cache = request.app.state.cache
     client = request.app.state.ths
     llm = getattr(request.app.state, "llm", None)
-    if llm is None:
+    app_settings = getattr(request.app.state, "app_settings", None)
+    if llm is None or not getattr(llm, "configured", False) or (app_settings is not None and not app_settings.is_on("concept_logic")):
         return {}
     key = f"sector_logic:{thscode}"
     cached = cache.get_json(key)

@@ -29,13 +29,29 @@ AUCTION_LOT = 100
 
 
 class MarketJobs:
-    def __init__(self, client, cache: RedisCache, ws, cfg: Settings | None, archive=None, llm=None):
+    def __init__(self, client, cache: RedisCache, ws, cfg: Settings | None, archive=None, llm=None, app_settings=None):
         self._client = client
         self._cache = cache
         self._ws = ws
         self._cfg = cfg or Settings()
         self._archive = archive
         self._llm = llm
+        self._settings = app_settings
+
+    def _llm_ok(self, feature: str) -> bool:
+        """LLM 是否可用：已配置 key + 功能开关打开。"""
+        if self._llm is None or not getattr(self._llm, "configured", False):
+            return False
+        if self._settings is not None and not self._settings.is_on(feature):
+            return False
+        return True
+
+    def _keyword_theme_fallback(self) -> None:
+        """主线题材关键词聚类兜底（LLM 关闭/无 key 时用）。"""
+        from app.services.theme_cluster import cluster_themes, theme_rank
+        pool = self._cache.get_snapshot("limit_up_pool") or {}
+        themes = theme_rank(cluster_themes(list(pool.values())))
+        self._cache.set_json("theme_rank", themes)
 
     async def _fetch(self, path: str, **kwargs):
         try:
@@ -428,7 +444,7 @@ class MarketJobs:
 
     async def generate_daily_review(self) -> None:
         """盘后生成复盘报告（LLM），写 Redis + DuckDB。"""
-        if self._llm is None:
+        if not self._llm_ok("daily_review"):
             return
         from app.services.daily_review import build_review_context, generate_review
 
@@ -454,7 +470,7 @@ class MarketJobs:
 
     async def generate_premarket_review(self) -> None:
         """盘前生成简报（LLM）：昨日数据 + 隔夜快讯，写 Redis + DuckDB。"""
-        if self._llm is None:
+        if not self._llm_ok("premarket"):
             return
         from app.services.daily_review import build_premarket_context, generate_premarket_review, generate_potential_themes
 
@@ -477,7 +493,7 @@ class MarketJobs:
             content = await generate_premarket_review(context, self._llm)
             # 今日潜力题材（3 个可能爆发题材）
             try:
-                themes = await generate_potential_themes(context, self._llm)
+                themes = await generate_potential_themes(context, self._llm) if self._llm_ok("potential_themes") else []
                 self._cache.set_json(f"potential_themes:{today}", themes, ttl=7 * 86400)
             except Exception as e:
                 logger.warning("生成潜力题材失败: %s", e)
@@ -498,7 +514,7 @@ class MarketJobs:
 
     async def generate_intraday_summary(self, force: bool = False) -> None:
         """盘中盘面综述（LLM），带防抖动，写 Redis。"""
-        if self._llm is None:
+        if not self._llm_ok("intraday_summary"):
             return
         from app.services.daily_review import build_intraday_context, generate_intraday_summary as _gen
 
@@ -533,9 +549,12 @@ class MarketJobs:
 
     async def generate_theme_judgment(self, force: bool = False) -> None:
         """主线题材判定（LLM）：把涨停池数据给大模型判断主线 + 梯队完整度，写 Redis theme_rank。"""
-        if self._llm is None:
-            return
         from app.services.daily_review import generate_theme_judgment as _gen
+
+        # 功能关闭或无 key：回退到关键词聚类（不调 LLM），主线面板不至于空白
+        if not self._llm_ok("theme_judgment"):
+            self._keyword_theme_fallback()
+            return
 
         if not force and detect_phase(now_cn()) not in ("intraday", "auction", "afterhours"):
             return

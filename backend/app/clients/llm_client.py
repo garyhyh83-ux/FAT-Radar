@@ -10,6 +10,19 @@ class LLMClient:
         self._base = base_url.rstrip("/")
         self._model = model
 
+    @property
+    def configured(self) -> bool:
+        return bool(self._key)
+
+    def set_config(self, api_key: str | None = None, base_url: str | None = None, model: str | None = None) -> None:
+        """运行时更新配置（系统设置保存后热更新）。"""
+        if api_key is not None:
+            self._key = api_key
+        if base_url:
+            self._base = base_url.rstrip("/")
+        if model:
+            self._model = model
+
     async def chat(self, system: str, user: str, temperature: float = 0.6, max_tokens: int = 4000) -> str:
         url = f"{self._base}/chat/completions"
         headers = {"Authorization": f"Bearer {self._key}", "Content-Type": "application/json"}

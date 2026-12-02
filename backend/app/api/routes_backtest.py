@@ -78,7 +78,8 @@ async def paper_trade_attribution(request: Request):
     cache = request.app.state.cache
     archive = getattr(request.app.state, "archive", None)
     llm = getattr(request.app.state, "llm", None)
-    if llm is None:
+    app_settings = getattr(request.app.state, "app_settings", None)
+    if llm is None or not getattr(llm, "configured", False) or (app_settings is not None and not app_settings.is_on("paper_attribution")):
         return {}
     key = "paper_trade_attribution"
     cached = cache.get_json(key)
@@ -130,7 +131,8 @@ async def paper_trade_attribution(request: Request):
 async def intraday_chat(request: Request):
     """模式二：盘中实时参谋（问答）。"""
     llm = getattr(request.app.state, "llm", None)
-    if llm is None:
+    app_settings = getattr(request.app.state, "app_settings", None)
+    if llm is None or not getattr(llm, "configured", False) or (app_settings is not None and not app_settings.is_on("chat")):
         return {"reply": ""}
     body = await request.json()
     message = body.get("message", "") if isinstance(body, dict) else ""

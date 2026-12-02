@@ -21,6 +21,13 @@ class ThsClient:
         self._limiter = limiter or ThsRateLimiter(rate=12)
         self._client = httpx.AsyncClient(timeout=15)
 
+    def set_config(self, api_key: str | None = None, base_url: str | None = None) -> None:
+        """运行时更新配置（系统设置保存后热更新）。"""
+        if api_key is not None:
+            self._key = api_key
+        if base_url:
+            self._base = base_url.rstrip("/")
+
     async def close(self) -> None:
         await self._client.aclose()
 

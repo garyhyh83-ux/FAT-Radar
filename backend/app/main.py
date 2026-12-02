@@ -8,12 +8,14 @@ import redis as redis_lib
 from fastapi import FastAPI
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from app.core.config import get_settings
+from app.core.settings_store import AppSettings, FEATURES
 from app.core.ws_manager import ConnectionManager
 from app.clients.ths_client import ThsClient
 from app.clients.llm_client import LLMClient
 from app.api.routes_market import router as market_router
 from app.api.routes_stock import router as stock_router
 from app.api.routes_backtest import router as backtest_router
+from app.api.routes_settings import router as settings_router
 from app.api.ws_endpoint import router as ws_router
 from app.storage.redis_cache import RedisCache
 from app.storage.duckdb_archive import DuckDBArchive
@@ -58,7 +60,7 @@ def create_app(cache: RedisCache | None = None, archive: DuckDBArchive | None = 
                     app.state.archive = DuckDBArchive(settings.duckdb_path)
                 jobs = MarketJobs(client=app.state.ths, cache=app.state.cache,
                                   ws=app.state.ws_manager, cfg=settings, archive=app.state.archive,
-                                  llm=app.state.llm)
+                                  llm=app.state.llm, app_settings=app.state.app_settings)
                 app.state.jobs = jobs
                 # 冷启动：先拉核心数据（快），市值字典后台异步补
                 app.state.ready = False
@@ -105,16 +107,20 @@ def create_app(cache: RedisCache | None = None, archive: DuckDBArchive | None = 
     if cache is None:
         cache = RedisCache(redis_lib.from_url(settings.redis_url, decode_responses=True))
     app.state.cache = cache
+    app.state.app_settings = AppSettings(cache)
     app.state.ws_manager = ConnectionManager()
-    app.state.ths = ThsClient(api_key=settings.ths_api_key, base_url=settings.ths_base_url)
-    app.state.llm = LLMClient(api_key=settings.llm_api_key, base_url=settings.llm_base_url, model=settings.llm_model) \
-        if settings.llm_api_key else None
+    app.state.ths = ThsClient(api_key=app.state.app_settings.get()["ths_api_key"],
+                              base_url=app.state.app_settings.get()["ths_base_url"])
+    app.state.llm = LLMClient(api_key=app.state.app_settings.get()["llm_api_key"],
+                              base_url=app.state.app_settings.get()["llm_base_url"],
+                              model=app.state.app_settings.get()["llm_model"])
     app.state.archive = archive
     app.state.ready = False
     app.include_router(market_router)
     app.include_router(ws_router)
     app.include_router(stock_router)
     app.include_router(backtest_router)
+    app.include_router(settings_router)
     return app
 
 

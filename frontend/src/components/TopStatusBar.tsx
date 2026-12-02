@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import axios from 'axios'
 import { useRadarStore } from '../store/useRadarStore'
 import { pctColor, formatYi } from '../utils/formatters'
+import SettingsModal from './SettingsModal'
 
 function tempColor(t: number): string {
   if (t >= 70) return '#FF3B5C'
@@ -63,6 +64,7 @@ export default function TopStatusBar() {
   const [searchResults, setSearchResults] = useState<{ thscode: string; ticker: string; name: string }[]>([])
   const [searchOpen, setSearchOpen] = useState(false)
   const [intraday, setIntraday] = useState<{ content?: string } | null>(null)
+  const [showSettings, setShowSettings] = useState(false)
   useEffect(() => {
     const load = () => axios.get('/api/radar/intraday-summary')
       .then(({ data }) => setIntraday(data && data.content ? data : null))
@@ -88,7 +90,12 @@ export default function TopStatusBar() {
   return (
     <div className="h-12 flex items-center gap-5 px-4 bg-panel rounded border border-panel animate-flow-glow">
       <div className="flex items-center gap-2 pr-3 border-r border-panel">
-        <span className="flex items-center gap-2 rounded-md px-2 py-0.5 animate-flow-glow">
+        <button
+          type="button"
+          onClick={() => setShowSettings(true)}
+          className="flex items-center gap-2 rounded-md px-2 py-0.5 animate-flow-glow cursor-pointer hover:bg-panel/60"
+          title="系统设置"
+        >
           <svg viewBox="0 0 24 24" className="w-5 h-5 text-red" fill="none" stroke="currentColor" strokeWidth="1.5">
             <circle cx="12" cy="12" r="9" />
             <circle cx="12" cy="12" r="4.5" />
@@ -96,7 +103,7 @@ export default function TopStatusBar() {
             <path d="M12 12 L19 5" />
           </svg>
           <span className="font-bold text-red text-sm tracking-wide">FAT-Radar</span>
-        </span>
+        </button>
       </div>
       {indexes.map((it) => {
         const pct = it.price_change_ratio_pct
@@ -191,6 +198,7 @@ export default function TopStatusBar() {
         <span className={`w-2 h-2 rounded-full ${networkStatus !== 'online' ? 'animate-breath' : ''}`} style={{ background: net.color }} />
         <span className="font-bold" style={{ color: net.color }}>{net.label}</span>
       </div>
+      {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
     </div>
   )
 }
