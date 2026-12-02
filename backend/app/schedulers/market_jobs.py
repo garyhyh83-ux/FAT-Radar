@@ -722,9 +722,12 @@ class MarketJobs:
         self._cache.set_json("market_prev_full_date", prev_date)
         return total
 
-    async def archive_auction_seal(self) -> None:
+    async def archive_auction_seal(self, force: bool = False) -> None:
         """9:25 竞价终态：保存候选竞价封单金额到 DuckDB，并生成封单对比。"""
         if self._archive is None:
+            return
+        # 只在竞价时段（9:15-9:30）触发，其他时段冷启动跳过以省额度（9:25 cron 兜底）
+        if not force and detect_phase(now_cn()) != "auction":
             return
         watchlist = self._cache.get_json("auction_candidates") or []
         meta = {w["thscode"]: w for w in watchlist if w.get("thscode")}
@@ -1147,9 +1150,12 @@ class MarketJobs:
         if rows:
             self._archive.upsert_daily_bars(rows)
 
-    async def archive_eod(self) -> None:
+    async def archive_eod(self, force: bool = False) -> None:
         """盘后归档：当日涨停池 + 封板率 + (当日池 ∪ 前一日池) 日线。幂等可重入。"""
         if self._archive is None:
+            return
+        # 只在盘后/休市触发，盘中冷启动跳过以省额度（15:10 cron 兜底）
+        if not force and detect_phase(now_cn()) not in ("afterhours", "closed"):
             return
         ladder = await self._fetch("/api/a-share/special-data/limit-up-ladder")
         date_list = [d for d in ((ladder or {}).get("window") or {}).get("date_list", []) if d]

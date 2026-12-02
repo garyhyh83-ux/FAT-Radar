@@ -397,7 +397,7 @@ async def test_archive_eod_persists_pool_stats_bars():
     archive = DuckDBArchive(":memory:")
     jobs = MarketJobs(client=ArchiveFakeClient(), cache=cache, ws=FakeWS(),
                       cfg=None, archive=archive)
-    await jobs.archive_eod()
+    await jobs.archive_eod(force=True)
 
     assert archive.pool_codes("2026-11-11") == ["600001.SH", "600002.SH"]
     assert archive.seal_map()["2026-11-11"] == 0.72
@@ -412,9 +412,9 @@ async def test_archive_eod_is_idempotent():
     archive = DuckDBArchive(":memory:")
     client = ArchiveFakeClient()
     jobs = MarketJobs(client=client, cache=cache, ws=FakeWS(), cfg=None, archive=archive)
-    await jobs.archive_eod()
+    await jobs.archive_eod(force=True)
     calls = len(client.calls)
-    await jobs.archive_eod()
+    await jobs.archive_eod(force=True)
     # 第二次仅重拉一次 ladder 以获知 d1，has_date 命中后短路，不再请求池/统计/日线
     assert len(client.calls) == calls + 1
     assert client.calls[-1][0] == "/api/a-share/special-data/limit-up-ladder"
@@ -433,7 +433,7 @@ async def test_archive_eod_aborts_on_pool_fetch_failure():
     archive = DuckDBArchive(":memory:")
     jobs = MarketJobs(client=PoolFailingClient(), cache=cache, ws=FakeWS(),
                       cfg=None, archive=archive)
-    await jobs.archive_eod()
+    await jobs.archive_eod(force=True)
     assert not archive.has_date("2026-11-11")
     assert archive.pool_codes("2026-11-11") == []
 
@@ -487,7 +487,7 @@ async def test_archive_auction_seal_computes_seal_amount():
         {"thscode": "600002.SH", "name": "y", "continue_day_cnt": 1, "limit_up_reason": "白酒"},
     ])
     jobs = MarketJobs(client=AuctionSealClient(), cache=cache, ws=FakeWS(), cfg=None, archive=archive)
-    await jobs.archive_auction_seal()
+    await jobs.archive_auction_seal(force=True)
     today = now_cn().strftime("%Y-%m-%d")
     m = archive.auction_seal_map(today)
     assert m["600001.SH"]["seal_amount"] == 1_000_000  # 1000手 × 100股 × 10.0
