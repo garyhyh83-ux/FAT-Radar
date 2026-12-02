@@ -735,8 +735,10 @@ class MarketJobs:
         if isinstance(hist, dict):
             for grp in (hist.get("item", []) or []):
                 bars = grp.get("item", []) or []
-                if bars:
-                    total += bars[-1].get("turnover") or 0
+                # 只取 prev_date 当天的 bar（API 可能返回 [start, end] 两天，bars[-1] 会误取到次日）
+                day_bars = [b for b in bars if _ms_to_date(b.get("date_ms")) == prev_date]
+                if day_bars:
+                    total += day_bars[-1].get("turnover") or 0
         self._cache.set_json("market_prev_full", total)
         self._cache.set_json("market_prev_full_date", prev_date)
         return total
