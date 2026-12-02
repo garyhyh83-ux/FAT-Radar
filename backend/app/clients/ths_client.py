@@ -18,7 +18,7 @@ class ThsClient:
     def __init__(self, api_key: str, base_url: str = "https://fuyao.aicubes.cn", limiter: ThsRateLimiter | None = None):
         self._key = api_key
         self._base = base_url.rstrip("/")
-        self._limiter = limiter or ThsRateLimiter(rate=20)
+        self._limiter = limiter or ThsRateLimiter(rate=12)
         self._client = httpx.AsyncClient(timeout=15)
 
     async def close(self) -> None:
