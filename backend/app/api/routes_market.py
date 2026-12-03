@@ -160,6 +160,10 @@ async def dragon_tiger_flow(request: Request, days: int = 20):
     """龙虎榜概念资金流：近 N 交易日概念累计净额轨迹。"""
     days = max(1, min(days, 60))
     cache = request.app.state.cache
+    # 点击龙虎榜时按需刷新榜单：17:30 前用前一日缓存，17:30 后拉当日一次
+    jobs = getattr(request.app.state, "jobs", None)
+    if jobs is not None:
+        await jobs.poll_dragon_tiger()
     key = f"dragon_tiger_flow:{days}"
     cached = cache.get_json(key)
     if cached is not None:

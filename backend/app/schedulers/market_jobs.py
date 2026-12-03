@@ -303,7 +303,6 @@ class MarketJobs:
         if isinstance(ladder, dict):
             self._cache.set_json("ladder", ladder.get("item", []))
         await self._compute_strategy()
-        await self.poll_dragon_tiger()
         await self.poll_news_flash()
         await self.poll_market_indexes()
         await self.poll_hot_rank()
@@ -385,21 +384,33 @@ class MarketJobs:
         self._cache.set_json("yesterday_stats_date", today)
 
     async def poll_dragon_tiger(self) -> None:
-        today = now_cn().strftime("%Y-%m-%d")
+        """龙虎榜：17:30 前不拉取（用前一日缓存），17:30 后点击拉当日一次，成功后不再拉。"""
+        now = now_cn()
+        today = now.strftime("%Y-%m-%d")
+        # 17:30 前：不拉取，直接用缓存（前一日）
+        if now.strftime("%H:%M") < "17:30":
+            return
+        # 当天已成功拉取过：不再拉
+        if self._cache.get_json("dragon_tiger_date") == today:
+            return
 
-        async def _fetch_board(board_type: str, key: str):
-            data = await self._fetch("/api/a-share/special-data/dragon-tiger-list",
-                                     params={"board_type": board_type, "date": today})
-            # 当日无数据（尚未披露 / 非交易日如周末）→ 回退上一交易日
-            if not (isinstance(data, dict) and (data.get(key) or [])):
-                prev = await self._get_prev_trading_date()
-                if prev and prev != today:
-                    data = await self._fetch("/api/a-share/special-data/dragon-tiger-list",
-                                             params={"board_type": board_type, "date": prev})
-            return data
+        async def _board(board_type: str, date: str):
+            return await self._fetch("/api/a-share/special-data/dragon-tiger-list",
+                                     params={"board_type": board_type, "date": date})
 
-        data_all = await _fetch_board("all", "stock_items")
-        data_hm = await _fetch_board("hot_money", "hot_money_items")
+        data_all = await _board("all", today)
+        got_today = isinstance(data_all, dict) and bool(data_all.get("stock_items") or [])
+        use_date = today if got_today else None
+
+        # 当天未披露 → 回退前一日（不标记，下次点击再试）
+        if not got_today:
+            prev = await self._get_prev_trading_date()
+            if prev and prev != today:
+                data_all = await _board("all", prev)
+                use_date = (data_all or {}).get("trade_date") if isinstance(data_all, dict) else prev
+
+        data_hm = await _board("hot_money", use_date) if use_date else None
+
         trade_date = None
         count = 0
         stock_count = 0
@@ -419,6 +430,9 @@ class MarketJobs:
             "stock_items": stock_items,
             "hot_money_items": hot_money_items,
         })
+        # 只有真正拿到当天数据才标记，之后不再拉取
+        if got_today:
+            self._cache.set_json("dragon_tiger_date", today)
 
     async def poll_abnormal_monitor(self) -> None:
         """异动监控：严重异动（类型码 1/2）与重点监控（其余）。"""
