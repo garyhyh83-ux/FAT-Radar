@@ -164,8 +164,19 @@ async def dragon_tiger_flow(request: Request, days: int = 20):
     cached = cache.get_json(key)
     if cached is not None:
         return cached
-    result = await compute_dragon_tiger_flow(request.app.state.ths, days)
-    cache.set_json(key, result, ttl=3600)
+    try:
+        result = await compute_dragon_tiger_flow(request.app.state.ths, days)
+    except Exception as e:
+        # API 配额耗尽/异常时优雅降级，避免前端卡在「加载中」
+        result = {
+            "days": days,
+            "trade_dates": [],
+            "summary": {},
+            "raw_stocks": [],
+            "concepts": [],
+            "error": str(e),
+        }
+    cache.set_json(key, result, ttl=300)
     return result
 
 

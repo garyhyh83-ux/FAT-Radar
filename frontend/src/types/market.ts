@@ -125,6 +125,7 @@ export interface DragonTigerFlowData {
   days: number; trade_dates: string[];
   summary: DragonTigerFlowSummary; concepts: DragonTigerFlowConcept[];
   raw_stocks?: DragonTigerFlowStock[];
+  error?: string;
 }
 
 export interface NewsFlashItem {

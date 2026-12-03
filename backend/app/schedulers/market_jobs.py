@@ -1367,8 +1367,12 @@ class MarketJobs:
             await self.poll_market_indexes()
 
     async def tick_mid(self) -> None:
-        if detect_phase(now_cn()) in ("intraday", "afterhours"):
+        phase = detect_phase(now_cn())
+        if phase == "intraday":
             await self.poll_mid_freq()
+            await self.paper_trade_tick()
+        elif phase == "afterhours":
+            # 盘后市场已收，只推进模拟盘，不再高频轮询（省 API 额度）
             await self.paper_trade_tick()
 
 

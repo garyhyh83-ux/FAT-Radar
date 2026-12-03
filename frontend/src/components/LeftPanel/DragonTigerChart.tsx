@@ -238,6 +238,7 @@ export default function DragonTigerChart() {
   }, [data, board, selIdx, concepts, valuesKey, dates])
 
   if (!data) return <div className="text-gray text-sm p-2">加载龙虎榜资金流…</div>
+  if (data.error) return <div className="text-gray text-sm p-2">龙虎榜数据暂时不可用（API 配额限制或接口异常）</div>
 
   const s = data.summary
   const top5 = concepts.slice(0, 5).reduce((a, c) => a + Math.abs(c.end), 0)
