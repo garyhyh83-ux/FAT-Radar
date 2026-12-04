@@ -384,16 +384,28 @@ class MarketJobs:
         self._cache.set_json("yesterday_stats_date", today)
 
     async def poll_dragon_tiger(self) -> None:
-        """龙虎榜：17:30 前不拉取（用前一日缓存），17:30 后点击拉当日一次，成功后不再拉。"""
+        """龙虎榜：缓存为空立即拉一次；17:30 前用缓存；17:30 后拉当日一次，成功后不再拉。"""
         now = now_cn()
         today = now.strftime("%Y-%m-%d")
-        # 17:30 前：不拉取，直接用缓存（前一日）
-        if now.strftime("%H:%M") < "17:30":
-            return
-        # 当天已成功拉取过：不再拉
-        if self._cache.get_json("dragon_tiger_date") == today:
+
+        cached = self._cache.get_json("dragon_tiger") or {}
+        has_data = bool(cached.get("stock_items") or cached.get("hot_money_items"))
+
+        # 1) 界面无数据 → 立即拉取一次（当天未披露回退前一日），避免空白
+        if not has_data:
+            await self._dragon_tiger_fetch(today, mark_today=False)
             return
 
+        # 2) 17:30 前：有缓存，直接用前一日数据
+        if now.strftime("%H:%M") < "17:30":
+            return
+        # 3) 当天已成功拉取：不再拉
+        if self._cache.get_json("dragon_tiger_date") == today:
+            return
+        # 4) 17:30 后：拉当日，成功才标记
+        await self._dragon_tiger_fetch(today, mark_today=True)
+
+    async def _dragon_tiger_fetch(self, today: str, mark_today: bool) -> None:
         async def _board(board_type: str, date: str):
             return await self._fetch("/api/a-share/special-data/dragon-tiger-list",
                                      params={"board_type": board_type, "date": date})
@@ -402,7 +414,7 @@ class MarketJobs:
         got_today = isinstance(data_all, dict) and bool(data_all.get("stock_items") or [])
         use_date = today if got_today else None
 
-        # 当天未披露 → 回退前一日（不标记，下次点击再试）
+        # 当天未披露 → 回退前一日
         if not got_today:
             prev = await self._get_prev_trading_date()
             if prev and prev != today:
@@ -431,7 +443,7 @@ class MarketJobs:
             "hot_money_items": hot_money_items,
         })
         # 只有真正拿到当天数据才标记，之后不再拉取
-        if got_today:
+        if got_today and mark_today:
             self._cache.set_json("dragon_tiger_date", today)
 
     async def poll_abnormal_monitor(self) -> None:
