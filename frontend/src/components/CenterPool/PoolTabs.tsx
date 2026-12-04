@@ -4,12 +4,8 @@ import AuctionCompare from './AuctionCompare'
 import SectorRotation from './SectorRotation'
 import BreakPoolTable from './BreakPoolTable'
 import LimitDownTable from './LimitDownTable'
-import BacktestPanel from '../BacktestPanel'
-import DragonTigerChart from '../LeftPanel/DragonTigerChart'
-import AbnormalMonitor from './AbnormalMonitor'
 import ConceptRank from './ConceptRank'
-import SimTrade from './SimTrade'
-import AiAssistant from './AiAssistant'
+import AfterHoursReview from './AfterHoursReview'
 import { useRadarStore } from '../../store/useRadarStore'
 
 const tabs = [
@@ -19,11 +15,7 @@ const tabs = [
   { key: 'rotation', label: '题材轮动', C: SectorRotation },
   { key: 'break', label: '炸板', C: BreakPoolTable },
   { key: 'limitdown', label: '跌停', C: LimitDownTable },
-  { key: 'backtest', label: '复盘', C: BacktestPanel },
-  { key: 'ai', label: 'AI助手', C: AiAssistant },
-  { key: 'sim', label: '模拟盘', C: SimTrade },
-  { key: 'lhb', label: '龙虎榜', C: DragonTigerChart },
-  { key: 'abnormal', label: '严重异动', C: AbnormalMonitor },
+  { key: 'afterhours', label: '盘后复盘', C: AfterHoursReview },
 ]
 
 export default function PoolTabs() {

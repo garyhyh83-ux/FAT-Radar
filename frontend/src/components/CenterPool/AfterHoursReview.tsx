@@ -1,0 +1,41 @@
+import { Fragment, useState } from 'react'
+import BacktestPanel from '../BacktestPanel'
+import DragonTigerChart from '../LeftPanel/DragonTigerChart'
+import AbnormalMonitor from './AbnormalMonitor'
+import SimTrade from './SimTrade'
+import AiAssistant from './AiAssistant'
+
+const subTabs = [
+  { key: 'review', label: '复盘', C: BacktestPanel },
+  { key: 'ai', label: 'AI助手', C: AiAssistant },
+  { key: 'sim', label: '模拟盘', C: SimTrade },
+  { key: 'lhb', label: '龙虎榜', C: DragonTigerChart },
+  { key: 'abnormal', label: '严重异动', C: AbnormalMonitor },
+]
+
+export default function AfterHoursReview() {
+  const [active, setActive] = useState('review')
+  const C = subTabs.find((t) => t.key === active)!.C
+  return (
+    <div className="flex flex-col h-full">
+      <div className="flex items-center gap-2 mb-2 flex-wrap">
+        {subTabs.map((t, i) => (
+          <Fragment key={t.key}>
+            {i > 0 ? (
+              <span className="w-px h-4 bg-[#4A6488] shrink-0" />
+            ) : (
+              <span className="w-[3px] h-4 bg-amber rounded-sm shrink-0" />
+            )}
+            <button
+              onClick={() => setActive(t.key)}
+              className={`px-3 py-1 rounded text-sm ${active === t.key ? 'bg-red text-white' : 'bg-panel text-gray'}`}
+            >
+              {t.label}
+            </button>
+          </Fragment>
+        ))}
+      </div>
+      <div className="flex-1 overflow-auto"><C /></div>
+    </div>
+  )
+}
