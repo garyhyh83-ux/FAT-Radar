@@ -1437,6 +1437,9 @@ def _ms_to_date(ms) -> str | None:
 
 
 def _half_hour_bucket(dt) -> str:
-    """把时间归到半小时桶：:00 或 :30，用于「较前日同时」对齐。"""
+    """把时间归到半小时桶：:00 或 :30，用于「较前日同时」对齐。午休成交额冻结，归到 11:30 桶。"""
     minute = 0 if dt.minute < 30 else 30
-    return f"{dt.hour:02d}:{minute:02d}"
+    hm = f"{dt.hour:02d}:{minute:02d}"
+    if hm in ("12:00", "12:30"):
+        return "11:30"
+    return hm
