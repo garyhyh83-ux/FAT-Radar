@@ -1,5 +1,6 @@
 import { Fragment, useState } from 'react'
 import LimitUpTable from './LimitUpTable'
+import MainlineBoard from './MainlineBoard'
 import AuctionCompare from './AuctionCompare'
 import SectorRotation from './SectorRotation'
 import BreakPoolTable from './BreakPoolTable'
@@ -11,6 +12,7 @@ import { useRadarStore } from '../../store/useRadarStore'
 const tabs = [
   { key: 'concept', label: '概念板块', C: ConceptRank },
   { key: 'limitup', label: '涨停', C: LimitUpTable },
+  { key: 'mainline', label: '主线', C: MainlineBoard },
   { key: 'auction', label: '竞价', C: AuctionCompare },
   { key: 'rotation', label: '题材轮动', C: SectorRotation },
   { key: 'break', label: '炸板', C: BreakPoolTable },
