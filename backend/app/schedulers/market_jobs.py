@@ -597,7 +597,8 @@ class MarketJobs:
 
         pool_data = [
             {"code": it.get("thscode"), "name": it.get("name"),
-             "reason": it.get("limit_up_reason"), "board": it.get("continue_day_cnt") or 1}
+             "reason": it.get("limit_up_reason"), "board": it.get("continue_day_cnt") or 1,
+             "concepts": (it.get("concepts") or [])[:10]}
             for it in items
         ]
         try:
